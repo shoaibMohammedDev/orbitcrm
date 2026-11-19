@@ -1,0 +1,163 @@
+"use client";
+
+import { ChevronDown } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+
+import type { AuthWorkspace } from "@orbitcrm/contracts";
+import { Separator, cn } from "@orbitcrm/ui";
+
+import { useDismissable } from "@/hooks/use-dismissable";
+import { API_BASE_URL } from "@/lib/api-base-url";
+
+type WorkspaceSwitcherProps = {
+  activeWorkspace: AuthWorkspace;
+  collapsed?: boolean;
+  memberships: AuthWorkspace[];
+};
+
+export function WorkspaceSwitcher({
+  activeWorkspace,
+  collapsed = false,
+  memberships,
+}: WorkspaceSwitcherProps) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  useDismissable(containerRef, open, () => setOpen(false));
+  const initial = activeWorkspace.name.trim().charAt(0).toUpperCase() || "W";
+
+  async function createWorkspace() {
+    const name = window.prompt("Enter a name for your new workspace");
+
+    if (!name?.trim()) {
+      return;
+    }
+
+    setCreating(true);
+    setError(null);
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/workspaces`, {
+        body: JSON.stringify({ name: name.trim() }),
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      });
+
+      if (!response.ok) {
+        throw new Error("Workspace creation failed");
+      }
+
+      setOpen(false);
+      router.push("/dashboard");
+      router.refresh();
+    } catch {
+      setError("Could not create the workspace. Please try again.");
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  return (
+    <div className="relative" ref={containerRef}>
+      <button
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label={collapsed ? `Workspace: ${activeWorkspace.name}` : undefined}
+        className={cn(
+          "flex items-center rounded-xl border border-slate-200 bg-white text-left transition-colors hover:border-slate-300",
+          collapsed ? "size-10 justify-center" : "w-full gap-2.5 px-2.5 py-2",
+        )}
+        onClick={() => setOpen((value) => !value)}
+        type="button"
+      >
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-brand-700 text-xs font-semibold text-white">
+          {initial}
+        </span>
+        {!collapsed ? (
+          <>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-xs text-slate-500">Workspace</span>
+              <span className="block truncate text-sm font-medium text-slate-900">
+                {activeWorkspace.name}
+              </span>
+            </span>
+            <ChevronDown
+              aria-hidden="true"
+              className={cn("size-4 shrink-0 text-slate-400 transition-transform", open && "rotate-180")}
+            />
+          </>
+        ) : null}
+      </button>
+
+      {open ? (
+        <div
+          className="absolute top-full left-0 z-50 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"
+          role="menu"
+        >
+          <div className="px-3 py-2">
+            <p className="text-xs font-medium text-slate-500">Current workspace</p>
+            <p className="mt-0.5 text-sm font-semibold text-slate-900">{activeWorkspace.name}</p>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Your role: {activeWorkspace.role.toLowerCase()}
+            </p>
+          </div>
+          <Separator className="my-1" />
+          <Link
+            className="flex items-center justify-between rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+            href="/dashboard"
+            onClick={() => setOpen(false)}
+            role="menuitem"
+          >
+            Go to dashboard
+          </Link>
+          <Link
+            className="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+            href="/settings/workspace"
+            onClick={() => setOpen(false)}
+            role="menuitem"
+          >
+            Workspace settings
+          </Link>
+          <Link
+            className="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+            href="/settings/members"
+            onClick={() => setOpen(false)}
+            role="menuitem"
+          >
+            Members & invitations
+          </Link>
+          {memberships.length > 1 ? (
+            <Link
+              className="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+              href="/select-workspace"
+              onClick={() => setOpen(false)}
+              role="menuitem"
+            >
+              Switch workspace
+            </Link>
+          ) : null}
+          <Separator className="my-1" />
+          <button
+            className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-60"
+            disabled={creating}
+            onClick={createWorkspace}
+            role="menuitem"
+            type="button"
+          >
+            {creating ? "Creating…" : "Create workspace"}
+          </button>
+          {error ? (
+            <p className="px-3 py-2 text-xs leading-5 text-red-700" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}

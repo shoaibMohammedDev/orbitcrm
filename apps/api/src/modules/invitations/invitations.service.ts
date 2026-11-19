@@ -1,0 +1,261 @@
+import { createHash, randomBytes } from "node:crypto";
+
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import type {
+  CreateInvitationInput,
+  InvitationPreviewDto,
+  WorkspaceInvitationDto,
+} from "@orbitcrm/contracts";
+import { InvitationStatus, type WorkspaceRole as PrismaWorkspaceRole } from "@orbitcrm/database";
+
+import type { AuthenticatedSession } from "../../common/auth/authenticated-session";
+import { PrismaService } from "../../infrastructure/database/prisma.service";
+import { requireWorkspaceContext } from "../../common/tenancy/workspace-context";
+
+const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+@Injectable()
+export class InvitationsService {
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+
+  async createInvitation(
+    workspaceId: string,
+    session: AuthenticatedSession,
+    input: CreateInvitationInput,
+  ): Promise<{ inviteToken: string; invitation: WorkspaceInvitationDto }> {
+    const context = requireWorkspaceContext(session);
+    if (context.workspace.id !== workspaceId) {
+      throw new ForbiddenException("Cannot invite members to a different workspace");
+    }
+
+    const normalizedEmail = input.email.trim().toLowerCase();
+
+    const existingUser = await this.prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      select: { id: true },
+    });
+
+    if (existingUser) {
+      const existingMembership = await this.prisma.workspaceMembership.findUnique({
+        where: {
+          workspaceId_userId: {
+            userId: existingUser.id,
+            workspaceId,
+          },
+        },
+        select: { id: true },
+      });
+
+      if (existingMembership) {
+        throw new BadRequestException("This user is already a member of the workspace");
+      }
+    }
+
+    const existingInvitation = await this.prisma.workspaceInvitation.findFirst({
+      where: {
+        email: normalizedEmail,
+        status: InvitationStatus.PENDING,
+        workspaceId,
+      },
+      select: { id: true },
+    });
+
+    if (existingInvitation) {
+      throw new BadRequestException("An active invitation already exists for this email");
+    }
+
+    const rawToken = randomBytes(32).toString("base64url");
+    const tokenHash = createHash("sha256").update(rawToken).digest("hex");
+    const expiresAt = new Date(Date.now() + INVITATION_TTL_MS);
+
+    const created = await this.prisma.workspaceInvitation.create({
+      data: {
+        email: normalizedEmail,
+        expiresAt,
+        invitedById: context.user.id,
+        role: input.role as PrismaWorkspaceRole,
+        tokenHash,
+        workspaceId,
+      },
+      include: {
+        invitedBy: true,
+        workspace: true,
+      },
+    });
+
+    return {
+      inviteToken: rawToken,
+      invitation: {
+        createdAt: created.createdAt.toISOString(),
+        email: created.email,
+        expiresAt: created.expiresAt.toISOString(),
+        id: created.id,
+        invitedBy: {
+          email: created.invitedBy.email,
+          name: created.invitedBy.name,
+          userId: created.invitedBy.id,
+        },
+        role: created.role,
+        status: created.status,
+        workspaceId: created.workspaceId,
+        workspaceName: created.workspace.name,
+      },
+    };
+  }
+
+  async listInvitations(
+    workspaceId: string,
+    session: AuthenticatedSession,
+  ): Promise<WorkspaceInvitationDto[]> {
+    const context = requireWorkspaceContext(session);
+    if (context.workspace.id !== workspaceId) {
+      throw new ForbiddenException("Cannot list invitations for a different workspace");
+    }
+
+    const invitations = await this.prisma.workspaceInvitation.findMany({
+      where: { workspaceId },
+      include: {
+        invitedBy: true,
+        workspace: true,
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    return invitations.map((inv) => ({
+      createdAt: inv.createdAt.toISOString(),
+      email: inv.email,
+      expiresAt: inv.expiresAt.toISOString(),
+      id: inv.id,
+      invitedBy: {
+        email: inv.invitedBy.email,
+        name: inv.invitedBy.name,
+        userId: inv.invitedBy.id,
+      },
+      role: inv.role,
+      status: inv.status,
+      workspaceId: inv.workspaceId,
+      workspaceName: inv.workspace.name,
+    }));
+  }
+
+  async cancelInvitation(
+    workspaceId: string,
+    invitationId: string,
+    session: AuthenticatedSession,
+  ): Promise<void> {
+    const context = requireWorkspaceContext(session);
+    if (context.workspace.id !== workspaceId) {
+      throw new ForbiddenException("Cannot cancel invitations in a different workspace");
+    }
+
+    const invitation = await this.prisma.workspaceInvitation.findUnique({
+      where: { id: invitationId },
+      select: { id: true, status: true, workspaceId: true },
+    });
+
+    if (!invitation || invitation.workspaceId !== workspaceId) {
+      throw new NotFoundException("Invitation not found");
+    }
+
+    if (invitation.status !== InvitationStatus.PENDING) {
+      throw new BadRequestException("Only pending invitations can be canceled");
+    }
+
+    await this.prisma.workspaceInvitation.update({
+      where: { id: invitationId },
+      data: { status: InvitationStatus.CANCELED },
+    });
+  }
+
+  async previewInvitation(token: string): Promise<InvitationPreviewDto> {
+    if (!token || token.length > 128) {
+      throw new NotFoundException("Invitation not found");
+    }
+
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const invitation = await this.prisma.workspaceInvitation.findUnique({
+      where: { tokenHash },
+      include: { workspace: true },
+    });
+
+    if (
+      !invitation ||
+      invitation.status !== InvitationStatus.PENDING ||
+      invitation.expiresAt.getTime() <= Date.now()
+    ) {
+      throw new NotFoundException("Invitation is invalid, expired, or already processed");
+    }
+
+    return {
+      email: invitation.email,
+      expiresAt: invitation.expiresAt.toISOString(),
+      role: invitation.role,
+      workspaceId: invitation.workspaceId,
+      workspaceName: invitation.workspace.name,
+    };
+  }
+
+  async acceptInvitation(
+    token: string,
+    session: AuthenticatedSession,
+  ): Promise<{ workspaceId: string; workspaceName: string }> {
+    if (!token || token.length > 128) {
+      throw new NotFoundException("Invitation not found");
+    }
+
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const invitation = await this.prisma.workspaceInvitation.findUnique({
+      where: { tokenHash },
+      include: { workspace: true },
+    });
+
+    if (
+      !invitation ||
+      invitation.status !== InvitationStatus.PENDING ||
+      invitation.expiresAt.getTime() <= Date.now()
+    ) {
+      throw new NotFoundException("Invitation is invalid, expired, or already processed");
+    }
+
+    if (invitation.email.toLowerCase() !== session.user.email.toLowerCase()) {
+      throw new ForbiddenException(
+        `This invitation was sent to ${invitation.email}. Please sign in with that email address to accept it.`,
+      );
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.workspaceMembership.upsert({
+        where: {
+          workspaceId_userId: {
+            userId: session.user.id,
+            workspaceId: invitation.workspaceId,
+          },
+        },
+        create: {
+          role: invitation.role,
+          userId: session.user.id,
+          workspaceId: invitation.workspaceId,
+        },
+        update: {
+          role: invitation.role,
+        },
+      });
+
+      await tx.workspaceInvitation.update({
+        where: { id: invitation.id },
+        data: { status: InvitationStatus.ACCEPTED },
+      });
+    });
+
+    return {
+      workspaceId: invitation.workspaceId,
+      workspaceName: invitation.workspace.name,
+    };
+  }
+}

@@ -1,0 +1,105 @@
+import { Inject, Injectable } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { CodeChallengeMethod, OAuth2Client } from "google-auth-library";
+
+import { AuthError } from "../../../common/auth/auth.error";
+import { getGoogleConfig, type GoogleConfig } from "../../../config/env";
+import type { GoogleIdentityProfile } from "./google-profile";
+
+export interface GoogleAuthorizationInput {
+  codeChallenge: string;
+  nonce: string;
+  state: string;
+}
+
+@Injectable()
+export class GoogleOAuthClient {
+  private readonly config: GoogleConfig | null;
+  private readonly client: OAuth2Client | null;
+
+  constructor(@Inject(ConfigService) config: ConfigService) {
+    this.config = getGoogleConfig(config);
+    this.client = this.config
+      ? new OAuth2Client({
+          clientId: this.config.clientId,
+          clientSecret: this.config.clientSecret,
+          redirectUri: this.config.callbackUrl,
+        })
+      : null;
+  }
+
+  get isConfigured(): boolean {
+    return this.client !== null;
+  }
+
+  createAuthorizationUrl(input: GoogleAuthorizationInput): string {
+    if (!this.client) {
+      throw new AuthError("google_not_configured", "Google authentication is not configured", 503);
+    }
+
+    return this.client.generateAuthUrl({
+      access_type: "online",
+      code_challenge: input.codeChallenge,
+      code_challenge_method: CodeChallengeMethod.S256,
+      nonce: input.nonce,
+      prompt: "select_account",
+      scope: ["openid", "email", "profile"],
+      state: input.state,
+    });
+  }
+
+  async exchangeCode(code: string, codeVerifier: string): Promise<GoogleIdentityProfile> {
+    if (!this.client || !this.config) {
+      throw new AuthError("google_not_configured", "Google authentication is not configured", 503);
+    }
+
+    let idToken: string | null | undefined;
+
+    try {
+      const response = await this.client.getToken({
+        code,
+        codeVerifier,
+        redirect_uri: this.config.callbackUrl,
+      });
+      idToken = response.tokens.id_token;
+    } catch {
+      throw new AuthError("oauth_failed", "Google authorization could not be completed", 502);
+    }
+
+    if (!idToken) {
+      throw new AuthError("invalid_google_identity", "Google did not return a valid identity token", 401);
+    }
+
+    try {
+      const ticket = await this.client.verifyIdToken({
+        audience: this.config.clientId,
+        idToken,
+      });
+      const payload = ticket.getPayload();
+
+      if (
+        !payload?.sub ||
+        typeof payload.email !== "string" ||
+        payload.email_verified !== true ||
+        !payload.email
+      ) {
+        throw new AuthError("invalid_google_identity", "Google identity is not verified", 401);
+      }
+
+      return {
+        avatarUrl: typeof payload.picture === "string" && payload.picture ? payload.picture : null,
+        email: payload.email.trim().toLowerCase(),
+        emailVerified: true,
+        name: typeof payload.name === "string" && payload.name.trim() ? payload.name.trim() : null,
+        nonce: typeof payload.nonce === "string" ? payload.nonce : null,
+        providerAccountId: payload.sub,
+      };
+    } catch (error) {
+      if (error instanceof AuthError) {
+        throw error;
+      }
+
+      throw new AuthError("invalid_google_identity", "Google identity could not be verified", 401);
+    }
+  }
+}
