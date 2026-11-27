@@ -1,13 +1,30 @@
 # Roadmap
 
-Order of work. Update when a phase completes or is deliberately reordered.
+Order of work, grouped by FDD feature and shared foundation. Update when a track completes or is
+deliberately reordered. Feature scope is in the
+[feature blueprint](../01-product/feature-blueprint.md); delivery state is in
+[status.md](status.md).
 
-1. **Foundation (in progress)** — monorepo layout, shared packages, Docker Compose, CI,
-   documentation taxonomy.
-2. **Authentication and tenancy foundation** — Google and email/password sign-in, sessions,
-   personal workspaces, invitations.
-3. **Core CRM modules** — feature-by-feature implementation with contracts and tests.
-4. **Background processing** — queue registration, processors, and schedules in the worker.
-5. **Operations** — environments, monitoring, backup and recovery.
+## Features
 
-No dates are committed. See [`status.md`](status.md) for what already exists.
+1. **F-01 Authentication** — complete email verification and password-reset delivery on the
+   existing session flow.
+2. **F-02 Workspace Management** — add a database uniqueness constraint for pending invitations
+   and keep role-editing UI aligned with server permissions.
+3. **F-03 Lead Management** — define and implement lead conversion rules.
+4. **F-04 Deal Management** — define and implement deal stage transitions.
+5. **F-05 Task Management** — complete the task detail and delete UI.
+
+## Shared foundations
+
+- **Tenancy and authorization** — record-level ownership policies; row-level security remains
+  rejected by [ADR 0002](../10-decisions/0002-tenant-isolation.md).
+- **Data** — contract source of truth, migration conventions, and data-integrity fixes such as CSV
+  parsing and stage reordering.
+- **Worker, queues, and events** — processors, retry, idempotency, schedules, and graceful
+  shutdown on the current scaffold.
+- **Operations** — production topology and deployment, structured logging, monitoring, backup and
+  recovery.
+- **Testing** — an e2e runner, coverage thresholds, and quality gates.
+
+No dates are committed. See [status.md](status.md) for what already exists.

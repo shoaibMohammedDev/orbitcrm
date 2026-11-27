@@ -1,20 +1,34 @@
+import "reflect-metadata";
+
 jest.mock("@nestjs/common", () => {
   const identityDecorator = () => () => undefined;
 
   const methodDecorator = () => () => undefined;
 
+  const metadataDecorator = (target: unknown) => target;
+
   return {
     BadRequestException: class BadRequestException extends Error {},
+    ForbiddenException: class ForbiddenException extends Error {},
     Body: () => identityDecorator,
     Controller: () => (target: unknown) => target,
+    Delete: methodDecorator,
     Get: methodDecorator,
+    Global: () => (target: unknown) => target,
+    HttpException: class HttpException extends Error {},
+    HttpStatus: { TOO_MANY_REQUESTS: 429 },
     Inject: () => identityDecorator,
     Injectable: () => (target: unknown) => target,
     Logger: class Logger {},
+    Module: () => (target: unknown) => target,
+    NotFoundException: class NotFoundException extends Error {},
+    Param: () => identityDecorator,
+    Patch: methodDecorator,
     Post: methodDecorator,
     Query: () => identityDecorator,
     Req: () => identityDecorator,
     Res: () => identityDecorator,
+    SetMetadata: () => metadataDecorator,
     UnauthorizedException: class UnauthorizedException extends Error {},
     UseGuards: () => identityDecorator,
     createParamDecorator: () => identityDecorator,
@@ -23,4 +37,9 @@ jest.mock("@nestjs/common", () => {
 
 jest.mock("@nestjs/config", () => ({
   ConfigService: class ConfigService {},
+}));
+
+jest.mock("@nestjs/core", () => ({
+  APP_GUARD: "APP_GUARD",
+  Reflector: class Reflector {},
 }));

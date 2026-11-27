@@ -8,15 +8,17 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import {
+  checkRoleChange,
   type CreateWorkspaceInput,
   type UpdateWorkspaceInput,
   type WorkspaceDto,
   type WorkspaceMemberDto,
   type WorkspaceRole,
 } from "@orbitcrm/contracts";
-import { Prisma, WorkspaceRole as PrismaWorkspaceRole } from "@orbitcrm/database";
+import { type Prisma, WorkspaceRole as PrismaWorkspaceRole } from "@orbitcrm/database";
 
 import { PrismaService } from "../../infrastructure/database/prisma.service";
+import { toApplicationRole } from "../../common/authorization/roles";
 import { requireWorkspaceContext } from "../../common/tenancy/workspace-context";
 import type { AuthenticatedSession } from "../../common/auth/authenticated-session";
 
@@ -44,17 +46,15 @@ export class WorkspacesService {
       logoUrl: membership.workspace.logoUrl,
       memberCount: membership.workspace._count.memberships,
       name: membership.workspace.name,
-      role: membership.role as WorkspaceRole,
+      role: toApplicationRole(membership.role),
       slug: membership.workspace.slug,
       updatedAt: membership.workspace.updatedAt.toISOString(),
     }));
   }
 
-  async getWorkspace(
-    workspaceId: string,
-    session: AuthenticatedSession,
-  ): Promise<WorkspaceDto> {
+  async getWorkspace(workspaceId: string, session: AuthenticatedSession): Promise<WorkspaceDto> {
     const context = requireWorkspaceContext(session);
+    // Repeated context checks are intentional defense in depth against cross-tenant access. See ADR 0002.
     if (context.workspace.id !== workspaceId) {
       throw new ForbiddenException("Cannot access a different workspace");
     }
@@ -83,12 +83,13 @@ export class WorkspacesService {
     };
   }
 
-  async createWorkspace(
-    userId: string,
-    input: CreateWorkspaceInput,
-  ): Promise<WorkspaceDto> {
+  async createWorkspace(userId: string, input: CreateWorkspaceInput): Promise<WorkspaceDto> {
     const slug = this.generateSlug(input.name);
 
+    /*
+     * The workspace and the creator's OWNER membership are created in one transaction so a
+     * partially initialized workspace cannot be left without an owner.
+     */
     const workspace = await this.prisma.$transaction(async (tx) => {
       return tx.workspace.create({
         data: {
@@ -165,15 +166,16 @@ export class WorkspacesService {
     };
   }
 
-  async deleteWorkspace(
-    workspaceId: string,
-    session: AuthenticatedSession,
-  ): Promise<void> {
+  async deleteWorkspace(workspaceId: string, session: AuthenticatedSession): Promise<void> {
     const context = requireWorkspaceContext(session);
     if (context.workspace.id !== workspaceId) {
       throw new ForbiddenException("Cannot delete a different workspace");
     }
 
+    /*
+     * A user cannot delete their only workspace: doing so would leave them without a workspace
+     * context or any way back into the application, so another membership must exist first.
+     */
     const otherMemberships = await this.prisma.workspaceMembership.count({
       where: {
         userId: context.user.id,
@@ -215,7 +217,7 @@ export class WorkspacesService {
       id: m.id,
       joinedAt: m.createdAt.toISOString(),
       name: m.user.name,
-      role: m.role as WorkspaceRole,
+      role: toApplicationRole(m.role),
       userId: m.userId,
     }));
   }
@@ -241,7 +243,17 @@ export class WorkspacesService {
       throw new NotFoundException("Membership not found");
     }
 
-    // Protect last OWNER
+    this.assertRoleChange(
+      context.role,
+      toApplicationRole(targetMembership.role),
+      newRole,
+      targetMembership.userId === session.user.id,
+    );
+
+    /*
+     * A workspace must retain at least one Owner. Losing the last one would leave it with no member
+     * authorized to manage roles or invite others, effectively orphaning the workspace.
+     */
     if (targetMembership.role === PrismaWorkspaceRole.OWNER && newRole !== "OWNER") {
       const ownerCount = await this.prisma.workspaceMembership.count({
         where: {
@@ -250,9 +262,7 @@ export class WorkspacesService {
         },
       });
       if (ownerCount <= 1) {
-        throw new BadRequestException(
-          "Cannot demote the last Owner of a workspace.",
-        );
+        throw new BadRequestException("Cannot demote the last Owner of a workspace.");
       }
     }
 
@@ -268,7 +278,7 @@ export class WorkspacesService {
       id: updated.id,
       joinedAt: updated.createdAt.toISOString(),
       name: updated.user.name,
-      role: updated.role as WorkspaceRole,
+      role: toApplicationRole(updated.role),
       userId: updated.userId,
     };
   }
@@ -293,6 +303,17 @@ export class WorkspacesService {
       throw new NotFoundException("Membership not found");
     }
 
+    this.assertRoleChange(
+      context.role,
+      toApplicationRole(targetMembership.role),
+      undefined,
+      targetMembership.userId === session.user.id,
+    );
+
+    /*
+     * A workspace must retain at least one Owner. Losing the last one would leave it with no member
+     * authorized to manage roles or invite others, effectively orphaning the workspace.
+     */
     if (targetMembership.role === PrismaWorkspaceRole.OWNER) {
       const ownerCount = await this.prisma.workspaceMembership.count({
         where: {
@@ -301,9 +322,7 @@ export class WorkspacesService {
         },
       });
       if (ownerCount <= 1) {
-        throw new BadRequestException(
-          "Cannot remove the last Owner of a workspace.",
-        );
+        throw new BadRequestException("Cannot remove the last Owner of a workspace.");
       }
     }
 
@@ -312,13 +331,44 @@ export class WorkspacesService {
     });
   }
 
+  private assertRoleChange(
+    actor: WorkspaceRole,
+    target: WorkspaceRole,
+    next: WorkspaceRole | undefined,
+    isSelf: boolean,
+  ): void {
+    const denial = checkRoleChange(actor, target, next, isSelf);
+
+    if (denial === "ABOVE_OWN_ROLE") {
+      throw new ForbiddenException("Cannot assign a role above your own");
+    }
+
+    if (denial === "OWNER_ONLY") {
+      throw new ForbiddenException("Only Owners can grant the Owner role");
+    }
+
+    if (denial === "SELF_MODIFICATION") {
+      throw new ForbiddenException("Cannot modify your own membership");
+    }
+
+    if (denial === "PEER_OR_HIGHER") {
+      throw new ForbiddenException("Cannot manage a member with an equal or higher role");
+    }
+  }
+
+  /*
+   * Slugs are built from a normalized, truncated name plus a random suffix. NFKD normalization and
+   * lowercasing make the base predictable, while the suffix avoids collisions between workspaces
+   * that share a name.
+   */
   private generateSlug(name: string): string {
-    const base = name
-      .normalize("NFKD")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 40) || "workspace";
+    const base =
+      name
+        .normalize("NFKD")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 40) || "workspace";
     return `${base}-${randomBytes(4).toString("hex")}`.slice(0, 120);
   }
 }

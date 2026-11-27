@@ -24,14 +24,13 @@ import {
   type ActiveWorkspaceContext,
 } from "../../common/tenancy/workspace-context";
 import { RequirePermissions } from "../../common/authorization/decorators/require-permissions.decorator";
+import { SkipPermissions } from "../../common/authorization/decorators/skip-permissions.decorator";
 import { PermissionsGuard } from "../../common/authorization/guards/permissions.guard";
 import { InvitationsService } from "./invitations.service";
 
 @Controller()
 export class InvitationsController {
-  constructor(
-    @Inject(InvitationsService) private readonly invitations: InvitationsService,
-  ) {}
+  constructor(@Inject(InvitationsService) private readonly invitations: InvitationsService) {}
 
   @Post("workspaces/current/invitations")
   @UseGuards(SessionAuthGuard, PermissionsGuard)
@@ -70,14 +69,14 @@ export class InvitationsController {
   }
 
   @Get("invitations/:token")
+  @SkipPermissions()
   @UseGuards(SessionAuthGuard)
-  async previewInvitation(
-    @Param("token") token: string,
-  ): Promise<InvitationPreviewDto> {
+  async previewInvitation(@Param("token") token: string): Promise<InvitationPreviewDto> {
     return this.invitations.previewInvitation(token);
   }
 
   @Post("invitations/:token/accept")
+  @SkipPermissions()
   @UseGuards(SessionAuthGuard)
   async acceptInvitation(
     @Param("token") token: string,

@@ -35,8 +35,8 @@ export default async function SelectWorkspacePage() {
             Choose a workspace
           </h1>
           <p className="mt-2 text-sm leading-6 text-slate-600">
-            Your account belongs to more than one workspace. Pick the one you want to use for
-            this session. You can switch again from the workspace menu.
+            Your account belongs to more than one workspace. Pick the one you want to use for this
+            session. You can switch again from the workspace menu.
           </p>
 
           <WorkspacePicker

@@ -37,10 +37,9 @@ import { WorkspacesService } from "./workspaces.service";
 @Controller("workspaces")
 @UseGuards(SessionAuthGuard, PermissionsGuard)
 export class WorkspacesController {
-  constructor(
-    @Inject(WorkspacesService) private readonly workspaces: WorkspacesService,
-  ) {}
+  constructor(@Inject(WorkspacesService) private readonly workspaces: WorkspacesService) {}
 
+  @RequirePermissions("workspace:read")
   @Post()
   async createWorkspace(
     @Body() body: CreateWorkspaceInput,
@@ -53,10 +52,9 @@ export class WorkspacesController {
     return this.workspaces.createWorkspace(session.user.id, parsed.data);
   }
 
+  @RequirePermissions("workspace:read")
   @Get()
-  async listWorkspaces(
-    @CurrentSession() session: AuthenticatedSession,
-  ): Promise<WorkspaceDto[]> {
+  async listWorkspaces(@CurrentSession() session: AuthenticatedSession): Promise<WorkspaceDto[]> {
     return this.workspaces.listWorkspaces(session.user.id);
   }
 
@@ -104,12 +102,7 @@ export class WorkspacesController {
     if (!parsed.success) {
       throw new BadRequestException("Invalid role data");
     }
-    return this.workspaces.updateMemberRole(
-      ctx.workspace.id,
-      userId,
-      session,
-      parsed.data.role,
-    );
+    return this.workspaces.updateMemberRole(ctx.workspace.id, userId, session, parsed.data.role);
   }
 
   @Delete("current/members/:userId")

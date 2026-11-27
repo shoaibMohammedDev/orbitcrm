@@ -1,5 +1,8 @@
-import { Menu } from "lucide-react";
+"use client";
+
+import { Menu, X } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 
 import { buttonVariants } from "@orbitcrm/ui";
 
@@ -13,6 +16,26 @@ const links = [
 ] as const;
 
 export function SiteHeader() {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [open]);
+
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
       <nav
@@ -27,7 +50,7 @@ export function SiteHeader() {
           {links.map((link) => (
             <li key={link.href}>
               <Link
-                className="text-sm font-medium text-slate-600 transition-colors hover:text-slate-900"
+                className="rounded-sm text-sm font-medium text-slate-600 transition-colors hover:text-slate-900"
                 href={link.href}
               >
                 {link.label}
@@ -48,37 +71,51 @@ export function SiteHeader() {
           </Link>
         </div>
 
-        <details className="group relative md:hidden">
-          <summary className="flex size-10 cursor-pointer list-none items-center justify-center rounded-lg border border-slate-200 text-slate-700 [&::-webkit-details-marker]:hidden">
-            <Menu aria-hidden="true" className="size-5" />
-            <span className="sr-only">Open navigation menu</span>
-          </summary>
-          <div className="absolute top-12 right-0 w-60 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
-            <ul className="space-y-1">
-              {links.map((link) => (
-                <li key={link.href}>
-                  <Link
-                    className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                    href={link.href}
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3">
-              <Link
-                className={buttonVariants({ variant: "secondary" })}
-                href="/login"
-              >
-                Sign in
-              </Link>
-              <Link className={buttonVariants()} href="/register">
-                Get started
-              </Link>
+        <div className="relative md:hidden" ref={containerRef}>
+          <button
+            aria-controls="mobile-navigation"
+            aria-expanded={open}
+            aria-label={open ? "Close navigation menu" : "Open navigation menu"}
+            className="flex size-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700"
+            onClick={() => setOpen((value) => !value)}
+            ref={buttonRef}
+            type="button"
+          >
+            {open ? (
+              <X aria-hidden="true" className="size-5" />
+            ) : (
+              <Menu aria-hidden="true" className="size-5" />
+            )}
+          </button>
+          {open ? (
+            <div
+              className="absolute top-12 right-0 w-60 rounded-xl border border-slate-200 bg-white p-3 shadow-lg"
+              id="mobile-navigation"
+            >
+              <ul className="space-y-1">
+                {links.map((link) => (
+                  <li key={link.href}>
+                    <Link
+                      className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                      href={link.href}
+                      onClick={() => setOpen(false)}
+                    >
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3">
+                <Link className={buttonVariants({ variant: "secondary" })} href="/login">
+                  Sign in
+                </Link>
+                <Link className={buttonVariants()} href="/register">
+                  Get started
+                </Link>
+              </div>
             </div>
-          </div>
-        </details>
+          ) : null}
+        </div>
       </nav>
     </header>
   );

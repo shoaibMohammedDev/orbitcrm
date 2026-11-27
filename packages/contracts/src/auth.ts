@@ -24,13 +24,11 @@ export function isAuthErrorCode(value: unknown): value is AuthErrorCode {
   return typeof value === "string" && authErrorCodeSet.has(value);
 }
 
-export type WorkspaceRole =
-  | "OWNER"
-  | "ADMIN"
-  | "SALES_MANAGER"
-  | "SALES_REP"
-  | "VIEWER"
-  | "MEMBER";
+// Application roles are OWNER through VIEWER. MEMBER is retained for compatibility with
+// existing database values and is translated to VIEWER at runtime. See ADR 0001.
+export const WORKSPACE_ROLES = ["OWNER", "ADMIN", "SALES_MANAGER", "SALES_REP", "VIEWER"] as const;
+
+export type WorkspaceRole = (typeof WORKSPACE_ROLES)[number];
 
 export interface AuthUser {
   avatarUrl: string | null;
@@ -62,4 +60,14 @@ export interface PasswordAuthResponse extends AuthSession {
 export interface PasswordAuthFailure {
   code: AuthErrorCode;
   message: string;
+}
+
+export interface AccountSessionDto {
+  createdAt: string;
+  current: boolean;
+  expiresAt: string;
+  id: string;
+  ipAddress: string | null;
+  lastUsedAt: string;
+  userAgent: string | null;
 }

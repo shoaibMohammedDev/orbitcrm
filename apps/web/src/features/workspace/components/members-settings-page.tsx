@@ -34,19 +34,13 @@ import { API_BASE_URL } from "@/lib/api-base-url";
 
 const ROLE_LABELS: Record<WorkspaceRole, string> = {
   ADMIN: "Admin",
-  MEMBER: "Member",
   OWNER: "Owner",
   SALES_MANAGER: "Sales Manager",
   SALES_REP: "Sales Rep",
   VIEWER: "Viewer",
 };
 
-const ASSIGNABLE_ROLES: WorkspaceRole[] = [
-  "ADMIN",
-  "SALES_MANAGER",
-  "SALES_REP",
-  "VIEWER",
-];
+const ASSIGNABLE_ROLES: WorkspaceRole[] = ["ADMIN", "SALES_MANAGER", "SALES_REP", "VIEWER"];
 
 type MembersSettingsPageProps = {
   session: AuthSession;
@@ -60,8 +54,7 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
   const [invitations, setInvitations] = useState<WorkspaceInvitationDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRole, setInviteRole] =
-    useState<WorkspaceRole>("SALES_REP");
+  const [inviteRole, setInviteRole] = useState<WorkspaceRole>("SALES_REP");
   const [inviteLoading, setInviteLoading] = useState(false);
   const [lastInviteLink, setLastInviteLink] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -108,18 +101,15 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
     setLastInviteLink(null);
 
     try {
-      const response = await fetch(
-        `${API_BASE_URL}/workspaces/current/invitations`,
-        {
-          body: JSON.stringify({
-            email: inviteEmail.trim().toLowerCase(),
-            role: inviteRole,
-          }),
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          method: "POST",
-        },
-      );
+      const response = await fetch(`${API_BASE_URL}/workspaces/current/invitations`, {
+        body: JSON.stringify({
+          email: inviteEmail.trim().toLowerCase(),
+          role: inviteRole,
+        }),
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      });
 
       if (!response.ok) {
         throw new Error("Failed to send invitation");
@@ -127,15 +117,12 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
 
       const data: { inviteToken: string; invitation: WorkspaceInvitationDto } =
         await response.json();
-      const origin =
-        typeof window !== "undefined" ? window.location.origin : "";
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
       setLastInviteLink(`${origin}/invite/${data.inviteToken}`);
       setInviteEmail("");
       await loadData();
     } catch {
-      setError(
-        "Could not invite member. Ensure they are not already in the workspace or invited.",
-      );
+      setError("Could not invite member. Ensure they are not already in the workspace or invited.");
     } finally {
       setInviteLoading(false);
     }
@@ -144,15 +131,12 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
   async function handleUpdateRole(userId: string, newRole: WorkspaceRole) {
     setError(null);
     try {
-      const response = await fetch(
-        `${API_BASE_URL}/workspaces/current/members/${userId}`,
-        {
-          body: JSON.stringify({ role: newRole }),
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          method: "PATCH",
-        },
-      );
+      const response = await fetch(`${API_BASE_URL}/workspaces/current/members/${userId}`, {
+        body: JSON.stringify({ role: newRole }),
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        method: "PATCH",
+      });
 
       if (!response.ok) {
         throw new Error("Failed to update role");
@@ -165,23 +149,16 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
   }
 
   async function handleRemoveMember(userId: string) {
-    if (
-      !window.confirm(
-        "Are you sure you want to remove this member from the workspace?",
-      )
-    ) {
+    if (!window.confirm("Are you sure you want to remove this member from the workspace?")) {
       return;
     }
 
     setError(null);
     try {
-      const response = await fetch(
-        `${API_BASE_URL}/workspaces/current/members/${userId}`,
-        {
-          credentials: "include",
-          method: "DELETE",
-        },
-      );
+      const response = await fetch(`${API_BASE_URL}/workspaces/current/members/${userId}`, {
+        credentials: "include",
+        method: "DELETE",
+      });
 
       if (!response.ok) {
         throw new Error("Failed to remove member");
@@ -234,9 +211,7 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
             <p>Invitation created successfully!</p>
             <p className="text-xs">
               Share this invite link with the user:{" "}
-              <code className="rounded bg-emerald-50 px-1 py-0.5">
-                {lastInviteLink}
-              </code>
+              <code className="rounded bg-emerald-50 px-1 py-0.5">{lastInviteLink}</code>
             </p>
           </div>
         </Alert>
@@ -246,15 +221,10 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
         <Card className="mt-6">
           <CardHeader>
             <CardTitle>Invite a new member</CardTitle>
-            <CardDescription>
-              Create an invitation link for a new or existing user.
-            </CardDescription>
+            <CardDescription>Create an invitation link for a new or existing user.</CardDescription>
           </CardHeader>
           <CardContent>
-            <form
-              className="flex flex-col gap-4 sm:flex-row sm:items-end"
-              onSubmit={handleInvite}
-            >
+            <form className="flex flex-col gap-4 sm:flex-row sm:items-end" onSubmit={handleInvite}>
               <div className="flex-1">
                 <Label htmlFor="invite-email">Email address</Label>
                 <Input
@@ -270,9 +240,7 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
                 <Label htmlFor="invite-role">Role</Label>
                 <Select
                   id="invite-role"
-                  onChange={(event) =>
-                    setInviteRole(event.target.value as WorkspaceRole)
-                  }
+                  onChange={(event) => setInviteRole(event.target.value as WorkspaceRole)}
                   value={inviteRole}
                 >
                   {ASSIGNABLE_ROLES.map((r) => (
@@ -294,9 +262,7 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
         <CardHeader>
           <CardTitle>Workspace members</CardTitle>
           <CardDescription>
-            {loading
-              ? "Loading members…"
-              : `${members.length} active members in this workspace.`}
+            {loading ? "Loading members…" : `${members.length} active members in this workspace.`}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -323,9 +289,7 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
                         <span className="font-medium text-slate-900">
                           {displayName}
                           {isSelf ? (
-                            <span className="ml-1 text-xs font-normal text-slate-400">
-                              (you)
-                            </span>
+                            <span className="ml-1 text-xs font-normal text-slate-400">(you)</span>
                           ) : null}
                         </span>
                       </div>
@@ -335,10 +299,7 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
                       {canManage && member.role !== "OWNER" ? (
                         <Select
                           onChange={(event) =>
-                            handleUpdateRole(
-                              member.userId,
-                              event.target.value as WorkspaceRole,
-                            )
+                            handleUpdateRole(member.userId, event.target.value as WorkspaceRole)
                           }
                           defaultValue={member.role}
                         >
@@ -352,9 +313,7 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
                         <Badge>{ROLE_LABELS[member.role]}</Badge>
                       )}
                     </TableCell>
-                    <TableCell>
-                      {new Date(member.joinedAt).toLocaleDateString()}
-                    </TableCell>
+                    <TableCell>{new Date(member.joinedAt).toLocaleDateString()}</TableCell>
                     {canManage ? (
                       <TableCell>
                         {member.role !== "OWNER" ? (
@@ -382,9 +341,7 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
         <Card className="mt-6">
           <CardHeader>
             <CardTitle>Pending invitations</CardTitle>
-            <CardDescription>
-              Track sent invitations and cancel pending ones.
-            </CardDescription>
+            <CardDescription>Track sent invitations and cancel pending ones.</CardDescription>
           </CardHeader>
           <CardContent>
             <Table>
@@ -407,9 +364,7 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
                         {inv.status}
                       </Badge>
                     </TableCell>
-                    <TableCell>
-                      {new Date(inv.expiresAt).toLocaleDateString()}
-                    </TableCell>
+                    <TableCell>{new Date(inv.expiresAt).toLocaleDateString()}</TableCell>
                     <TableCell>
                       {inv.status === "PENDING" ? (
                         <Button

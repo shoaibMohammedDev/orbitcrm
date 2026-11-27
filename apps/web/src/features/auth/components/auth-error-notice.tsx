@@ -13,7 +13,8 @@ const messages: Record<AuthErrorCode, string> = {
     "Google did not return a verified identity. Try again with a Google account that has a verified email address.",
   invalid_oauth_state:
     "The sign-in request expired or could not be verified. Start the Google sign-in flow again.",
-  invalid_registration: "Check your details and try again. Passwords must be at least 8 characters.",
+  invalid_registration:
+    "Check your details and try again. Passwords must be at least 8 characters.",
   link_conflict: "That Google account is already linked to a different OrbitCRM user.",
   link_email_mismatch:
     "The Google account email must match the email on the signed-in OrbitCRM account.",

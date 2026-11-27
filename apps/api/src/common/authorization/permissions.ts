@@ -1,5 +1,2 @@
-export type {
-  WorkspacePermission,
-  WorkspaceRole,
-} from "@orbitcrm/contracts";
+export type { WorkspacePermission, WorkspaceRole } from "@orbitcrm/contracts";
 export { hasWorkspacePermission } from "@orbitcrm/contracts";

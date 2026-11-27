@@ -31,10 +31,9 @@ export function InvitePage({ params }: InvitePageProps) {
     setToken(rawToken);
 
     try {
-      const res = await fetch(
-        `${API_BASE_URL}/invitations/${encodeURIComponent(rawToken)}`,
-        { credentials: "include" },
-      );
+      const res = await fetch(`${API_BASE_URL}/invitations/${encodeURIComponent(rawToken)}`, {
+        credentials: "include",
+      });
 
       if (!res.ok) {
         throw new Error("Invitation is invalid or expired");
@@ -42,14 +41,18 @@ export function InvitePage({ params }: InvitePageProps) {
 
       setPreview(await res.json());
     } catch {
-      setError(
-        "This invitation link is invalid, expired, or has already been used.",
-      );
+      setError("This invitation link is invalid, expired, or has already been used.");
     } finally {
       setLoading(false);
     }
   }
 
+  /*
+   * Acceptance is a two-step flow: the invitation is accepted first, then the
+   * returned workspace is selected explicitly so the session reflects the
+   * joined workspace before navigation. A 401 means sign-in is required, so
+   * the user is sent back to this same invite link after logging in.
+   */
   async function handleAccept() {
     if (!token) return;
 
@@ -57,13 +60,10 @@ export function InvitePage({ params }: InvitePageProps) {
     setError(null);
 
     try {
-      const res = await fetch(
-        `${API_BASE_URL}/invitations/${encodeURIComponent(token)}/accept`,
-        {
-          credentials: "include",
-          method: "POST",
-        },
-      );
+      const res = await fetch(`${API_BASE_URL}/invitations/${encodeURIComponent(token)}/accept`, {
+        credentials: "include",
+        method: "POST",
+      });
 
       if (res.status === 401) {
         router.push(`/login?redirect=/invite/${encodeURIComponent(token)}`);
@@ -74,8 +74,7 @@ export function InvitePage({ params }: InvitePageProps) {
         throw new Error("Could not accept invitation");
       }
 
-      const data: { workspaceId: string; workspaceName: string } =
-        await res.json();
+      const data: { workspaceId: string; workspaceName: string } = await res.json();
 
       const selectRes = await fetch(`${API_BASE_URL}/auth/workspace`, {
         body: JSON.stringify({ workspaceId: data.workspaceId }),
@@ -121,23 +120,14 @@ export function InvitePage({ params }: InvitePageProps) {
       {preview ? (
         <div className="mt-6 space-y-3">
           <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <p className="text-sm font-medium text-slate-900">
-              {preview.workspaceName}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              Invited email: {preview.email}
-            </p>
+            <p className="text-sm font-medium text-slate-900">{preview.workspaceName}</p>
+            <p className="mt-1 text-xs text-slate-500">Invited email: {preview.email}</p>
             <div className="mt-2">
               <Badge variant="success">{preview.role}</Badge>
             </div>
           </div>
 
-          <Button
-            className="w-full"
-            disabled={accepting}
-            onClick={handleAccept}
-            type="button"
-          >
+          <Button className="w-full" disabled={accepting} onClick={handleAccept} type="button">
             {accepting ? "Joining workspace…" : "Accept invitation"}
           </Button>
 

@@ -13,8 +13,8 @@ export default function ResetPasswordPage() {
         title="Set a new password"
       />
       <Alert className="mt-5" title="Reset token required" variant="warning">
-        In the connected product this page will validate a single-use reset token from the
-        email link. This preview does not accept or verify tokens.
+        In the connected product this page will validate a single-use reset token from the email
+        link. This preview does not accept or verify tokens.
       </Alert>
 
       <PreviewForm className="mt-6 space-y-4">
@@ -36,7 +36,12 @@ export default function ResetPasswordPage() {
             type="password"
           />
         </FormField>
-        <Button className="w-full" disabled title="Password reset is not connected yet" type="submit">
+        <Button
+          className="w-full"
+          disabled
+          title="Password reset is not connected yet"
+          type="submit"
+        >
           Update password
         </Button>
       </PreviewForm>

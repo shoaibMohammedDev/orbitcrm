@@ -7,17 +7,21 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import type {
-  CreateInvitationInput,
-  InvitationPreviewDto,
-  WorkspaceInvitationDto,
+import {
+  checkRoleChange,
+  type CreateInvitationInput,
+  type InvitationPreviewDto,
+  type WorkspaceInvitationDto,
 } from "@orbitcrm/contracts";
 import { InvitationStatus, type WorkspaceRole as PrismaWorkspaceRole } from "@orbitcrm/database";
 
 import type { AuthenticatedSession } from "../../common/auth/authenticated-session";
+import { toApplicationRole } from "../../common/authorization/roles";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
+import { scopedWhere } from "../../infrastructure/database/workspace-scope";
 import { requireWorkspaceContext } from "../../common/tenancy/workspace-context";
 
+// Invitations are valid for seven days from creation; expiry is checked on preview and acceptance.
 const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 @Injectable()
@@ -32,6 +36,17 @@ export class InvitationsService {
     const context = requireWorkspaceContext(session);
     if (context.workspace.id !== workspaceId) {
       throw new ForbiddenException("Cannot invite members to a different workspace");
+    }
+
+    // An inviter can only grant a role at or below their own, preventing privilege escalation.
+    const denial = checkRoleChange(context.role, context.role, input.role);
+
+    if (denial === "ABOVE_OWN_ROLE") {
+      throw new ForbiddenException("Cannot invite at a role above your own");
+    }
+
+    if (denial === "OWNER_ONLY") {
+      throw new ForbiddenException("Only Owners can invite Owners");
     }
 
     const normalizedEmail = input.email.trim().toLowerCase();
@@ -57,6 +72,10 @@ export class InvitationsService {
       }
     }
 
+    /*
+     * Only one pending invitation per normalized email and workspace is allowed. This uniqueness
+     * is enforced here in application code; the database has no matching constraint.
+     */
     const existingInvitation = await this.prisma.workspaceInvitation.findFirst({
       where: {
         email: normalizedEmail,
@@ -70,6 +89,7 @@ export class InvitationsService {
       throw new BadRequestException("An active invitation already exists for this email");
     }
 
+    // Only a SHA-256 hash is stored; the raw token is returned once and cannot be recovered later.
     const rawToken = randomBytes(32).toString("base64url");
     const tokenHash = createHash("sha256").update(rawToken).digest("hex");
     const expiresAt = new Date(Date.now() + INVITATION_TTL_MS);
@@ -101,7 +121,7 @@ export class InvitationsService {
           name: created.invitedBy.name,
           userId: created.invitedBy.id,
         },
-        role: created.role,
+        role: toApplicationRole(created.role),
         status: created.status,
         workspaceId: created.workspaceId,
         workspaceName: created.workspace.name,
@@ -119,7 +139,7 @@ export class InvitationsService {
     }
 
     const invitations = await this.prisma.workspaceInvitation.findMany({
-      where: { workspaceId },
+      where: scopedWhere(context.workspace.id),
       include: {
         invitedBy: true,
         workspace: true,
@@ -137,7 +157,7 @@ export class InvitationsService {
         name: inv.invitedBy.name,
         userId: inv.invitedBy.id,
       },
-      role: inv.role,
+      role: toApplicationRole(inv.role),
       status: inv.status,
       workspaceId: inv.workspaceId,
       workspaceName: inv.workspace.name,
@@ -195,12 +215,18 @@ export class InvitationsService {
     return {
       email: invitation.email,
       expiresAt: invitation.expiresAt.toISOString(),
-      role: invitation.role,
+      role: toApplicationRole(invitation.role),
       workspaceId: invitation.workspaceId,
       workspaceName: invitation.workspace.name,
     };
   }
 
+  /**
+   * Accepts a pending, unexpired invitation addressed to the signed-in user's email.
+   *
+   * @remarks Status, expiry, and email match are validated before writing. The membership upsert and
+   * status change share a transaction, so concurrent or replayed accepts cannot duplicate membership.
+   */
   async acceptInvitation(
     token: string,
     session: AuthenticatedSession,

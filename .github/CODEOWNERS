@@ -1,0 +1,14 @@
+# CODEOWNERS (placeholders)
+
+# @orbitcrm/engineering, @orbitcrm/docs and @orbitcrm/security are placeholder teams.
+# Substitute actual GitHub team or user handles before enabling required reviews.
+# The last matching pattern wins.
+
+*                                  @orbitcrm/engineering
+
+# Documentation
+docs/                              @orbitcrm/docs
+
+# Authentication and authorization code
+apps/api/src/common/auth/          @orbitcrm/security
+apps/api/src/common/authorization/ @orbitcrm/security

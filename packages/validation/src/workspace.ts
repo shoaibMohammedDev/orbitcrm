@@ -1,7 +1,7 @@
+import { WORKSPACE_ROLES } from "@orbitcrm/contracts";
 import { z } from "zod";
 
-const WORKSPACE_ROLES = ["OWNER", "ADMIN", "SALES_MANAGER", "SALES_REP", "VIEWER"] as const;
-
+// Cleared optional fields arrive as empty strings from forms and are normalized to null.
 const optionalNullableString = (maxLength: number) =>
   z
     .string()
@@ -40,6 +40,7 @@ export const updateMemberRoleSchema = z.object({
 
 export type UpdateMemberRoleInput = z.infer<typeof updateMemberRoleSchema>;
 
+// The raw token from the invitation link; only its SHA-256 hash is persisted.
 export const invitationTokenSchema = z.object({
   token: z.string().trim().min(20).max(128),
 });

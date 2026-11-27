@@ -14,7 +14,9 @@ export function FeatureCatalog() {
         >
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-semibold text-slate-900">{category.title}</h2>
-            <Badge variant="info">In build</Badge>
+            <Badge variant={category.status === "Available" ? "success" : "warning"}>
+              {category.status}
+            </Badge>
           </div>
           <p className="mt-2 text-sm leading-6 text-slate-600">{category.summary}</p>
           <ul className="mt-4 grid gap-2 text-sm text-slate-700 sm:grid-cols-2">

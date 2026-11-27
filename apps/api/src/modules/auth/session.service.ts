@@ -1,11 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
 
 import { Inject, Injectable } from "@nestjs/common";
-import type { AuthSession, AuthWorkspace } from "@orbitcrm/contracts";
+import type { AccountSessionDto, AuthSession, AuthWorkspace } from "@orbitcrm/contracts";
 import type { Prisma } from "@orbitcrm/database";
 
 import { SESSION_COOKIE_NAME, SESSION_TTL_MS } from "../../common/auth/auth.constants";
 import { AuthError } from "../../common/auth/auth.error";
+import { toApplicationRole } from "../../common/authorization/roles";
 import type { AuthenticatedSession } from "../../common/auth/authenticated-session";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { getCookie } from "../../common/http/cookies";
@@ -46,8 +47,11 @@ export class SessionService {
 
     const token = randomBytes(32).toString("base64url");
     const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
-    const activeWorkspaceId = memberships.length === 1 ? (memberships[0]?.workspaceId ?? null) : null;
+    // A user with exactly one membership starts with it active; otherwise selection is required.
+    const activeWorkspaceId =
+      memberships.length === 1 ? (memberships[0]?.workspaceId ?? null) : null;
 
+    // Client-supplied context is truncated before storage; raw values are not kept.
     const record = await this.prisma.session.create({
       data: {
         activeWorkspaceId,
@@ -84,7 +88,9 @@ export class SessionService {
     return toAuthenticatedSession(record);
   }
 
-  async validateCookieHeader(cookieHeader: string | undefined): Promise<AuthenticatedSession | null> {
+  async validateCookieHeader(
+    cookieHeader: string | undefined,
+  ): Promise<AuthenticatedSession | null> {
     return this.validateToken(getCookie(cookieHeader, SESSION_COOKIE_NAME));
   }
 
@@ -102,6 +108,41 @@ export class SessionService {
     });
   }
 
+  async listForUser(userId: string, currentSessionId: string): Promise<AccountSessionDto[]> {
+    const records = await this.prisma.session.findMany({
+      where: { userId, revokedAt: null, expiresAt: { gt: new Date() } },
+      orderBy: { createdAt: "desc" },
+      select: {
+        createdAt: true,
+        expiresAt: true,
+        id: true,
+        ipAddress: true,
+        lastUsedAt: true,
+        userAgent: true,
+      },
+    });
+
+    return records.map((record) => ({
+      createdAt: record.createdAt.toISOString(),
+      current: record.id === currentSessionId,
+      expiresAt: record.expiresAt.toISOString(),
+      id: record.id,
+      ipAddress: record.ipAddress,
+      lastUsedAt: record.lastUsedAt.toISOString(),
+      userAgent: record.userAgent,
+    }));
+  }
+
+  async revokeById(id: string, userId: string): Promise<boolean> {
+    const updated = await this.prisma.session.updateMany({
+      where: { id, revokedAt: null, userId },
+      data: { revokedAt: new Date() },
+    });
+
+    return updated.count === 1;
+  }
+
+  // Switching revalidates membership and that the session is still live before persisting.
   async setActiveWorkspace(
     sessionId: string,
     userId: string,
@@ -157,6 +198,7 @@ export class SessionService {
   }
 }
 
+// Only the SHA-256 digest is persisted; the raw token exists solely in the response cookie.
 function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
@@ -167,7 +209,7 @@ function toAuthenticatedSession(record: SessionRecord): AuthenticatedSession {
     id: membership.workspace.id,
     logoUrl: membership.workspace.logoUrl,
     name: membership.workspace.name,
-    role: membership.role,
+    role: toApplicationRole(membership.role),
     slug: membership.workspace.slug,
   }));
 

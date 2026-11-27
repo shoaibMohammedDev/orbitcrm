@@ -100,6 +100,7 @@ export function CredentialsForm({ mode }: CredentialsFormProps) {
         required
       >
         <Input
+          {...(isRegister ? { "aria-describedby": `${mode}-password-hint` } : {})}
           autoComplete={isRegister ? "new-password" : "current-password"}
           id={`${mode}-password`}
           maxLength={128}

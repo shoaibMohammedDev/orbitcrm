@@ -3,9 +3,32 @@ import type { ReactNode } from "react";
 
 import "./globals.css";
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+
 export const metadata: Metadata = {
-  title: "OrbitCRM — Customer Relationship Management",
-  description: "A modern workspace for managing customer relationships.",
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: "OrbitCRM — CRM for software teams",
+    template: "%s | OrbitCRM",
+  },
+  description:
+    "A multi-tenant CRM workspace for small and medium-sized software and technology companies.",
+  applicationName: "OrbitCRM",
+  openGraph: {
+    type: "website",
+    siteName: "OrbitCRM",
+    locale: "en_US",
+    url: siteUrl,
+    title: "OrbitCRM — CRM for software teams",
+    description:
+      "Keep leads, companies, contacts, deals, and daily work connected in one workspace.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "OrbitCRM — CRM for software teams",
+    description:
+      "Keep leads, companies, contacts, deals, and daily work connected in one workspace.",
+  },
 };
 
 type RootLayoutProps = Readonly<{

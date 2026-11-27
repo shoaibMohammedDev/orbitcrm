@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 import type { AuthUser } from "@orbitcrm/contracts";
-import { Avatar, Badge, Separator, cn } from "@orbitcrm/ui";
+import { Avatar, Separator, cn } from "@orbitcrm/ui";
 
 import { useDismissable } from "@/hooks/use-dismissable";
 import { API_BASE_URL } from "@/lib/api-base-url";
@@ -81,17 +81,14 @@ export function UserMenu({ user }: UserMenuProps) {
             </div>
           </div>
           <Separator className="my-1" />
-          <button
-            className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm text-slate-400"
-            disabled
+          <Link
+            className="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+            href="/account/profile"
+            onClick={() => setOpen(false)}
             role="menuitem"
-            type="button"
           >
             Account settings
-            <Badge className="px-2 py-0 text-[10px]" variant="neutral">
-              Soon
-            </Badge>
-          </button>
+          </Link>
           <Link
             className="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
             href="/"

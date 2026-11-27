@@ -1,0 +1,56 @@
+import { Inject, Injectable, Logger } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import nodemailer, { type Transporter } from "nodemailer";
+
+/*
+ * SMTP is optional in the deployment model: when SMTP_HOST is absent the transporter is null
+ * and the service still starts. Callers choose the failure semantics. `send` is best-effort and
+ * logs a warning when delivery is skipped; `sendRequired` throws so a required message cannot be
+ * silently lost. Authentication is configured only when SMTP_USER is present.
+ */
+@Injectable()
+export class EmailService {
+  private readonly logger = new Logger(EmailService.name);
+  private readonly transporter: Transporter | null;
+  private readonly from: string;
+
+  constructor(@Inject(ConfigService) config: ConfigService) {
+    const host = config.get<string>("SMTP_HOST");
+    this.from = config.get<string>("SMTP_FROM") ?? "OrbitCRM <no-reply@orbitcrm.local>";
+
+    this.transporter = host
+      ? nodemailer.createTransport({
+          auth: config.get<string>("SMTP_USER")
+            ? {
+                pass: config.get<string>("SMTP_PASS"),
+                user: config.get<string>("SMTP_USER"),
+              }
+            : undefined,
+          host,
+          port: config.get<number>("SMTP_PORT") ?? 587,
+          secure: config.get<number>("SMTP_PORT") === 465,
+        })
+      : null;
+  }
+
+  get configured(): boolean {
+    return this.transporter !== null;
+  }
+
+  async send(to: string, subject: string, text: string): Promise<void> {
+    if (!this.transporter) {
+      this.logger.warn("SMTP is not configured; email skipped");
+      return;
+    }
+
+    await this.transporter.sendMail({ from: this.from, subject, text, to });
+  }
+
+  async sendRequired(to: string, subject: string, text: string): Promise<void> {
+    if (!this.transporter) {
+      throw new Error("SMTP is not configured");
+    }
+
+    await this.transporter.sendMail({ from: this.from, subject, text, to });
+  }
+}

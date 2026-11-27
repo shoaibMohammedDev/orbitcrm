@@ -13,6 +13,10 @@ export async function getSession(): Promise<AuthSession | null> {
   const cookieStore = await cookies();
 
   try {
+    /*
+     * Session reads are server-side and must be fresh on every request, so the
+     * fetch uses no-store; a 5 s timeout bounds the delay from a hung auth API.
+     */
     const response = await fetch(`${API_BASE_URL}/auth/session`, {
       cache: "no-store",
       headers: { cookie: cookieStore.toString() },

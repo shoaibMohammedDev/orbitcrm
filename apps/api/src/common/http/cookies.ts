@@ -30,6 +30,7 @@ export function parseCookies(header: string | undefined): Record<string, string>
       continue;
     }
 
+    // A value that is not valid percent-encoding is kept verbatim so the cookie is still usable.
     try {
       cookies[name] = decodeURIComponent(rawValue);
     } catch {
@@ -51,6 +52,7 @@ export function serializeCookie(name: string, value: string, options: CookieOpti
   parts.push(`SameSite=${options.sameSite ?? "Lax"}`);
 
   if (options.domain) {
+    // Only a hostname shape is accepted; this blocks CRLF and other attribute injection.
     if (!/^\.?[A-Za-z0-9.-]+$/.test(options.domain)) {
       throw new Error("Invalid cookie domain");
     }
@@ -58,6 +60,7 @@ export function serializeCookie(name: string, value: string, options: CookieOpti
     parts.push(`Domain=${options.domain}`);
   }
 
+  // HttpOnly is opt-out, not opt-in, so cookies are not exposed to client-side scripts by default.
   if (options.httpOnly ?? true) {
     parts.push("HttpOnly");
   }
@@ -73,12 +76,7 @@ export function serializeCookie(name: string, value: string, options: CookieOpti
   return parts.join("; ");
 }
 
-export function clearCookie(
-  name: string,
-  path = "/",
-  secure = false,
-  domain?: string,
-): string {
+export function clearCookie(name: string, path = "/", secure = false, domain?: string): string {
   return serializeCookie(name, "", {
     httpOnly: true,
     maxAge: 0,

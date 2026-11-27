@@ -204,7 +204,7 @@ describe("AuthService", () => {
       id: "workspace-2",
       logoUrl: null,
       name: "Beta",
-      role: "MEMBER",
+      role: "VIEWER",
       slug: "beta",
     };
     sessions.create.mockResolvedValue(buildSession([workspace, otherWorkspace]));
@@ -403,7 +403,7 @@ describe("AuthService", () => {
       id: "workspace-2",
       logoUrl: null,
       name: "Beta",
-      role: "MEMBER",
+      role: "VIEWER",
       slug: "beta",
     };
     sessions.create.mockResolvedValue(buildSession([workspace, otherWorkspace]));

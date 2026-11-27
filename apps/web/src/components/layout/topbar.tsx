@@ -3,9 +3,13 @@
 import { Bell, Menu, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 
-import type { AuthUser } from "@orbitcrm/contracts";
-import { Breadcrumb, Button } from "@orbitcrm/ui";
+import type { AuthUser, NotificationDto } from "@orbitcrm/contracts";
+import { Badge, Breadcrumb, Button } from "@orbitcrm/ui";
+
+import { SearchBox } from "@/features/search/components/search-box";
+import { API_BASE_URL } from "@/lib/api-base-url";
 
 import { buildBreadcrumbs } from "./navigation";
 import { UserMenu } from "./user-menu";
@@ -17,6 +21,36 @@ type TopbarProps = {
 
 export function Topbar({ onOpenMobileNav, user }: TopbarProps) {
   const pathname = usePathname();
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    void (async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/notifications`, {
+          credentials: "include",
+        });
+
+        if (!response.ok) {
+          return;
+        }
+
+        const notifications = (await response.json()) as NotificationDto[];
+
+        if (active) {
+          setUnreadCount(notifications.filter((item) => item.readAt === null).length);
+        }
+      } catch {
+        setUnreadCount(0);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
@@ -35,33 +69,45 @@ export function Topbar({ onOpenMobileNav, user }: TopbarProps) {
           <Breadcrumb items={buildBreadcrumbs(pathname)} linkComponent={Link} />
         </div>
 
-        <div className="relative hidden w-64 xl:block">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
-          />
-          <input
-            aria-label="Search (coming soon)"
-            className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pr-3 pl-9 text-sm text-slate-500 placeholder:text-slate-400"
-            disabled
-            placeholder="Search — coming soon"
-            title="Global search is not connected yet"
-            type="search"
-          />
+        <div className="hidden w-48 md:block lg:w-64">
+          <SearchBox />
         </div>
 
-        <button
-          aria-label="Notifications (coming soon)"
-          className="flex size-10 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-60"
-          disabled
-          title="Notifications are not connected yet"
-          type="button"
+        <Button
+          aria-expanded={mobileSearchOpen}
+          aria-label="Search"
+          className="md:hidden"
+          onClick={() => setMobileSearchOpen((value) => !value)}
+          size="icon"
+          variant="ghost"
+        >
+          <Search aria-hidden="true" className="size-5" />
+        </Button>
+
+        <Link
+          aria-label="Notifications"
+          className="relative flex size-10 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+          href="/notifications"
         >
           <Bell aria-hidden="true" className="size-5" />
-        </button>
+          {unreadCount > 0 ? (
+            <Badge
+              className="absolute -top-0.5 -right-0.5 min-w-4 justify-center px-1 text-[10px]"
+              variant="danger"
+            >
+              {unreadCount > 9 ? "9+" : unreadCount}
+            </Badge>
+          ) : null}
+        </Link>
 
         <UserMenu user={user} />
       </div>
+
+      {mobileSearchOpen ? (
+        <div className="border-t border-slate-200 px-4 py-3 sm:px-6 md:hidden">
+          <SearchBox autoFocus />
+        </div>
+      ) : null}
     </header>
   );
 }

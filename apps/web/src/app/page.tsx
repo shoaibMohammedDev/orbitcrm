@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Check } from "lucide-react";
 import Link from "next/link";
 
@@ -7,6 +8,13 @@ import { CtaSection } from "@/features/marketing/components/cta-section";
 import { FeatureGrid } from "@/features/marketing/components/feature-grid";
 import { MarketingShell } from "@/features/marketing/components/marketing-shell";
 import { marketingPrinciples, marketingSteps } from "@/features/marketing/content";
+
+export const metadata: Metadata = {
+  title: "CRM for software teams",
+  description:
+    "Keep leads, companies, contacts, deals, and daily work connected in one workspace built for software teams.",
+  alternates: { canonical: "/" },
+};
 
 const heroHighlights = [
   "Shared customer context",
@@ -30,18 +38,15 @@ export default function HomePage() {
             One workspace for every customer relationship.
           </h1>
           <p className="mt-5 max-w-2xl text-lg leading-8 text-slate-600">
-            OrbitCRM brings leads, companies, contacts, deals, and daily work into a single
-            focused system — built for teams that need clarity, not another spreadsheet.
+            OrbitCRM brings leads, companies, contacts, deals, and daily work into a single focused
+            system — built for teams that need clarity, not another spreadsheet.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link className={buttonVariants({ size: "lg" })} href="/features">
-              Explore features
+            <Link className={buttonVariants({ size: "lg" })} href="/register">
+              Get started
             </Link>
-            <Link
-              className={buttonVariants({ size: "lg", variant: "secondary" })}
-              href="/product"
-            >
-              How it works
+            <Link className={buttonVariants({ size: "lg", variant: "secondary" })} href="/features">
+              Explore features
             </Link>
           </div>
           <ul className="mt-10 grid gap-3 text-sm text-slate-700 sm:grid-cols-3">
@@ -64,8 +69,8 @@ export default function HomePage() {
             Everything the team needs to keep customer work in one place
           </h2>
           <p className="mt-3 text-sm leading-6 text-slate-600 sm:text-base">
-            Records, pipeline, and daily activity are connected by default, so handoffs keep
-            their context and nothing important lives only in someone&apos;s memory.
+            Records, pipeline, and daily activity are connected by default, so handoffs keep their
+            context and nothing important lives only in someone&apos;s memory.
           </p>
         </div>
         <div className="mt-10">
@@ -120,12 +125,12 @@ export default function HomePage() {
 
       <div className="pb-20">
         <CtaSection
-          description="Review the product scope and the workspace preview. Account access and live data arrive in later implementation stages."
-          primaryHref="/features"
-          primaryLabel="See the feature catalogue"
-          secondaryHref="/dashboard"
-          secondaryLabel="Open dashboard preview"
-          title="Follow the build from the front door"
+          description="Create your account and a workspace in a few steps. Your first workspace is ready with the core CRM modules."
+          primaryHref="/register"
+          primaryLabel="Get started"
+          secondaryHref="/contact"
+          secondaryLabel="Talk to the team"
+          title="Start with one workspace"
         />
       </div>
     </MarketingShell>

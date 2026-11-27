@@ -3,8 +3,8 @@ packages:
   - "packages/*"
 
 allowBuilds:
-  '@parcel/watcher': true
-  '@prisma/engines': true
+  "@parcel/watcher": true
+  "@prisma/engines": true
   msgpackr-extract: false
   prisma: true
 minimumReleaseAgeExclude:

@@ -44,7 +44,7 @@ export function SidebarNav({
         {onToggle ? (
           <button
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
             onClick={onToggle}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             type="button"

@@ -29,14 +29,14 @@ export function CtaSection({
           </div>
           <div className="flex flex-wrap gap-3">
             <Link
-              className="inline-flex h-10 items-center justify-center rounded-lg bg-white px-5 text-sm font-medium text-brand-800 transition-colors hover:bg-brand-50"
+              className="inline-flex h-10 items-center justify-center rounded-lg bg-white px-5 text-sm font-semibold text-brand-800 transition-colors hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               href={primaryHref}
             >
               {primaryLabel}
             </Link>
             {secondaryHref && secondaryLabel ? (
               <Link
-                className="inline-flex h-10 items-center justify-center rounded-lg border border-white/30 px-5 text-sm font-medium text-white transition-colors hover:bg-white/10"
+                className="inline-flex h-10 items-center justify-center rounded-lg border border-white/30 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 href={secondaryHref}
               >
                 {secondaryLabel}

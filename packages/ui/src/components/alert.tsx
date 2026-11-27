@@ -24,6 +24,7 @@ type AlertProps = HTMLAttributes<HTMLDivElement> &
     title?: string;
   };
 
+// Defaults to a polite status live region; callers handling errors should pass role="alert".
 export function Alert({
   children,
   className,

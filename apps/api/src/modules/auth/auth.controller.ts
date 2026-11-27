@@ -14,6 +14,7 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { Throttle } from "@nestjs/throttler";
 import type { AuthErrorCode, AuthSession } from "@orbitcrm/contracts";
 import {
   loginSchema,
@@ -32,7 +33,9 @@ import {
 import { AuthError } from "../../common/auth/auth.error";
 import type { AuthenticatedSession } from "../../common/auth/authenticated-session";
 import { CurrentSession } from "../../common/auth/current-session.decorator";
+import { Public } from "../../common/auth/public.decorator";
 import { SessionAuthGuard } from "../../common/auth/session-auth.guard";
+import { SkipPermissions } from "../../common/authorization/decorators/skip-permissions.decorator";
 import { appendCookies, clearCookie, getCookie, serializeCookie } from "../../common/http/cookies";
 import type { PasswordAuthResult } from "./auth.service";
 import { AuthService } from "./auth.service";
@@ -40,6 +43,7 @@ import type { OAuthIntent } from "./oauth-transaction.service";
 import { OAuthTransactionService } from "./oauth-transaction.service";
 import { SessionService } from "./session.service";
 
+@SkipPermissions()
 @Controller("auth")
 export class AuthController {
   private readonly logger = new Logger(AuthController.name);
@@ -51,6 +55,8 @@ export class AuthController {
     @Inject(OAuthTransactionService) private readonly transactions: OAuthTransactionService,
   ) {}
 
+  @Public()
+  @Throttle({ auth: { limit: 20, ttl: 60_000 } })
   @Get("google")
   async startGoogle(
     @Req() request: IncomingMessage,
@@ -97,6 +103,8 @@ export class AuthController {
     }
   }
 
+  @Public()
+  @Throttle({ auth: { limit: 20, ttl: 60_000 } })
   @Get("google/callback")
   async googleCallback(
     @Req() request: IncomingMessage,
@@ -120,7 +128,8 @@ export class AuthController {
       return;
     }
 
-    const session = intent === "link" ? await this.sessions.validateCookieHeader(request.headers.cookie) : null;
+    const session =
+      intent === "link" ? await this.sessions.validateCookieHeader(request.headers.cookie) : null;
     const ipAddress = request.socket.remoteAddress;
     const userAgent = request.headers["user-agent"];
 
@@ -148,6 +157,9 @@ export class AuthController {
     }
   }
 
+  // Registration and login override the global auth limit with tighter per-endpoint buckets.
+  @Public()
+  @Throttle({ auth: { limit: 5, ttl: 60_000 } })
   @Post("register")
   async register(
     @Req() request: IncomingMessage,
@@ -175,6 +187,8 @@ export class AuthController {
     }
   }
 
+  @Public()
+  @Throttle({ auth: { limit: 10, ttl: 60_000 } })
   @Post("login")
   async login(
     @Req() request: IncomingMessage,
@@ -229,6 +243,7 @@ export class AuthController {
     return this.sessions.toContract(updated);
   }
 
+  @Public()
   @Post("logout")
   async logout(@Req() request: IncomingMessage, @Res() response: ServerResponse): Promise<void> {
     await this.sessions.revokeToken(getCookie(request.headers.cookie, SESSION_COOKIE_NAME));
@@ -252,6 +267,7 @@ export class AuthController {
   }
 
   private writePasswordAuthResult(response: ServerResponse, result: PasswordAuthResult): void {
+    // The token is set only as a cookie; it is never serialised into the JSON body.
     const { sessionToken, ...payload } = result;
 
     this.setSessionCookie(response, sessionToken);
@@ -261,6 +277,8 @@ export class AuthController {
   private setSessionCookie(response: ServerResponse, token: string): void {
     const cookieDomain = this.cookieDomain();
 
+    // HttpOnly, SameSite=Lax, and Secure in production keep the token out of scripts and
+    // cross-site requests.
     appendCookies(
       response,
       serializeCookie(SESSION_COOKIE_NAME, token, {
@@ -300,15 +318,14 @@ export class AuthController {
   }
 
   private clearOAuthCookie(response: ServerResponse): void {
-    appendCookies(
-      response,
-      clearCookie(OAUTH_COOKIE_NAME, OAUTH_COOKIE_PATH, this.isProduction()),
-    );
+    appendCookies(response, clearCookie(OAUTH_COOKIE_NAME, OAUTH_COOKIE_PATH, this.isProduction()));
   }
 
   private handleAuthError(response: ServerResponse, intent: OAuthIntent, error: unknown): void {
     if (!(error instanceof AuthError)) {
-      this.logger.error(`Google OAuth failed: ${error instanceof Error ? error.name : "unknown error"}`);
+      this.logger.error(
+        `Google OAuth failed: ${error instanceof Error ? error.name : "unknown error"}`,
+      );
     }
 
     const code = error instanceof AuthError ? error.code : "oauth_failed";
@@ -319,12 +336,18 @@ export class AuthController {
     return this.config.get<string>("NODE_ENV") === "production";
   }
 
-  private redirectWithError(response: ServerResponse, intent: OAuthIntent, code: AuthErrorCode): void {
+  private redirectWithError(
+    response: ServerResponse,
+    intent: OAuthIntent,
+    code: AuthErrorCode,
+  ): void {
     const requiresSignIn =
       intent === "login" ||
       code === "link_requires_sign_in" ||
       code === "session_expired" ||
       code === "google_not_configured";
+    // Link-intent failures return to the dashboard; login-intent failures go to /login. Each
+    // carries only the error code, never provider detail.
     const path = requiresSignIn ? `/login?error=${code}` : `/dashboard?error=${code}`;
     this.redirect(response, `${this.webOrigin()}${path}`);
   }

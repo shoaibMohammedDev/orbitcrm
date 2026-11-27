@@ -12,7 +12,7 @@ import { SessionService } from "./session.service";
 
 @Module({
   controllers: [AuthController],
-  exports: [SessionService],
+  exports: [PasswordService, SessionService],
   providers: [
     AccountService,
     AuthService,

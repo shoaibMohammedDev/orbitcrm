@@ -37,6 +37,7 @@ export class GoogleOAuthClient {
       throw new AuthError("google_not_configured", "Google authentication is not configured", 503);
     }
 
+    // S256 PKCE and the nonce bind the authorization request to the transaction that created it.
     return this.client.generateAuthUrl({
       access_type: "online",
       code_challenge: input.codeChallenge,
@@ -63,20 +64,27 @@ export class GoogleOAuthClient {
       });
       idToken = response.tokens.id_token;
     } catch {
+      // Upstream failure detail is intentionally not exposed to callers.
       throw new AuthError("oauth_failed", "Google authorization could not be completed", 502);
     }
 
     if (!idToken) {
-      throw new AuthError("invalid_google_identity", "Google did not return a valid identity token", 401);
+      throw new AuthError(
+        "invalid_google_identity",
+        "Google did not return a valid identity token",
+        401,
+      );
     }
 
     try {
+      // Pinning the audience to our client ID rejects tokens issued for other OAuth clients.
       const ticket = await this.client.verifyIdToken({
         audience: this.config.clientId,
         idToken,
       });
       const payload = ticket.getPayload();
 
+      // Only verified email addresses are accepted; the address is normalised before storage.
       if (
         !payload?.sub ||
         typeof payload.email !== "string" ||
@@ -99,6 +107,7 @@ export class GoogleOAuthClient {
         throw error;
       }
 
+      // Any other verification failure is reported with one generic identity error code.
       throw new AuthError("invalid_google_identity", "Google identity could not be verified", 401);
     }
   }

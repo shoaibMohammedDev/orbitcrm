@@ -25,12 +25,9 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             {children}
           </div>
           <p className="mt-6 text-center text-xs leading-5 text-slate-500">
-            Sign in with Google or your email and password. Every new account gets a
-            personal workspace.{" "}
-            <Link
-              className="underline underline-offset-4 hover:text-slate-700"
-              href="/features"
-            >
+            Sign in with Google or your email and password. Every new account gets a personal
+            workspace.{" "}
+            <Link className="underline underline-offset-4 hover:text-slate-700" href="/features">
               Review the product scope
             </Link>
             .

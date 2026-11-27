@@ -3,10 +3,10 @@
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 import type { AuthWorkspace } from "@orbitcrm/contracts";
-import { Separator, cn } from "@orbitcrm/ui";
+import { Button, FormField, Input, Separator, cn } from "@orbitcrm/ui";
 
 import { useDismissable } from "@/hooks/use-dismissable";
 import { API_BASE_URL } from "@/lib/api-base-url";
@@ -25,15 +25,17 @@ export function WorkspaceSwitcher({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [workspaceName, setWorkspaceName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   useDismissable(containerRef, open, () => setOpen(false));
   const initial = activeWorkspace.name.trim().charAt(0).toUpperCase() || "W";
 
-  async function createWorkspace() {
-    const name = window.prompt("Enter a name for your new workspace");
+  async function createWorkspace(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
 
-    if (!name?.trim()) {
+    if (!workspaceName.trim()) {
       return;
     }
 
@@ -42,7 +44,7 @@ export function WorkspaceSwitcher({
 
     try {
       const response = await fetch(`${API_BASE_URL}/workspaces`, {
-        body: JSON.stringify({ name: name.trim() }),
+        body: JSON.stringify({ name: workspaceName.trim() }),
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         method: "POST",
@@ -52,6 +54,11 @@ export function WorkspaceSwitcher({
         throw new Error("Workspace creation failed");
       }
 
+      /*
+       * The new workspace becomes active on the server. Closing the menu ends
+       * the create interaction, and the dashboard push plus refresh reload the
+       * session-scoped data that depends on the active workspace.
+       */
       setOpen(false);
       router.push("/dashboard");
       router.refresh();
@@ -88,7 +95,10 @@ export function WorkspaceSwitcher({
             </span>
             <ChevronDown
               aria-hidden="true"
-              className={cn("size-4 shrink-0 text-slate-400 transition-transform", open && "rotate-180")}
+              className={cn(
+                "size-4 shrink-0 text-slate-400 transition-transform",
+                open && "rotate-180",
+              )}
             />
           </>
         ) : null}
@@ -143,14 +153,41 @@ export function WorkspaceSwitcher({
           ) : null}
           <Separator className="my-1" />
           <button
-            className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-60"
-            disabled={creating}
-            onClick={createWorkspace}
+            aria-expanded={showCreateForm}
+            className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+            onClick={() => setShowCreateForm((value) => !value)}
             role="menuitem"
             type="button"
           >
-            {creating ? "Creating…" : "Create workspace"}
+            Create workspace
           </button>
+          {showCreateForm ? (
+            <form className="space-y-2 px-3 py-2" onSubmit={createWorkspace}>
+              <FormField htmlFor="new-workspace-name" label="Workspace name" required>
+                <Input
+                  autoFocus
+                  id="new-workspace-name"
+                  maxLength={200}
+                  onChange={(event) => setWorkspaceName(event.target.value)}
+                  required
+                  value={workspaceName}
+                />
+              </FormField>
+              <div className="flex gap-2">
+                <Button disabled={creating || !workspaceName.trim()} size="sm" type="submit">
+                  {creating ? "Creating…" : "Create"}
+                </Button>
+                <Button
+                  onClick={() => setShowCreateForm(false)}
+                  size="sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          ) : null}
           {error ? (
             <p className="px-3 py-2 text-xs leading-5 text-red-700" role="alert">
               {error}

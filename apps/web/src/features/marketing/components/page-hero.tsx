@@ -21,7 +21,9 @@ export function PageHero({ children, description, eyebrow, title }: PageHeroProp
           <p className="mt-4 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg">
             {description}
           </p>
-          {children ? <div className="mt-8 flex flex-wrap items-center gap-3">{children}</div> : null}
+          {children ? (
+            <div className="mt-8 flex flex-wrap items-center gap-3">{children}</div>
+          ) : null}
         </div>
       </div>
     </section>

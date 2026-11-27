@@ -25,7 +25,12 @@ export default function ForgotPasswordPage() {
             type="email"
           />
         </FormField>
-        <Button className="w-full" disabled title="Password reset is not connected yet" type="submit">
+        <Button
+          className="w-full"
+          disabled
+          title="Password reset is not connected yet"
+          type="submit"
+        >
           Send reset link
         </Button>
       </PreviewForm>

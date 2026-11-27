@@ -18,12 +18,17 @@ export default function VerifyEmailPage() {
         />
       </div>
       <Alert className="mt-5" title="Preview only" variant="info">
-        Verification emails are not sent in this build. Once connected, the link in the email
-        will confirm the account and allow you to continue.
+        Verification emails are not sent in this build. Once connected, the link in the email will
+        confirm the account and allow you to continue.
       </Alert>
 
       <div className="mt-6 space-y-3">
-        <Button className="w-full" disabled title="Email delivery is not connected yet" type="button">
+        <Button
+          className="w-full"
+          disabled
+          title="Email delivery is not connected yet"
+          type="button"
+        >
           Resend verification email
         </Button>
         <p className="text-center text-sm text-slate-600">

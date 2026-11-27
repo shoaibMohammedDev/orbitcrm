@@ -4,7 +4,8 @@ Purpose: product direction, users, and shared vocabulary.
 
 Belongs here: vision, personas, the feature blueprint, and the CRM glossary.
 
-Planned documents: `vision.md`, `personas.md`, `feature-blueprint.md`, `glossary.md`.
+Documents: [vision](vision.md), [personas](personas.md), [feature blueprint](feature-blueprint.md),
+[glossary](glossary.md).
 
 Relationships: requirements derived from product decisions live in
 [`../02-requirements/`](../02-requirements/README.md); per-feature specifications live in

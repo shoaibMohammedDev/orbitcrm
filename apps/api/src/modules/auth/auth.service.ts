@@ -99,22 +99,37 @@ export class AuthService {
       throw new AuthError("oauth_failed", "Google authorization response is invalid", 400);
     }
 
+    // State is validated against the transaction carried in the cookie before the code is used.
     const transaction = this.transactions.parse(input.transactionCookie);
 
     if (!transaction || !safeEqual(transaction.state, input.state)) {
       throw new AuthError("invalid_oauth_state", "OAuth state validation failed", 400);
     }
 
+    // A link intent must be completed by the same signed-in user who started it.
     if (transaction.intent === "link") {
-      if (!input.sessionUserId || !transaction.linkUserId || input.sessionUserId !== transaction.linkUserId) {
-        throw new AuthError("link_requires_sign_in", "Sign in before linking a Google account", 401);
+      if (
+        !input.sessionUserId ||
+        !transaction.linkUserId ||
+        input.sessionUserId !== transaction.linkUserId
+      ) {
+        throw new AuthError(
+          "link_requires_sign_in",
+          "Sign in before linking a Google account",
+          401,
+        );
       }
     }
 
+    // All request and cookie validation happens before the code reaches Google.
     const profile = await this.google.exchangeCode(input.code, transaction.codeVerifier);
 
     if (!profile.nonce || !safeEqual(transaction.nonce, profile.nonce)) {
-      throw new AuthError("invalid_google_identity", "Google identity nonce validation failed", 401);
+      throw new AuthError(
+        "invalid_google_identity",
+        "Google identity nonce validation failed",
+        401,
+      );
     }
 
     if (transaction.intent === "link") {

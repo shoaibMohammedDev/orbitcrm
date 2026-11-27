@@ -28,10 +28,13 @@ export function createCodeVerifier(): string {
   return randomBytes(32).toString("base64url");
 }
 
+// PKCE S256: the challenge is the base64url-encoded SHA-256 digest of the verifier.
 export function createCodeChallenge(verifier: string): string {
   return createHash("sha256").update(verifier).digest("base64url");
 }
 
+// Constant-time comparison for state and nonce; timingSafeEqual requires equal-length inputs,
+// so a length mismatch is rejected first.
 export function safeEqual(left: string, right: string): boolean {
   const leftBuffer = Buffer.from(left);
   const rightBuffer = Buffer.from(right);
@@ -79,6 +82,7 @@ export class OAuthTransactionService {
         return null;
       }
 
+      // Transactions expire after ten minutes; a small future tolerance absorbs client clock skew.
       if (now - parsed.issuedAt > OAUTH_TRANSACTION_TTL_MS || parsed.issuedAt > now + 60_000) {
         return null;
       }
@@ -106,6 +110,7 @@ export class OAuthTransactionService {
   }
 }
 
+// The transaction travels in a client-held cookie, so its structure is validated before use.
 function isOAuthTransaction(value: unknown): value is OAuthTransaction {
   if (typeof value !== "object" || value === null) {
     return false;

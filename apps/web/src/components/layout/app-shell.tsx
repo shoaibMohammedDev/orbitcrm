@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
 import type { AuthSession, AuthWorkspace } from "@orbitcrm/contracts";
@@ -22,19 +21,6 @@ export function AppShell({ children, session }: AppShellProps) {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <div className="border-b border-amber-200 bg-amber-50 px-4 py-2">
-        <p className="mx-auto max-w-7xl text-center text-xs leading-5 text-amber-900">
-          <span className="font-semibold">Sample data preview.</span> Authentication and
-          workspace context are live; CRM records are not connected yet.{" "}
-          <Link
-            className="font-semibold underline underline-offset-2 hover:text-amber-950"
-            href="/"
-          >
-            View public site
-          </Link>
-        </p>
-      </div>
-
       <div className="flex">
         <aside
           className={cn(
@@ -55,11 +41,6 @@ export function AppShell({ children, session }: AppShellProps) {
           <main className="flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
             <div className="mx-auto w-full max-w-7xl">{children}</div>
           </main>
-          <footer className="border-t border-slate-200 px-4 py-4 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-7xl text-xs text-slate-500">
-              OrbitCRM preview — CRM figures and records are sample data.
-            </div>
-          </footer>
         </div>
       </div>
 

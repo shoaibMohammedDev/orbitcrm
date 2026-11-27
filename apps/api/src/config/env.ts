@@ -1,6 +1,8 @@
 import type { ConfigService } from "@nestjs/config";
 import { z } from "zod";
 
+// Google settings are all-or-nothing: a partial set is rejected so OAuth cannot start with
+// incomplete credentials.
 const googleKeys = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_CALLBACK_URL"] as const;
 
 const envSchema = z
@@ -14,6 +16,13 @@ const envSchema = z
     GOOGLE_CLIENT_ID: z.string().min(1).optional(),
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
     GOOGLE_CALLBACK_URL: z.string().url().optional(),
+    SMTP_HOST: z.string().min(1).optional(),
+    SMTP_PORT: z.coerce.number().int().positive().max(65535).default(587),
+    SMTP_USER: z.string().min(1).optional(),
+    SMTP_PASS: z.string().min(1).optional(),
+    SMTP_FROM: z.string().min(1).optional(),
+    CONTACT_EMAIL: z.string().email().optional(),
+    INTEGRATION_ENCRYPTION_KEY: z.string().min(32).optional(),
   })
   .superRefine((env, context) => {
     const provided = googleKeys.filter((key) => Boolean(env[key]));
@@ -21,16 +30,35 @@ const envSchema = z
     if (provided.length > 0 && provided.length < googleKeys.length) {
       context.addIssue({
         code: "custom",
-        message: "Google authentication requires GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_CALLBACK_URL together",
+        message:
+          "Google authentication requires GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_CALLBACK_URL together",
         path: ["GOOGLE_CLIENT_ID"],
       });
     }
 
+    // In production the Google configuration, the integration encryption key, and Redis are
+    // all mandatory; startup fails rather than running with degraded security.
     if (env.NODE_ENV === "production" && provided.length !== googleKeys.length) {
       context.addIssue({
         code: "custom",
         message: "Google authentication is required in production",
         path: ["GOOGLE_CLIENT_ID"],
+      });
+    }
+
+    if (env.NODE_ENV === "production" && !env.INTEGRATION_ENCRYPTION_KEY) {
+      context.addIssue({
+        code: "custom",
+        message: "INTEGRATION_ENCRYPTION_KEY is required in production",
+        path: ["INTEGRATION_ENCRYPTION_KEY"],
+      });
+    }
+
+    if (env.NODE_ENV === "production" && !env.REDIS_URL) {
+      context.addIssue({
+        code: "custom",
+        message: "REDIS_URL is required in production",
+        path: ["REDIS_URL"],
       });
     }
   });
@@ -41,7 +69,9 @@ export function validateEnv(config: Record<string, unknown>): Env {
   const result = envSchema.safeParse(config);
 
   if (!result.success) {
-    const names = [...new Set(result.error.issues.map((issue) => issue.path.join(".") || "environment"))];
+    const names = [
+      ...new Set(result.error.issues.map((issue) => issue.path.join(".") || "environment")),
+    ];
     throw new Error(`Invalid environment configuration: ${names.join(", ")}`);
   }
 

@@ -3,11 +3,7 @@
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 
-import type {
-  AuthSession,
-  UpdateWorkspaceInput,
-  WorkspaceDto,
-} from "@orbitcrm/contracts";
+import type { AuthSession, UpdateWorkspaceInput, WorkspaceDto } from "@orbitcrm/contracts";
 import {
   Alert,
   Button,
@@ -30,10 +26,8 @@ type WorkspaceSettingsPageProps = {
 
 export function WorkspaceSettingsPage({ session }: WorkspaceSettingsPageProps) {
   const router = useRouter();
-  const workspace = session.activeWorkspace as AuthSession["activeWorkspace"] &
-    object;
-  const canUpdate =
-    workspace?.role === "OWNER" || workspace?.role === "ADMIN";
+  const workspace = session.activeWorkspace as AuthSession["activeWorkspace"] & object;
+  const canUpdate = workspace?.role === "OWNER" || workspace?.role === "ADMIN";
   const canDelete = workspace?.role === "OWNER";
 
   const [name, setName] = useState(workspace?.name ?? "");
@@ -45,9 +39,7 @@ export function WorkspaceSettingsPage({ session }: WorkspaceSettingsPageProps) {
   );
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [workspaceData, setWorkspaceData] = useState<WorkspaceDto | null>(
-    null,
-  );
+  const [workspaceData, setWorkspaceData] = useState<WorkspaceDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -192,9 +184,7 @@ export function WorkspaceSettingsPage({ session }: WorkspaceSettingsPageProps) {
       <Card className="mt-6">
         <CardHeader>
           <CardTitle>Workspace metadata</CardTitle>
-          <CardDescription>
-            Current workspace ID and slug information.
-          </CardDescription>
+          <CardDescription>Current workspace ID and slug information.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
           <p>
@@ -230,11 +220,7 @@ export function WorkspaceSettingsPage({ session }: WorkspaceSettingsPageProps) {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Button
-              disabled={deleting}
-              onClick={handleDelete}
-              variant="danger"
-            >
+            <Button disabled={deleting} onClick={handleDelete} variant="danger">
               {deleting ? "Deleting…" : "Delete this workspace"}
             </Button>
           </CardContent>

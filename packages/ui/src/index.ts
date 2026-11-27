@@ -23,13 +23,6 @@ export { Select } from "./components/select";
 export { Separator } from "./components/separator";
 export { Skeleton } from "./components/skeleton";
 export { Spinner } from "./components/spinner";
-export {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "./components/table";
+export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./components/table";
 export { Textarea } from "./components/textarea";
 export { cn } from "./lib/utils";

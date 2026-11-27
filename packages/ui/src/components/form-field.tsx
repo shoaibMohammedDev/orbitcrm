@@ -23,6 +23,8 @@ export function FormField({
   label,
   required = false,
 }: FormFieldProps) {
+  // Hint and error paragraphs use ids derived from htmlFor so inputs can reference them via
+  // aria-describedby. The required asterisk is decorative; sr-only text conveys "required".
   const hintId = hint ? `${htmlFor}-hint` : undefined;
   const errorId = error ? `${htmlFor}-error` : undefined;
 
@@ -44,7 +46,7 @@ export function FormField({
         </p>
       ) : null}
       {error ? (
-        <p className="text-xs font-medium leading-5 text-red-600" id={errorId} role="alert">
+        <p className="text-xs leading-5 font-medium text-red-600" id={errorId} role="alert">
           {error}
         </p>
       ) : null}

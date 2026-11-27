@@ -2,6 +2,14 @@
 
 import { useEffect, type RefObject } from "react";
 
+/**
+ * Closes a dismissable overlay when the user presses Escape or clicks outside it.
+ *
+ * @remarks
+ * Listeners are attached only while `open` is true and removed on cleanup, so
+ * no document-level handler outlives the overlay or the component. Shared by
+ * the search box and the workspace switcher.
+ */
 export function useDismissable(
   ref: RefObject<HTMLElement | null>,
   open: boolean,

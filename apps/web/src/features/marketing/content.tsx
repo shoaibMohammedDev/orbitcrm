@@ -166,12 +166,14 @@ export const marketingPrinciples: MarketingPrinciple[] = [
 
 export type FeatureCategory = {
   items: string[];
+  status: "Available" | "In progress";
   summary: string;
   title: string;
 };
 
 export const featureCatalog: FeatureCategory[] = [
   {
+    status: "Available",
     title: "Platform foundation",
     summary: "The workspace, identity, and access model everything else depends on.",
     items: [
@@ -184,6 +186,7 @@ export const featureCatalog: FeatureCategory[] = [
     ],
   },
   {
+    status: "Available",
     title: "CRM core",
     summary: "The customer records and pipeline that sales and success teams share.",
     items: [
@@ -196,18 +199,20 @@ export const featureCatalog: FeatureCategory[] = [
     ],
   },
   {
+    status: "Available",
     title: "Business operations",
     summary: "The daily work that keeps records accurate and follow-ups moving.",
     items: [
       "Activities",
       "Tasks",
       "Notifications",
-      "Imports",
-      "Integrations",
+      "CSV imports",
+      "Outbound webhooks",
       "Custom fields",
     ],
   },
   {
+    status: "Available",
     title: "Reporting and governance",
     summary: "Visibility into performance and the history behind every change.",
     items: [
@@ -216,10 +221,11 @@ export const featureCatalog: FeatureCategory[] = [
       "Duplicate management",
       "Audit history",
       "Workspace settings",
-      "Export and data controls",
+      "Workspace-scoped search",
     ],
   },
   {
+    status: "In progress",
     title: "Production readiness",
     summary: "The engineering work required to run the product reliably for customers.",
     items: [

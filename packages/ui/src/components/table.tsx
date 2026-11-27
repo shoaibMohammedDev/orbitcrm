@@ -1,8 +1,4 @@
-import type {
-  HTMLAttributes,
-  TdHTMLAttributes,
-  ThHTMLAttributes,
-} from "react";
+import type { HTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from "react";
 
 import { cn } from "../lib/utils";
 
@@ -23,14 +19,10 @@ export function TableBody({ className, ...props }: HTMLAttributes<HTMLTableSecti
 }
 
 export function TableRow({ className, ...props }: HTMLAttributes<HTMLTableRowElement>) {
-  return (
-    <tr
-      className={cn("transition-colors hover:bg-slate-50/80", className)}
-      {...props}
-    />
-  );
+  return <tr className={cn("transition-colors hover:bg-slate-50/80", className)} {...props} />;
 }
 
+// Header cells declare scope="col" so assistive technology associates them with their column.
 export function TableHead({ className, ...props }: ThHTMLAttributes<HTMLTableCellElement>) {
   return (
     <th

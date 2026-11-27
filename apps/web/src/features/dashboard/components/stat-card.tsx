@@ -1,6 +1,6 @@
 import { Card, CardContent } from "@orbitcrm/ui";
 
-import type { DashboardStat } from "../dev-data";
+import type { DashboardStat } from "../types";
 
 export function StatCard({ stat }: { stat: DashboardStat }) {
   const Icon = stat.icon;
@@ -14,9 +14,7 @@ export function StatCard({ stat }: { stat: DashboardStat }) {
             <Icon aria-hidden="true" className="size-4" />
           </span>
         </div>
-        <p className="mt-3 text-2xl font-semibold tracking-tight text-slate-900">
-          {stat.value}
-        </p>
+        <p className="mt-3 text-2xl font-semibold tracking-tight text-slate-900">{stat.value}</p>
         <p className="mt-1 text-xs leading-5 text-slate-500">{stat.detail}</p>
       </CardContent>
     </Card>

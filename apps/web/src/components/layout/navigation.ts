@@ -54,50 +54,60 @@ export const appNavGroups: AppNavGroup[] = [
   {
     label: "CRM",
     items: [
-      { href: "/leads", icon: Users, label: "Leads" },
-      { href: "/companies", icon: Building2, label: "Companies" },
-      { href: "/contacts", icon: CircleUser, label: "Contacts" },
-      { href: "/deals", icon: Handshake, label: "Deals" },
-      { href: "/pipeline", icon: SquareKanban, label: "Pipeline" },
+      { available: true, href: "/leads", icon: Users, label: "Leads" },
+      { available: true, href: "/companies", icon: Building2, label: "Companies" },
+      { available: true, href: "/contacts", icon: CircleUser, label: "Contacts" },
+      { available: true, href: "/deals", icon: Handshake, label: "Deals" },
+      { available: true, href: "/pipeline", icon: SquareKanban, label: "Pipeline" },
     ],
   },
   {
     label: "Operations",
     items: [
-      { href: "/activities", icon: CalendarDays, label: "Activities" },
-      { href: "/tasks", icon: SquareCheck, label: "Tasks" },
-      { href: "/notifications", icon: Bell, label: "Notifications" },
-      { href: "/imports", icon: Upload, label: "Imports" },
-      { href: "/integrations", icon: Plug, label: "Integrations" },
+      { available: true, href: "/activities", icon: CalendarDays, label: "Activities" },
+      { available: true, href: "/tasks", icon: SquareCheck, label: "Tasks" },
+      { available: true, href: "/notifications", icon: Bell, label: "Notifications" },
+      { available: true, href: "/imports", icon: Upload, label: "Imports" },
+      { available: true, href: "/integrations", icon: Plug, label: "Integrations" },
     ],
   },
   {
     label: "Reporting",
     items: [
-      { href: "/reports", icon: ChartColumn, label: "Reports" },
-      { href: "/duplicates", icon: Copy, label: "Duplicates" },
-      { href: "/audit-log", icon: History, label: "Audit history" },
+      { available: true, href: "/reports", icon: ChartColumn, label: "Reports" },
+      { available: true, href: "/duplicates", icon: Copy, label: "Duplicates" },
+      { available: true, href: "/audit-log", icon: History, label: "Audit history" },
     ],
   },
   {
     label: "Workspace",
     items: [
-      { href: "/settings/workspace", icon: Settings, label: "Workspace settings" },
-      { href: "/settings/members", icon: UsersRound, label: "Members" },
-      { href: "/settings/teams", icon: Users, label: "Teams" },
-      { href: "/settings/roles", icon: ShieldCheck, label: "Roles & permissions" },
-      { href: "/settings/custom-fields", icon: SlidersHorizontal, label: "Custom fields" },
-      { href: "/settings/pipeline", icon: GitBranch, label: "Pipeline settings" },
+      {
+        available: true,
+        href: "/settings/workspace",
+        icon: Settings,
+        label: "Workspace settings",
+      },
+      { available: true, href: "/settings/members", icon: UsersRound, label: "Members" },
+      { available: true, href: "/settings/teams", icon: Users, label: "Teams" },
+      { available: true, href: "/settings/roles", icon: ShieldCheck, label: "Roles & permissions" },
+      {
+        available: true,
+        href: "/settings/custom-fields",
+        icon: SlidersHorizontal,
+        label: "Custom fields",
+      },
+      { available: true, href: "/settings/pipeline", icon: GitBranch, label: "Pipeline settings" },
     ],
   },
   {
     label: "Account",
     items: [
-      { href: "/settings/profile", icon: CircleUser, label: "Profile" },
-      { href: "/settings/preferences", icon: UserCog, label: "Preferences" },
-      { href: "/settings/security", icon: KeyRound, label: "Security" },
-      { href: "/settings/notifications", icon: BellRing, label: "Notifications" },
-      { href: "/settings/sessions", icon: MonitorSmartphone, label: "Sessions" },
+      { available: true, href: "/account/profile", icon: CircleUser, label: "Profile" },
+      { available: true, href: "/account/preferences", icon: UserCog, label: "Preferences" },
+      { available: true, href: "/account/security", icon: KeyRound, label: "Security" },
+      { available: true, href: "/account/notifications", icon: BellRing, label: "Notifications" },
+      { available: true, href: "/account/sessions", icon: MonitorSmartphone, label: "Sessions" },
     ],
   },
 ];
@@ -117,6 +127,14 @@ export function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
   }
 
   const rootPath = `/${segments[0]}`;
+
+  if (segments[0] === "account") {
+    return [
+      { href: "/dashboard", label: "Dashboard" },
+      { href: "/account/profile", label: "Account" },
+      { label: routeLabels[pathname] ?? "Account" },
+    ];
+  }
 
   if (segments[0] === "settings") {
     const crumbs: BreadcrumbItem[] = [

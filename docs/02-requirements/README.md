@@ -5,7 +5,8 @@ Purpose: what OrbitCRM must do and how well it must do it.
 Belongs here: functional requirements, non-functional requirements, and verifiable acceptance
 criteria.
 
-Planned documents: `functional.md`, `non-functional.md`, `acceptance-criteria.md`.
+Documents: [functional](functional.md), [non-functional](non-functional.md),
+[acceptance criteria](acceptance-criteria.md).
 
 Relationships: requirements are derived from [`../01-product/`](../01-product/README.md) and
 are verified by the expectations in

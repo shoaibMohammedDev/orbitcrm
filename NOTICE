@@ -1,0 +1,24 @@
+Third-Party Software Notice
+
+OrbitCRM depends on third-party and open-source software used to build and run this
+repository. Each dependency remains under its own license, which is authoritative for that
+dependency. Nothing in this notice grants any license or right in third-party software.
+
+License inventories
+
+- The authoritative dependency graph is recorded in `pnpm-lock.yaml` at the repository root.
+- Each workspace declares its direct dependencies in its own `package.json`.
+- To regenerate a license inventory for a release, run `pnpm licenses list` from the
+  repository root (add `--json` for a machine-readable report) and review the output against
+  the lockfile before publishing.
+- The inventory must be regenerated on every release and retained with the release
+  artifacts. The table below is a placeholder to be completed at that time; it is not an
+  inventory.
+
+| Component       | Version | License | Source / notice location | Notes                         |
+| --------------- | ------- | ------- | ------------------------ | ----------------------------- |
+| To be generated | —       | —       | `pnpm licenses list`     | Placeholder; not an inventory |
+
+No license grant is made by this file. Where a dependency requires attribution or a copy of
+its license text, include that text in the release artifacts rather than changing this
+notice.

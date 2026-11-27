@@ -12,12 +12,16 @@ enum AuthProvider {
   GOOGLE
 }
 
+/// Application roles are OWNER through VIEWER. MEMBER is retained for compatibility with
+/// existing database values and is translated to VIEWER at runtime. See ADR 0001.
 enum WorkspaceRole {
   OWNER
   ADMIN
   SALES_MANAGER
   SALES_REP
   VIEWER
+  /// Legacy role from before the least-privilege role migration. It is never assigned by
+  /// the application and is mapped to VIEWER when read. See roles.ts.
   MEMBER
 }
 
@@ -26,6 +30,20 @@ enum InvitationStatus {
   ACCEPTED
   REJECTED
   CANCELED
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  UNQUALIFIED
+  CONVERTED
+}
+
+enum DealStatus {
+  OPEN
+  WON
+  LOST
 }
 
 model User {
@@ -42,6 +60,25 @@ model User {
   sessions        Session[]
   memberships     WorkspaceMembership[]
   sentInvitations WorkspaceInvitation[] @relation("InvitationsSent")
+
+  createdLeads     Lead[]     @relation("LeadCreator")
+  ownedLeads       Lead[]     @relation("LeadOwner")
+  createdCompanies Company[]  @relation("CompanyCreator")
+  createdContacts  Contact[]  @relation("ContactCreator")
+  createdDeals     Deal[]     @relation("DealCreator")
+  ownedDeals       Deal[]     @relation("DealOwner")
+
+  ownedActivities Activity[]   @relation("ActivityOwner")
+  createdActivities Activity[] @relation("ActivityCreator")
+  assignedTasks    Task[]      @relation("TaskAssignee")
+  createdTasks     Task[]      @relation("TaskCreator")
+  notifications  Notification[]
+  auditEvents    AuditEvent[]
+  teamMemberships TeamMembership[]
+  createdTeams    Team[]
+  preferences    UserPreference?
+  createdIntegrations Integration[]
+  createdImports  ImportJob[]
 
   @@map("users")
 }
@@ -65,8 +102,10 @@ model OAuthIdentity {
 model Session {
   id                String    @id @default(uuid()) @db.Uuid
   userId            String    @db.Uuid
+  /// Stores a SHA-256 hash of the session token; the raw token is never persisted.
   tokenHash         String    @unique @db.VarChar(64)
   activeWorkspaceId String?   @db.Uuid
+  /// Indexed so expired sessions can be located and removed in bulk.
   expiresAt         DateTime
   revokedAt         DateTime?
   lastUsedAt        DateTime  @default(now())
@@ -83,6 +122,7 @@ model Session {
   @@map("sessions")
 }
 
+/// Tenant isolation is enforced in application code, not by the database.
 model Workspace {
   id          String   @id @default(uuid()) @db.Uuid
   name        String   @db.VarChar(200)
@@ -95,6 +135,21 @@ model Workspace {
   memberships    WorkspaceMembership[]
   invitations    WorkspaceInvitation[]
   activeSessions Session[]             @relation("ActiveWorkspace")
+
+  leads     Lead[]
+  companies Company[]
+  contacts  Contact[]
+  pipelines Pipeline[]
+  deals     Deal[]
+  activities Activity[]
+  tasks      Task[]
+  notifications Notification[]
+  auditEvents AuditEvent[]
+  teams      Team[]
+  customFields CustomFieldDefinition[]
+  customFieldValues CustomFieldValue[]
+  integrations Integration[]
+  imports    ImportJob[]
 
   @@map("workspaces")
 }
@@ -115,12 +170,15 @@ model WorkspaceMembership {
   @@map("workspace_memberships")
 }
 
+/// At most one PENDING invitation per email and workspace is allowed; this uniqueness is
+/// enforced in application code because the database has no matching constraint.
 model WorkspaceInvitation {
   id          String           @id @default(uuid()) @db.Uuid
   workspaceId String           @db.Uuid
   invitedById String           @db.Uuid
   email       String           @db.VarChar(320)
   role        WorkspaceRole    @default(SALES_REP)
+  /// Stores a SHA-256 hash of the invitation token; the raw token is never persisted.
   tokenHash   String           @unique @db.VarChar(64)
   status      InvitationStatus @default(PENDING)
   expiresAt   DateTime
@@ -133,4 +191,415 @@ model WorkspaceInvitation {
   @@index([workspaceId])
   @@index([email])
   @@map("workspace_invitations")
+}
+
+/// Composite indexes leading with workspaceId back tenant-scoped list and report queries.
+model Lead {
+  id          String     @id @default(uuid()) @db.Uuid
+  workspaceId String     @db.Uuid
+  name        String     @db.VarChar(200)
+  email       String     @db.VarChar(320)
+  phone       String?    @db.VarChar(50)
+  status      LeadStatus @default(NEW)
+  source      String?    @db.VarChar(120)
+  ownerId     String?    @db.Uuid
+  createdById String     @db.Uuid
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner     User?     @relation("LeadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  createdBy User      @relation("LeadCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, status])
+  @@map("leads")
+}
+
+model Company {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String   @db.Uuid
+  name        String   @db.VarChar(200)
+  domain      String?  @db.VarChar(255)
+  phone       String?  @db.VarChar(50)
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User      @relation("CompanyCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  contacts  Contact[]
+  deals     Deal[]
+
+  @@index([workspaceId, name])
+  @@map("companies")
+}
+
+model Contact {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String   @db.Uuid
+  name        String   @db.VarChar(200)
+  email       String   @db.VarChar(320)
+  phone       String?  @db.VarChar(50)
+  companyId   String?  @db.Uuid
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  company   Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  createdBy User      @relation("ContactCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, name])
+  @@index([companyId])
+  @@map("contacts")
+}
+
+model Pipeline {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String   @db.Uuid
+  name        String   @db.VarChar(120)
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  stages    PipelineStage[]
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
+  @@map("pipelines")
+}
+
+model PipelineStage {
+  id         String @id @default(uuid()) @db.Uuid
+  pipelineId String @db.Uuid
+  name       String @db.VarChar(120)
+  /// Unique per pipeline together with position, so reordering must avoid transient collisions.
+  position   Int
+
+  pipeline Pipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  deals    Deal[]
+
+  @@unique([pipelineId, position])
+  @@index([pipelineId])
+  @@map("pipeline_stages")
+}
+
+/// Optional references (company, stage, owner) are set to null on deletion so historical deals
+/// are retained, while deletion of the owning workspace or creator cascades.
+model Deal {
+  id          String     @id @default(uuid()) @db.Uuid
+  workspaceId String     @db.Uuid
+  title       String     @db.VarChar(200)
+  companyId   String?    @db.Uuid
+  stageId     String?    @db.Uuid
+  /// Amounts use Decimal(18,2) with a Varchar(3) currency code; no conversion between currencies is performed.
+  amount      Decimal    @db.Decimal(18, 2)
+  currency    String     @db.VarChar(3)
+  status      DealStatus @default(OPEN)
+  ownerId     String?    @db.Uuid
+  createdById String     @db.Uuid
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  workspace Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  company   Company?       @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  stage     PipelineStage? @relation(fields: [stageId], references: [id], onDelete: SetNull)
+  owner     User?          @relation("DealOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  createdBy User           @relation("DealCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, status])
+  @@index([workspaceId, stageId])
+  @@map("deals")
+}
+
+enum ActivityType {
+  CALL
+  EMAIL
+  MEETING
+  NOTE
+  TASK
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum NotificationType {
+  INFO
+  SUCCESS
+  WARNING
+}
+
+enum AuditClassification {
+  BUSINESS
+  SECURITY
+  ADMINISTRATIVE
+}
+
+enum CustomFieldType {
+  TEXT
+  TEXTAREA
+  NUMBER
+  DECIMAL
+  BOOLEAN
+  DATE
+  DATETIME
+  SELECT
+  MULTI_SELECT
+}
+
+enum IntegrationStatus {
+  ACTIVE
+  INACTIVE
+  ERROR
+}
+
+enum ImportStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum WebhookDeliveryStatus {
+  PENDING
+  DELIVERED
+  FAILED
+}
+
+model Activity {
+  id          String       @id @default(uuid()) @db.Uuid
+  workspaceId String       @db.Uuid
+  type        ActivityType
+  subject     String       @db.VarChar(200)
+  description String?      @db.Text
+  companyId   String?      @db.Uuid
+  contactId   String?      @db.Uuid
+  dealId      String?      @db.Uuid
+  ownerId     String       @db.Uuid
+  createdById String       @db.Uuid
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner     User      @relation("ActivityOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  createdBy User      @relation("ActivityCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@map("activities")
+}
+
+model Task {
+  id          String       @id @default(uuid()) @db.Uuid
+  workspaceId String       @db.Uuid
+  title       String       @db.VarChar(200)
+  description String?      @db.Text
+  status      TaskStatus   @default(TODO)
+  priority    TaskPriority @default(MEDIUM)
+  dueAt       DateTime?
+  completedAt DateTime?
+  assigneeId  String?      @db.Uuid
+  createdById String       @db.Uuid
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  assignee  User?     @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdBy User      @relation("TaskCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, status])
+  @@index([workspaceId, dueAt])
+  @@map("tasks")
+}
+
+model Notification {
+  id           String           @id @default(uuid()) @db.Uuid
+  workspaceId  String           @db.Uuid
+  userId       String           @db.Uuid
+  type         NotificationType @default(INFO)
+  title        String           @db.VarChar(200)
+  body         String?          @db.Text
+  resourceType String?          @db.VarChar(64)
+  resourceId   String?          @db.Uuid
+  readAt       DateTime?
+  createdAt    DateTime         @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, userId, readAt])
+  @@index([workspaceId, createdAt])
+  @@map("notifications")
+}
+
+model AuditEvent {
+  id             String             @id @default(uuid()) @db.Uuid
+  workspaceId    String             @db.Uuid
+  actorId        String             @db.Uuid
+  action         String             @db.VarChar(120)
+  resourceType   String             @db.VarChar(64)
+  resourceId     String?            @db.VarChar(64)
+  classification AuditClassification @default(BUSINESS)
+  metadata       Json?
+  correlationId  String?            @db.VarChar(64)
+  createdAt      DateTime           @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor     User      @relation(fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, resourceType, resourceId])
+  @@index([workspaceId, classification])
+  @@map("audit_events")
+}
+
+model Team {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String   @db.Uuid
+  name        String   @db.VarChar(120)
+  description String?  @db.Text
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User             @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  members   TeamMembership[]
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
+  @@map("teams")
+}
+
+model TeamMembership {
+  id       String   @id @default(uuid()) @db.Uuid
+  teamId   String   @db.Uuid
+  userId   String   @db.Uuid
+  isLead   Boolean  @default(false)
+  joinedAt DateTime @default(now())
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, userId])
+  @@index([userId])
+  @@map("team_memberships")
+}
+
+model UserPreference {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @unique @db.Uuid
+  timezone          String?  @db.VarChar(64)
+  locale            String?  @db.VarChar(16)
+  emailNotifications Boolean @default(true)
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_preferences")
+}
+
+model CustomFieldDefinition {
+  id          String          @id @default(uuid()) @db.Uuid
+  workspaceId String          @db.Uuid
+  entityType  String          @db.VarChar(64)
+  key         String          @db.VarChar(64)
+  label       String          @db.VarChar(120)
+  type        CustomFieldType
+  options     Json?
+  required    Boolean         @default(false)
+  position    Int             @default(0)
+  archived    Boolean         @default(false)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  workspace Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  values    CustomFieldValue[]
+
+  @@unique([workspaceId, entityType, key])
+  @@index([workspaceId, entityType])
+  @@map("custom_field_definitions")
+}
+
+model CustomFieldValue {
+  id           String   @id @default(uuid()) @db.Uuid
+  workspaceId  String   @db.Uuid
+  definitionId String   @db.Uuid
+  entityType   String   @db.VarChar(64)
+  entityId     String   @db.Uuid
+  value        Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  workspace  Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  definition CustomFieldDefinition @relation(fields: [definitionId], references: [id], onDelete: Cascade)
+
+  @@unique([definitionId, entityType, entityId])
+  @@index([workspaceId, entityType, entityId])
+  @@map("custom_field_values")
+}
+
+model Integration {
+  id          String            @id @default(uuid()) @db.Uuid
+  workspaceId String            @db.Uuid
+  name        String            @db.VarChar(120)
+  webhookUrl  String            @db.VarChar(2048)
+  tokenCipher String?           @db.Text
+  status      IntegrationStatus @default(ACTIVE)
+  createdById String            @db.Uuid
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  workspace  Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy  User               @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  deliveries WebhookDelivery[]
+
+  @@index([workspaceId])
+  @@map("integrations")
+}
+
+model WebhookDelivery {
+  id            String               @id @default(uuid()) @db.Uuid
+  integrationId String               @db.Uuid
+  event         String               @db.VarChar(120)
+  payload       Json
+  status        WebhookDeliveryStatus @default(PENDING)
+  responseCode  Int?
+  error         String?              @db.Text
+  createdAt     DateTime             @default(now())
+
+  integration Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@index([integrationId, createdAt])
+  @@map("webhook_deliveries")
+}
+
+model ImportJob {
+  id           String       @id @default(uuid()) @db.Uuid
+  workspaceId  String       @db.Uuid
+  entityType   String       @db.VarChar(64)
+  fileName     String       @db.VarChar(255)
+  status       ImportStatus @default(PENDING)
+  totalRows    Int          @default(0)
+  processedRows Int         @default(0)
+  errorReport  Json?
+  createdById  String       @db.Uuid
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@map("import_jobs")
 }

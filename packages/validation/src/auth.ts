@@ -3,10 +3,12 @@ import { z } from "zod";
 const MAX_REDIRECT_PATH_LENGTH = 512;
 const DEFAULT_REDIRECT_PATH = "/dashboard";
 
-export function sanitizeRedirectPath(
-  value: unknown,
-  fallback = DEFAULT_REDIRECT_PATH,
-): string {
+/*
+ * Redirect targets are constrained to a path with a single leading slash, no backslashes or
+ * control characters, and a bounded length. Anything else falls back to /dashboard, preventing
+ * an attacker-supplied value from becoming an external or scheme-relative redirect.
+ */
+export function sanitizeRedirectPath(value: unknown, fallback = DEFAULT_REDIRECT_PATH): string {
   if (typeof value !== "string") {
     return fallback;
   }
@@ -65,3 +67,9 @@ export const loginSchema = z.object({
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;
+
+export const updateProfileSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+});
+
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;

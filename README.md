@@ -2,19 +2,20 @@
 
 Multi-tenant CRM SaaS for small and medium-sized software and technology companies.
 
-The monorepo foundation is in place: tooling, shared packages, database schema, and the
-authentication/workspace foundation. CRM business modules are added incrementally.
+The monorepo provides the tooling, shared packages, database schema, and authentication and
+workspace foundations, alongside CRM business modules for leads, deals, tasks, companies and
+contacts. Feature modules are wired to live APIs and dashboards and are extended incrementally.
 
 ## Stack
 
-| Layer | Tools |
-| --- | --- |
-| Frontend | Next.js (App Router), React, TypeScript, Tailwind CSS, shadcn/ui |
-| Backend | NestJS, TypeScript, REST |
-| Data | PostgreSQL, Prisma, Redis, BullMQ |
-| Monorepo | pnpm workspaces, Turborepo |
-| Testing | Jest, Supertest |
-| Infrastructure | Docker Compose, GitHub Actions |
+| Layer          | Tools                                                            |
+| -------------- | ---------------------------------------------------------------- |
+| Frontend       | Next.js (App Router), React, TypeScript, Tailwind CSS, shadcn/ui |
+| Backend        | NestJS, TypeScript, REST                                         |
+| Data           | PostgreSQL, Prisma, Redis, BullMQ                                |
+| Monorepo       | pnpm workspaces, Turborepo                                       |
+| Testing        | Jest, Supertest                                                  |
+| Infrastructure | Docker Compose, GitHub Actions                                   |
 
 ## Structure
 
@@ -60,17 +61,17 @@ Application ports and URLs are defined in `.env.example`.
 
 ## Scripts
 
-| Command | Purpose |
-| --- | --- |
-| `pnpm dev` | Run all application dev servers |
-| `pnpm build` | Build all packages and applications |
-| `pnpm lint` | Lint all workspaces |
-| `pnpm typecheck` | Type-check all workspaces |
-| `pnpm test` | Run unit tests |
-| `pnpm test:e2e` | Reserved for end-to-end tests (suite not configured yet) |
-| `pnpm format` | Format with Prettier |
-| `pnpm db:*` | Prisma generate, migrate, deploy, studio |
-| `pnpm infra:up` / `pnpm infra:down` | Start or stop local services |
+| Command                             | Purpose                                  |
+| ----------------------------------- | ---------------------------------------- |
+| `pnpm dev`                          | Run all application dev servers          |
+| `pnpm build`                        | Build all packages and applications      |
+| `pnpm lint`                         | Lint all workspaces                      |
+| `pnpm typecheck`                    | Type-check all workspaces                |
+| `pnpm test`                         | Run unit tests                           |
+| `pnpm format`                       | Format with Prettier                     |
+| `pnpm format:check`                 | Check formatting with Prettier           |
+| `pnpm db:*`                         | Prisma generate, migrate, deploy, studio |
+| `pnpm infra:up` / `pnpm infra:down` | Start or stop local services             |
 
 ## Authentication
 
@@ -82,10 +83,13 @@ Passwords are hashed with scrypt and a per-account random salt.
 
 ## Documentation
 
-Start at [docs/README.md](docs/README.md). Architecture decisions are recorded as
-ADRs under `docs/10-decisions`.
+Start at [docs/README.md](docs/README.md). The [feature blueprint](docs/01-product/feature-blueprint.md)
+lists the planned features, and [getting started](docs/06-engineering-standards/getting-started.md)
+covers the local workflow. Architecture decisions are recorded as ADRs under
+`docs/10-decisions`.
 
 ## Status
 
-The frontend preview, shared UI, database schema, and Google authentication foundation
-are implemented. CRM modules and live records are not connected yet.
+NestJS feature modules are wired to live APIs, and the Next.js dashboards are wired to them;
+the worker and its queues remain scaffolds. There is no end-to-end test runner. Email
+verification and password-reset delivery, and lead conversion rules, are not implemented.

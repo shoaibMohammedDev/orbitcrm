@@ -5,9 +5,9 @@ Purpose: the persistent data model and the external HTTP contract.
 Belongs here: data-model explanations, database conventions, migration workflow, REST
 conventions, error envelopes, and authentication behaviour.
 
-Documents: [`database.md`](database.md), [`api.md`](api.md).
-
-Planned documents: `model.md`, `conventions.md`, `migrations.md`, `errors.md`, `openapi.md`.
+Documents: [data model](model.md), [conventions](conventions.md), [migrations](migrations.md),
+[error contract](errors.md), [OpenAPI and REST contract](openapi.md), and the category guides
+[`database.md`](database.md) and [`api.md`](api.md).
 
 Relationships: the schema itself lives in
 [`packages/database`](../../packages/database) and shared types in

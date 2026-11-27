@@ -13,6 +13,10 @@ const SALT_LENGTH = 16;
 const KEY_LENGTH = 64;
 const HASH_PREFIX = "scrypt";
 
+/*
+ * Password hashes are self-describing: scrypt$salt$derived, all hex, with fixed salt and key
+ * lengths. Verification rejects malformed or incorrectly sized encodings before deriving a key.
+ */
 @Injectable()
 export class PasswordService {
   async hash(password: string): Promise<string> {
@@ -38,6 +42,7 @@ export class PasswordService {
 
     const actual = await deriveKey(password, salt, KEY_LENGTH);
 
+    // Constant-time comparison of the derived key against the stored digest.
     return actual.length === expected.length && timingSafeEqual(actual, expected);
   }
 }

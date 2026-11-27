@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
+import { Logger } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { ConfigService } from "@nestjs/config";
 
@@ -9,6 +10,9 @@ import { AppModule } from "./app.module";
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
   const config = app.get(ConfigService);
+  const logger = new Logger("Bootstrap");
+
+  app.enableShutdownHooks();
 
   app.setGlobalPrefix("api/v1");
   app.enableCors({
@@ -25,6 +29,31 @@ async function bootstrap(): Promise<void> {
   });
 
   await app.listen(config.getOrThrow<number>("API_PORT"), "0.0.0.0");
+
+  let closing = false;
+  const shutdown = async (signal: string): Promise<void> => {
+    if (closing) {
+      return;
+    }
+    closing = true;
+    logger.log(`Received ${signal}; shutting down API`);
+
+    try {
+      await app.close();
+      logger.log("API shut down cleanly");
+      process.exit(0);
+    } catch (error: unknown) {
+      logger.error("API shutdown failed", error instanceof Error ? error.stack : String(error));
+      process.exit(1);
+    }
+  };
+
+  process.on("SIGTERM", () => {
+    void shutdown("SIGTERM");
+  });
+  process.on("SIGINT", () => {
+    void shutdown("SIGINT");
+  });
 }
 
 void bootstrap();

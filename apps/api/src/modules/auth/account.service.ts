@@ -29,8 +29,14 @@ export interface PasswordUser {
 export class AccountService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
-  async resolveGoogleLogin(profile: GoogleIdentityProfile): Promise<{ created: boolean; userId: string }> {
+  async resolveGoogleLogin(
+    profile: GoogleIdentityProfile,
+  ): Promise<{ created: boolean; userId: string }> {
     try {
+      /*
+       * User, Google identity, personal workspace, and Owner membership are created together. If any
+       * insert fails, none persist, so a login never leaves a half-provisioned account behind.
+       */
       return await this.prisma.$transaction(async (transaction) => {
         const identity = await transaction.oAuthIdentity.findUnique({
           where: {
@@ -93,6 +99,7 @@ export class AccountService {
         throw error;
       }
 
+      // A unique-constraint race on the email is reported as account_link_required.
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         throw new AuthError(
           "account_link_required",
@@ -107,6 +114,10 @@ export class AccountService {
 
   async registerWithPassword(input: PasswordRegistrationInput): Promise<{ userId: string }> {
     try {
+      /*
+       * The user, personal workspace, and Owner membership are created atomically, matching the Google
+       * path so registration leaves either a fully provisioned account or nothing.
+       */
       return await this.prisma.$transaction(async (transaction) => {
         const existingUser = await transaction.user.findUnique({
           where: { email: input.email },
@@ -148,6 +159,7 @@ export class AccountService {
         throw error;
       }
 
+      // A concurrent registration that claimed the email first is reported as email_already_registered.
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         throw new AuthError(
           "email_already_registered",
@@ -230,6 +242,12 @@ export class AccountService {
     }
   }
 
+  /**
+   * Guarantees the user has an Owner membership in a personal workspace.
+   *
+   * @remarks The workspace and membership upserts make repeated logins idempotent; an existing
+   * membership short-circuits the check without writing anything.
+   */
   async ensurePersonalWorkspace(userId: string, profile: AccountProfile): Promise<void> {
     const existingMembership = await this.prisma.workspaceMembership.findFirst({
       where: { userId },
@@ -271,6 +289,7 @@ export class AccountService {
   }
 }
 
+// The generated name falls back to the email local part and is capped at 200 characters.
 function personalWorkspaceName(profile: AccountProfile): string {
   const displayName = profile.name?.trim();
 

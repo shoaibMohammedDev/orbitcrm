@@ -20,9 +20,9 @@ export function LegalPage({ description, eyebrow, sections, title }: LegalPagePr
       <PageHero description={description} eyebrow={eyebrow} title={title} />
       <section className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
         <Alert title="Draft placeholder" variant="warning">
-          This document is an outline, not a published legal agreement. It grants no rights
-          and creates no obligations. A reviewed version will replace it before the product is
-          offered to customers.
+          This document is an outline, not a published legal agreement. It grants no rights and
+          creates no obligations. A reviewed version will replace it before the product is offered
+          to customers.
         </Alert>
         <div className="mt-10 space-y-8">
           {sections.map((section) => (

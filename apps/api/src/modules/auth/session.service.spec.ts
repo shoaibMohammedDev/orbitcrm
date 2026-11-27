@@ -128,7 +128,7 @@ describe("SessionService", () => {
             {
               createdAt: now,
               id: "membership-2",
-              role: "MEMBER",
+              role: "VIEWER",
               updatedAt: now,
               userId: "user-1",
               workspace: workspaceTwo,
@@ -185,9 +185,7 @@ describe("SessionService", () => {
       where: { tokenHash: string };
     };
 
-    expect(lookup.where.tokenHash).toBe(
-      createHash("sha256").update("raw-token").digest("hex"),
-    );
+    expect(lookup.where.tokenHash).toBe(createHash("sha256").update("raw-token").digest("hex"));
     await expect(service.validateToken("x".repeat(513))).resolves.toBeNull();
   });
 
@@ -222,7 +220,7 @@ describe("SessionService", () => {
             {
               createdAt: now,
               id: "membership-2",
-              role: "MEMBER",
+              role: "VIEWER",
               updatedAt: now,
               userId: "user-1",
               workspace: workspaceTwo,
@@ -233,13 +231,9 @@ describe("SessionService", () => {
       }),
     );
 
-    const updated = await service.setActiveWorkspace(
-      "session-1",
-      "user-1",
-      "workspace-2",
-    );
+    const updated = await service.setActiveWorkspace("session-1", "user-1", "workspace-2");
 
-    expect(updated.activeWorkspace).toMatchObject({ id: "workspace-2", role: "MEMBER" });
+    expect(updated.activeWorkspace).toMatchObject({ id: "workspace-2", role: "VIEWER" });
     expect(mocks.session.updateMany).toHaveBeenCalledWith({
       data: { activeWorkspaceId: "workspace-2" },
       where: expect.objectContaining({ id: "session-1", userId: "user-1" }),

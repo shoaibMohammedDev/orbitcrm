@@ -25,7 +25,7 @@ export function Avatar({ className, name, size = "md" }: AvatarProps) {
     <span
       aria-label={name}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-full bg-brand-100 font-semibold text-brand-800 ring-1 ring-inset ring-brand-200",
+        "inline-flex shrink-0 items-center justify-center rounded-full bg-brand-100 font-semibold text-brand-800 ring-1 ring-brand-200 ring-inset",
         sizes[size],
         className,
       )}

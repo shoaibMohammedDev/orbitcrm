@@ -24,7 +24,7 @@ const columns = [
     links: [
       { href: "/login", label: "Sign in" },
       { href: "/register", label: "Create account" },
-      { href: "/dashboard", label: "Dashboard preview" },
+      { href: "/dashboard", label: "Dashboard" },
     ],
   },
 ] as const;
@@ -36,8 +36,8 @@ export function SiteFooter() {
         <div>
           <Logo tone="light" />
           <p className="mt-4 max-w-xs text-sm leading-6 text-slate-400">
-            A customer relationship workspace for teams that need shared context and a
-            reliable pipeline.
+            A customer relationship workspace for teams that need shared context and a reliable
+            pipeline.
           </p>
         </div>
         {columns.map((column) => (
@@ -63,7 +63,7 @@ export function SiteFooter() {
       <div className="border-t border-slate-800">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <p>© {new Date().getFullYear()} OrbitCRM. All rights reserved.</p>
-          <p>Frontend preview build — product capabilities are being implemented in stages.</p>
+          <p>Built for small and medium-sized software and technology teams.</p>
         </div>
       </div>
     </footer>

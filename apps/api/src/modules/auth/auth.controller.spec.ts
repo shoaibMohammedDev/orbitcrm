@@ -136,9 +136,7 @@ describe("AuthController", () => {
     await controller.startGoogle(request, response, "link", "/dashboard");
 
     expect(auth.beginGoogle).not.toHaveBeenCalled();
-    expect(headers.Location).toBe(
-      "https://app.example.com/login?error=link_requires_sign_in",
-    );
+    expect(headers.Location).toBe("https://app.example.com/login?error=link_requires_sign_in");
   });
 
   it("sets the session cookie and clears the OAuth cookie after a successful login", async () => {
@@ -157,9 +155,7 @@ describe("AuthController", () => {
 
     const cookies = headers["Set-Cookie"] as string[];
     expect(headers.Location).toBe("https://app.example.com/dashboard");
-    expect(cookies.some((cookie) => cookie.includes("orbitcrm_session=session-token"))).toBe(
-      true,
-    );
+    expect(cookies.some((cookie) => cookie.includes("orbitcrm_session=session-token"))).toBe(true);
     expect(cookies.some((cookie) => cookie.includes("orbitcrm_oauth="))).toBe(true);
     expect(cookies.some((cookie) => cookie.includes("Max-Age=0"))).toBe(true);
   });
@@ -175,9 +171,7 @@ describe("AuthController", () => {
     await controller.googleCallback(request, response, "code", "state", undefined);
 
     const cookies = headers["Set-Cookie"] as string[];
-    expect(headers.Location).toBe(
-      "https://app.example.com/login?error=account_link_required",
-    );
+    expect(headers.Location).toBe("https://app.example.com/login?error=account_link_required");
     expect(cookies.some((cookie) => cookie.includes("orbitcrm_session="))).toBe(false);
   });
 
@@ -198,9 +192,7 @@ describe("AuthController", () => {
     await controller.logout(request, response);
 
     expect(sessions.revokeToken).toHaveBeenCalledWith("raw-token");
-    expect(headers["Set-Cookie"]).toEqual([
-      expect.stringContaining("orbitcrm_session="),
-    ]);
+    expect(headers["Set-Cookie"]).toEqual([expect.stringContaining("orbitcrm_session=")]);
     expect((headers["Set-Cookie"] as string[])[0]).toContain("Max-Age=0");
     expect(response.statusCode).toBe(204);
   });
@@ -216,11 +208,7 @@ describe("AuthController", () => {
     const workspaceId = "11111111-1111-4111-8111-111111111111";
     const result = await controller.selectWorkspace({ workspaceId }, session);
 
-    expect(sessions.setActiveWorkspace).toHaveBeenCalledWith(
-      "session-1",
-      "user-1",
-      workspaceId,
-    );
+    expect(sessions.setActiveWorkspace).toHaveBeenCalledWith("session-1", "user-1", workspaceId);
     expect(result).toEqual(authSession);
   });
 
@@ -233,11 +221,11 @@ describe("AuthController", () => {
     const request = createRequest();
     const { headers, response, responseObject } = createResponse();
 
-    await controller.register(
-      request,
-      response,
-      { email: "Person@Example.com", name: "Person", password: "correct horse" },
-    );
+    await controller.register(request, response, {
+      email: "Person@Example.com",
+      name: "Person",
+      password: "correct horse",
+    });
 
     expect(auth.registerWithPassword).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -259,7 +247,11 @@ describe("AuthController", () => {
     const request = createRequest();
     const { headers, response, responseObject } = createResponse();
 
-    await controller.register(request, response, { email: "not-an-email", name: "", password: "x" });
+    await controller.register(request, response, {
+      email: "not-an-email",
+      name: "",
+      password: "x",
+    });
 
     expect(response.statusCode).toBe(400);
     expect(auth.registerWithPassword).not.toHaveBeenCalled();
@@ -276,11 +268,11 @@ describe("AuthController", () => {
     const request = createRequest();
     const { response, responseObject } = createResponse();
 
-    await controller.register(
-      request,
-      response,
-      { email: "person@example.com", name: "Person", password: "correct horse" },
-    );
+    await controller.register(request, response, {
+      email: "person@example.com",
+      name: "Person",
+      password: "correct horse",
+    });
 
     expect(response.statusCode).toBe(409);
     expect(JSON.parse((responseObject.end as jest.Mock).mock.calls[0][0])).toMatchObject({
@@ -298,11 +290,10 @@ describe("AuthController", () => {
     const request = createRequest();
     const { response, responseObject } = createResponse();
 
-    await controller.login(
-      request,
-      response,
-      { email: "PERSON@example.com", password: "correct horse" },
-    );
+    await controller.login(request, response, {
+      email: "PERSON@example.com",
+      password: "correct horse",
+    });
 
     expect(auth.loginWithPassword).toHaveBeenCalledWith(
       expect.objectContaining({ email: "person@example.com", password: "correct horse" }),

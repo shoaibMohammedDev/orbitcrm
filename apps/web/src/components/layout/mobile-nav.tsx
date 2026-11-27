@@ -14,12 +14,7 @@ type MobileNavProps = {
   open: boolean;
 };
 
-export function MobileNav({
-  activeWorkspace,
-  memberships,
-  onClose,
-  open,
-}: MobileNavProps) {
+export function MobileNav({ activeWorkspace, memberships, onClose, open }: MobileNavProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -85,11 +80,7 @@ export function MobileNav({
 
   return (
     <div className="fixed inset-0 z-50 lg:hidden">
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-slate-900/40"
-        onClick={onClose}
-      />
+      <div aria-hidden="true" className="absolute inset-0 bg-slate-900/40" onClick={onClose} />
       <div
         aria-label="Workspace navigation"
         aria-modal="true"
@@ -101,7 +92,7 @@ export function MobileNav({
           <span className="text-sm font-semibold text-slate-900">Navigation</span>
           <button
             aria-label="Close navigation"
-            className="flex size-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+            className="flex size-10 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
             onClick={onClose}
             ref={closeButtonRef}
             type="button"
