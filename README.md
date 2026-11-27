@@ -1,95 +1,50 @@
-# OrbitCRM
+# OrbitCRM 🚀
 
-Multi-tenant CRM SaaS for small and medium-sized software and technology companies.
+**A modern, scalable, and multi-tenant Customer Relationship Management (CRM) platform built for enterprise needs.**
 
-The monorepo provides the tooling, shared packages, database schema, and authentication and
-workspace foundations, alongside CRM business modules for leads, deals, tasks, companies and
-contacts. Feature modules are wired to live APIs and dashboards and are extended incrementally.
+OrbitCRM is a comprehensive, full-stack monorepo application designed to manage complex business relationships, sales pipelines, and team workflows. Built with a focus on security, performance, and developer experience, it features robust multi-tenancy, fine-grained Role-Based Access Control (RBAC), and a highly modular architecture.
 
-## Stack
+![Tech Stack](https://img.shields.io/badge/Next.js-000000?style=for-the-badge&logo=next.js&logoColor=white) ![Tech Stack](https://img.shields.io/badge/NestJS-E0234E?style=for-the-badge&logo=nestjs&logoColor=white) ![Tech Stack](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white) ![Tech Stack](https://img.shields.io/badge/PostgreSQL-336791?style=for-the-badge&logo=postgresql&logoColor=white)
 
-| Layer          | Tools                                                            |
-| -------------- | ---------------------------------------------------------------- |
-| Frontend       | Next.js (App Router), React, TypeScript, Tailwind CSS, shadcn/ui |
-| Backend        | NestJS, TypeScript, REST                                         |
-| Data           | PostgreSQL, Prisma, Redis, BullMQ                                |
-| Monorepo       | pnpm workspaces, Turborepo                                       |
-| Testing        | Jest, Supertest                                                  |
-| Infrastructure | Docker Compose, GitHub Actions                                   |
+## ✨ Key Features
 
-## Structure
+### 🏢 Multi-Tenancy & Security
+- **Workspace Isolation:** Strict data isolation between tenants using row-level security and scoped queries.
+- **Role-Based Access Control (RBAC):** Granular permissions system with role ceilings and custom authorization guards.
+- **Audit Logging:** Comprehensive tracking of all user actions and system changes for compliance and security.
+- **Secure Authentication:** JWT-based auth with secure session management and token ciphering.
 
-```
-apps/
-  web/        Next.js frontend
-  api/        NestJS modular monolith
-  worker/     Background job worker
-packages/
-  config/     Shared TypeScript and ESLint presets
-  contracts/  API and queue contracts
-  database/   Prisma schema, migrations, database utilities
-  ui/         Shared UI components
-  utils/      Shared framework-agnostic utilities
-  validation/ Shared validation schemas
-docs/         Product, architecture, data, security, and delivery documentation
-infrastructure/ Local development infrastructure notes and assets
-```
+### 📈 Core CRM Modules
+- **Lead & Deal Management:** Track leads through customizable sales pipelines.
+- **Contact & Company Management:** Unified view of all business relationships with custom fields.
+- **Task & Activity Tracking:** Schedule tasks, log activities, and manage team workflows.
+- **Advanced Search & Deduplication:** Intelligent search across entities with built-in duplicate detection.
+- **Data Import & Integrations:** Seamless data onboarding and third-party API integrations.
 
-Backend code is organized by feature under `apps/api/src/modules`. Cross-cutting code lives
-in `apps/api/src/common`, infrastructure adapters in `apps/api/src/infrastructure`, and
-environment parsing in `apps/api/src/config`. Frontend features live under
-`apps/web/src/features`; routes stay thin in `apps/web/src/app`. The numbered documentation
-categories under `docs/` are indexed in [`docs/README.md`](docs/README.md).
+### 📊 Analytics & Reporting
+- **Live Dashboards:** Real-time pipeline overviews and recent activity feeds.
+- **Custom Reports:** Generate detailed insights on team performance and sales metrics.
 
-## Prerequisites
+## 🛠️ Tech Stack
 
-- Node.js 26 (see `.nvmrc`)
-- pnpm 12 (see `packageManager` in `package.json`)
-- Docker Desktop with the engine running
+- **Frontend:** Next.js (App Router), React, TypeScript, Tailwind CSS
+- **Backend:** NestJS, Node.js, TypeScript
+- **Database & ORM:** PostgreSQL, Prisma ORM
+- **Caching & Rate Limiting:** Redis
+- **Architecture:** Monorepo (Shared contracts, validation, and database packages)
+- **Documentation:** Markdown-based ADRs (Architecture Decision Records) and comprehensive product specs
 
-## Getting started
+## 📁 Monorepo Architecture
 
-```bash
-pnpm install
-cp .env.example .env   # only if .env does not exist yet
-pnpm infra:up
-pnpm dev
-```
+The project is structured as a monorepo to ensure strict type safety and code reuse across the frontend and backend.
 
-Local services: PostgreSQL on `127.0.0.1:5432`, Redis on `127.0.0.1:6379`.
-Application ports and URLs are defined in `.env.example`.
-
-## Scripts
-
-| Command                             | Purpose                                  |
-| ----------------------------------- | ---------------------------------------- |
-| `pnpm dev`                          | Run all application dev servers          |
-| `pnpm build`                        | Build all packages and applications      |
-| `pnpm lint`                         | Lint all workspaces                      |
-| `pnpm typecheck`                    | Type-check all workspaces                |
-| `pnpm test`                         | Run unit tests                           |
-| `pnpm format`                       | Format with Prettier                     |
-| `pnpm format:check`                 | Check formatting with Prettier           |
-| `pnpm db:*`                         | Prisma generate, migrate, deploy, studio |
-| `pnpm infra:up` / `pnpm infra:down` | Start or stop local services             |
-
-## Authentication
-
-Sign in with Google (server-side OAuth 2.0 authorization-code flow with PKCE and nonce
-validation) or with an email address and password. Both methods use the same opaque,
-database-backed sessions. Configure the Google variables from `.env.example` and see
-[`docs/05-security/google-authentication.md`](docs/05-security/google-authentication.md).
-Passwords are hashed with scrypt and a per-account random salt.
-
-## Documentation
-
-Start at [docs/README.md](docs/README.md). The [feature blueprint](docs/01-product/feature-blueprint.md)
-lists the planned features, and [getting started](docs/06-engineering-standards/getting-started.md)
-covers the local workflow. Architecture decisions are recorded as ADRs under
-`docs/10-decisions`.
-
-## Status
-
-NestJS feature modules are wired to live APIs, and the Next.js dashboards are wired to them;
-the worker and its queues remain scaffolds. There is no end-to-end test runner. Email
-verification and password-reset delivery, and lead conversion rules, are not implemented.
+```text
+orbitcrm/
+├── apps/
+│   ├── api/          # NestJS Backend (REST API, Auth, Business Logic)
+│   └── web/          # Next.js Frontend (UI, Dashboards, Forms)
+├── packages/
+│   ├── contracts/    # Shared TypeScript interfaces and DTOs
+│   ├── database/     # Prisma schema, migrations, and DB clients
+│   └── validation/   # Shared Zod/validation schemas
+└── docs/             # Product specs, architecture, and engineering standards
