@@ -182,7 +182,8 @@ pnpm infra:down
 | `COOKIE_DOMAIN`              | Optional    | API         | Shared parent domain for the session cookie                       |
 | `API_PORT`                   | Optional    | API         | Local API port; Render's `PORT` takes precedence                  |
 | `PORT`                       | Optional    | API         | Host-provided port override                                       |
-| `NEXT_PUBLIC_API_URL`        | Yes         | Web         | Public API base URL                                               |
+| `API_ORIGIN`                 | Yes         | Web         | API origin behind the web app's `/api/v1` rewrite                 |
+| `NEXT_PUBLIC_API_URL`        | Yes         | Web         | Public API base URL; `/api/v1` uses the same-origin rewrite       |
 | `NEXT_PUBLIC_SITE_URL`       | Yes         | Web         | Public site URL for metadata                                      |
 | `SMTP_*`, `CONTACT_EMAIL`    | Optional    | API         | Email delivery and contact inbox                                  |
 
@@ -258,16 +259,22 @@ Authenticated requests use the `orbitcrm_session` cookie. Browser clients must s
 
 ### Vercel
 
-Set the public API and site URLs in the project environment variables:
+The web app proxies `/api/v1` to the API so session cookies are set on the web host. Set these
+project environment variables (including for each Preview deployment):
 
 ```text
-NEXT_PUBLIC_API_URL=https://orbitcrm-99b9.onrender.com/api/v1
+NEXT_PUBLIC_API_URL=/api/v1
 NEXT_PUBLIC_SITE_URL=https://orbitcrm-7lfr.vercel.app
+API_ORIGIN=https://orbitcrm-99b9.onrender.com
 ```
+
+On the API, set `WEB_ORIGIN` to the same web origin and leave `COOKIE_DOMAIN` unset; `.vercel.app`
+and `.onrender.com` have no shared parent domain.
 
 ### Google OAuth
 
-The authorized redirect URI must exactly match:
+The callback is handled by the API through the web rewrite. The authorized redirect URI must
+exactly match `GOOGLE_CALLBACK_URL`:
 
 ```text
 https://orbitcrm-7lfr.vercel.app/api/v1/auth/google/callback
@@ -302,7 +309,7 @@ CI runs the same quality gates and applies every Prisma migration to a clean Pos
 - The worker is a scaffold: no processors, retries, idempotency, or production queue consumers.
 - Tenant isolation is application-level; there is no PostgreSQL row-level security.
 - Deployment is configured manually in Render and Vercel; no automated promotion pipeline is committed.
-- Vercel preview deployments use different origins and are not supported by the single-origin `WEB_ORIGIN` setting.
+- The API allows one `WEB_ORIGIN` and one `GOOGLE_CALLBACK_URL`; each preview origin needs its own values.
 - The CSV importer handles simple comma/newline data and does not parse quoted fields.
 - Password reset and email verification screens exist, but the API does not yet implement those flows.
 

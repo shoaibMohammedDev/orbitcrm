@@ -16,7 +16,7 @@ export function GoogleSignInButton({ redirectPath = "/dashboard" }: GoogleSignIn
   function handleClick() {
     setPending(true);
 
-    const url = new URL(`${API_BASE_URL}/auth/google`);
+    const url = new URL(`${API_BASE_URL}/auth/google`, window.location.origin);
     url.searchParams.set("redirect", redirectPath);
 
     window.location.assign(url.toString());

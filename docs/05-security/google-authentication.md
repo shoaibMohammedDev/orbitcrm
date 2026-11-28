@@ -29,19 +29,21 @@ API creates its own opaque session.
 5. Add the production HTTPS callback URI when deploying; update the environment values
    and Google client together.
 
-The callback must be handled by the API, not the frontend. The browser is redirected to
-Google, then back to the API, which sets the session cookie and redirects to the web app.
+The callback must be handled by the API, not the frontend. The web app rewrites `/api/v1` to
+the API so the browser starts and finishes OAuth on the web host; the API sets first-party
+session cookies through that rewrite and then redirects back into the web app.
 
 ## Required environment
 
-| Variable               | Purpose                                                          |
-| ---------------------- | ---------------------------------------------------------------- |
-| `GOOGLE_CLIENT_ID`     | OAuth client identifier                                          |
-| `GOOGLE_CLIENT_SECRET` | OAuth client secret; server-side only                            |
-| `GOOGLE_CALLBACK_URL`  | Exact API callback URI registered with Google                    |
-| `WEB_ORIGIN`           | Allowed browser origin for redirects and CORS                    |
-| `NEXT_PUBLIC_API_URL`  | Browser-visible API base URL                                     |
-| `COOKIE_DOMAIN`        | Optional parent domain when web and API use different subdomains |
+| Variable               | Purpose                                                           |
+| ---------------------- | ----------------------------------------------------------------- |
+| `GOOGLE_CLIENT_ID`     | OAuth client identifier                                           |
+| `GOOGLE_CLIENT_SECRET` | OAuth client secret; server-side only                             |
+| `GOOGLE_CALLBACK_URL`  | Exact API callback URI registered with Google                     |
+| `WEB_ORIGIN`           | Allowed browser origin for redirects and CORS                     |
+| `NEXT_PUBLIC_API_URL`  | Browser-visible API base URL; use `/api/v1` for a same-origin app |
+| `API_ORIGIN`           | API origin targeted by the web app's `/api/v1` rewrite            |
+| `COOKIE_DOMAIN`        | Optional parent domain when web and API use different subdomains  |
 
 ## Flow and controls
 
@@ -61,11 +63,12 @@ Google, then back to the API, which sets the session cookie and redirects to the
 Redirect destinations are restricted to same-origin paths. Absolute URLs, protocol-relative
 URLs, backslashes, and control characters are rejected.
 
-The web server reads the session cookie to render authenticated pages. If the web and API
-run on different subdomains, set `COOKIE_DOMAIN` to their shared parent domain (for
-example `.orbitcrm.com`) so the browser sends the cookie to both. Otherwise serve both
-from the same host, as localhost does on ports 3000 and 3001. `COOKIE_DOMAIN` must not be
-set to an unrelated or public suffix.
+The web server reads the session cookie to render authenticated pages. Keep the browser on one
+host by setting `NEXT_PUBLIC_API_URL=/api/v1` and rewriting that path to the API, so the session
+and OAuth cookies stay first-party. If the web and API use different subdomains of the same
+registrable domain, set `COOKIE_DOMAIN` to that shared parent (for example `.orbitcrm.com`).
+`COOKIE_DOMAIN` must not be an unrelated or public suffix and cannot bridge `.vercel.app` and
+`.onrender.com`.
 
 ## Account creation and linking policy
 

@@ -1,9 +1,9 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import type { AuthSession, AuthWorkspace } from "@orbitcrm/contracts";
 
-import { API_BASE_URL } from "./api-base-url";
+import { serverApiUrl } from "./api-base-url";
 
 export interface ActiveAuthSession extends AuthSession {
   activeWorkspace: AuthWorkspace;
@@ -11,16 +11,24 @@ export interface ActiveAuthSession extends AuthSession {
 
 export async function getSession(): Promise<AuthSession | null> {
   const cookieStore = await cookies();
+  const headerStore = await headers();
+  const host = headerStore.get("x-forwarded-host") ?? headerStore.get("host");
+  const protocol = headerStore.get("x-forwarded-proto") ?? "https";
+  const origin = process.env.NEXT_PUBLIC_SITE_URL
+    ? process.env.NEXT_PUBLIC_SITE_URL.replace(/\/+$/, "")
+    : host
+      ? `${protocol}://${host}`
+      : undefined;
 
   try {
     /*
      * Session reads are server-side and must be fresh on every request, so the
-     * fetch uses no-store; a 5 s timeout bounds the delay from a hung auth API.
+     * fetch uses no-store; a 15 s timeout covers a cold API start.
      */
-    const response = await fetch(`${API_BASE_URL}/auth/session`, {
+    const response = await fetch(serverApiUrl("/auth/session", origin), {
       cache: "no-store",
       headers: { cookie: cookieStore.toString() },
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(15_000),
     });
 
     if (!response.ok) {
@@ -48,7 +56,8 @@ export async function requireSession(): Promise<AuthSession> {
   const session = await getSession();
 
   if (!session) {
-    redirect("/login?error=session_expired");
+    const cookieStore = await cookies();
+    redirect(cookieStore.has("orbitcrm_session") ? "/login?error=session_expired" : "/login");
   }
 
   return session;
