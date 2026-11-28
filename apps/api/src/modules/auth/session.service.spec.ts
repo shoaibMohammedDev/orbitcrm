@@ -4,7 +4,7 @@ import type { PrismaService } from "../../infrastructure/database/prisma.service
 import { SessionService } from "./session.service";
 
 const now = new Date("2026-11-19T12:00:00.000Z");
-const future = new Date("2026-11-26T12:00:00.000Z");
+const future = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
 const workspaceOne = {
   createdAt: now,

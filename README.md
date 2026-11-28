@@ -1,50 +1,311 @@
-# OrbitCRM 🚀
+<div align="center">
 
-**A modern, scalable, and multi-tenant Customer Relationship Management (CRM) platform built for enterprise needs.**
+# OrbitCRM
 
-OrbitCRM is a comprehensive, full-stack monorepo application designed to manage complex business relationships, sales pipelines, and team workflows. Built with a focus on security, performance, and developer experience, it features robust multi-tenancy, fine-grained Role-Based Access Control (RBAC), and a highly modular architecture.
+**A multi-tenant CRM for small and medium software teams.**
 
-![Tech Stack](https://img.shields.io/badge/Next.js-000000?style=for-the-badge&logo=next.js&logoColor=white) ![Tech Stack](https://img.shields.io/badge/NestJS-E0234E?style=for-the-badge&logo=nestjs&logoColor=white) ![Tech Stack](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white) ![Tech Stack](https://img.shields.io/badge/PostgreSQL-336791?style=for-the-badge&logo=postgresql&logoColor=white)
+Leads, companies, contacts, pipelines, deals, tasks, and team activity in one workspace.
 
-## ✨ Key Features
+[Live Demo](https://orbitcrm-7lfr.vercel.app) ·
+[API Health](https://orbitcrm-99b9.onrender.com/api/v1/health/ready) ·
+[Documentation](docs/) ·
+[Report a Bug](https://github.com/shoaibMohammedDev/orbitcrm/issues)
 
-### 🏢 Multi-Tenancy & Security
-- **Workspace Isolation:** Strict data isolation between tenants using row-level security and scoped queries.
-- **Role-Based Access Control (RBAC):** Granular permissions system with role ceilings and custom authorization guards.
-- **Audit Logging:** Comprehensive tracking of all user actions and system changes for compliance and security.
-- **Secure Authentication:** JWT-based auth with secure session management and token ciphering.
+<br />
 
-### 📈 Core CRM Modules
-- **Lead & Deal Management:** Track leads through customizable sales pipelines.
-- **Contact & Company Management:** Unified view of all business relationships with custom fields.
-- **Task & Activity Tracking:** Schedule tasks, log activities, and manage team workflows.
-- **Advanced Search & Deduplication:** Intelligent search across entities with built-in duplicate detection.
-- **Data Import & Integrations:** Seamless data onboarding and third-party API integrations.
+[![CI](https://github.com/shoaibMohammedDev/orbitcrm/actions/workflows/ci.yml/badge.svg)](https://github.com/shoaibMohammedDev/orbitcrm/actions/workflows/ci.yml)
+![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
+![NestJS](https://img.shields.io/badge/NestJS-12-E0234E?style=for-the-badge&logo=nestjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-7-2D3748?style=for-the-badge&logo=prisma&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-Upstash-DC382D?style=for-the-badge&logo=redis&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
+![pnpm](https://img.shields.io/badge/pnpm-12-F69220?style=for-the-badge&logo=pnpm&logoColor=white)
+![Turborepo](https://img.shields.io/badge/Turborepo-2-EF4444?style=for-the-badge)
 
-### 📊 Analytics & Reporting
-- **Live Dashboards:** Real-time pipeline overviews and recent activity feeds.
-- **Custom Reports:** Generate detailed insights on team performance and sales metrics.
+</div>
 
-## 🛠️ Tech Stack
+---
 
-- **Frontend:** Next.js (App Router), React, TypeScript, Tailwind CSS
-- **Backend:** NestJS, Node.js, TypeScript
-- **Database & ORM:** PostgreSQL, Prisma ORM
-- **Caching & Rate Limiting:** Redis
-- **Architecture:** Monorepo (Shared contracts, validation, and database packages)
-- **Documentation:** Markdown-based ADRs (Architecture Decision Records) and comprehensive product specs
+## Contents
 
-## 📁 Monorepo Architecture
+- [Overview](#overview)
+- [Live Demo](#live-demo)
+- [Features](#features)
+- [Architecture](#architecture)
+- [Tech Stack](#tech-stack)
+- [Monorepo Layout](#monorepo-layout)
+- [Getting Started](#getting-started)
+- [Environment Variables](#environment-variables)
+- [Available Scripts](#available-scripts)
+- [API Overview](#api-overview)
+- [Security](#security)
+- [Deployment](#deployment)
+- [Testing and Quality](#testing-and-quality)
+- [Documentation](#documentation)
+- [Known Limitations](#known-limitations)
+- [License](#license)
 
-The project is structured as a monorepo to ensure strict type safety and code reuse across the frontend and backend.
+## Overview
+
+OrbitCRM is a production-style, multi-tenant CRM built as a TypeScript monorepo. It covers the full sales workflow — leads, companies, contacts, pipelines, deals, activities, tasks, and reporting — with workspace isolation, role-based access control, audit logging, and secure session authentication.
+
+The project demonstrates:
+
+- a typed end-to-end monorepo with shared contracts and validation;
+- multi-tenant data access enforced in application code;
+- session-based authentication with opaque, revocable tokens;
+- a hosted deployment across Vercel, Render, Neon, and Upstash;
+- documented architecture decisions, security trade-offs, and operational constraints.
+
+> [!NOTE]
+> The API runs on Render's free tier. The first request after inactivity may take up to a minute while the service cold-starts.
+
+## Live Demo
+
+| Service    | URL                                                    |
+| ---------- | ------------------------------------------------------ |
+| Web app    | https://orbitcrm-7lfr.vercel.app                       |
+| API health | https://orbitcrm-99b9.onrender.com/api/v1/health/ready |
+
+Sign in with Google or create an account from the web app.
+
+## Features
+
+| Area            | Capabilities                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------ |
+| Multi-tenancy   | Workspace-scoped data access, memberships, invitations, workspace switching                |
+| Authentication  | Password login, Google OAuth, opaque session cookies, session revocation                   |
+| Authorization   | `OWNER`, `ADMIN`, `SALES_MANAGER`, `SALES_REP`, `VIEWER`; permission guards; role ceilings |
+| CRM             | Leads, companies, contacts, pipelines, stages, deals                                       |
+| Work management | Activities, tasks, notifications, teams                                                    |
+| Custom data     | Custom field definitions and values per workspace                                          |
+| Data operations | CSV import preview/commit, duplicate detection, workspace-scoped search                    |
+| Reporting       | Dashboard metrics, pipeline overview, activity reports                                     |
+| Governance      | Audit events with metadata redaction                                                       |
+| Integrations    | SSRF-guarded outbound webhook testing and delivery history                                 |
+| Platform        | Health checks, rate limiting, structured API errors                                        |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  B[Browser] -->|HTTPS| V[Vercel<br/>Next.js]
+  V -->|server-side session fetch| R[Render<br/>NestJS API]
+  R -->|Prisma 7 + pg| N[(Neon<br/>PostgreSQL)]
+  R -->|ioredis| U[(Upstash<br/>Redis)]
+  W[Render Worker<br/>scaffold] -.->|BullMQ| U
+```
+
+The web application is deployed on Vercel, the NestJS API on Render, PostgreSQL on Neon, and Redis on Upstash. Session reads happen on the server so the authenticated shell is rendered before the page reaches the browser.
+
+### Monorepo layout
 
 ```text
 orbitcrm/
 ├── apps/
-│   ├── api/          # NestJS Backend (REST API, Auth, Business Logic)
-│   └── web/          # Next.js Frontend (UI, Dashboards, Forms)
+│   ├── api/          NestJS REST API
+│   ├── web/          Next.js app
+│   └── worker/       BullMQ worker scaffold
 ├── packages/
-│   ├── contracts/    # Shared TypeScript interfaces and DTOs
-│   ├── database/     # Prisma schema, migrations, and DB clients
-│   └── validation/   # Shared Zod/validation schemas
-└── docs/             # Product specs, architecture, and engineering standards
+│   ├── contracts/    Shared API types and DTOs
+│   ├── database/     Prisma schema, migrations, generated client
+│   ├── validation/   Shared Zod schemas
+│   ├── ui/           Shared React components
+│   ├── utils/        Shared utilities
+│   └── config/       Shared TypeScript and ESLint config
+├── docs/             ADRs, product, security, operations
+├── infrastructure/   Local Docker Compose guide
+└── .github/          CI workflows
+```
+
+## Tech Stack
+
+| Layer            | Technology                                            |
+| ---------------- | ----------------------------------------------------- |
+| Web              | Next.js 16 (App Router), React 19, Tailwind CSS 4     |
+| API              | NestJS 12, TypeScript 5.9                             |
+| Database         | PostgreSQL (Neon), Prisma 7 with `@prisma/adapter-pg` |
+| Cache and queues | Redis (Upstash), ioredis, BullMQ worker scaffold      |
+| Authentication   | Opaque session cookies, Google OAuth                  |
+| Validation       | Zod 4                                                 |
+| Monorepo         | pnpm 12, Turborepo 2                                  |
+| Deployment       | Vercel, Render, Neon, Upstash                         |
+| Quality          | ESLint, Prettier, Jest, GitHub Actions                |
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js 22 or newer (CI uses Node 26; `.nvmrc` pins 26)
+- pnpm 12.21.0
+- Docker, only if you want local PostgreSQL and Redis
+
+### Local development
+
+```bash
+pnpm install
+cp .env.example .env
+# Fill in DATABASE_URL, REDIS_URL, WEB_ORIGIN, and any optional services.
+pnpm db:generate
+pnpm db:migrate
+pnpm dev
+```
+
+| Service    | URL                                       |
+| ---------- | ----------------------------------------- |
+| Web        | http://localhost:3000                     |
+| API        | http://localhost:3001/api/v1              |
+| API health | http://localhost:3001/api/v1/health/ready |
+
+For local PostgreSQL and Redis:
+
+```bash
+pnpm infra:up
+pnpm infra:logs
+pnpm infra:down
+```
+
+## Environment Variables
+
+| Variable                     | Required    | Used by     | Purpose                                                           |
+| ---------------------------- | ----------- | ----------- | ----------------------------------------------------------------- |
+| `DATABASE_URL`               | Yes         | API, Prisma | PostgreSQL connection string                                      |
+| `REDIS_URL`                  | Production  | API, worker | Redis connection string; `rediss://` for Upstash                  |
+| `WEB_ORIGIN`                 | Yes         | API         | Allowed browser origin and OAuth redirect base                    |
+| `NODE_ENV`                   | Recommended | API, worker | `development`, `test`, or `production`; defaults to `development` |
+| `GOOGLE_CLIENT_ID`           | Production  | API         | Google OAuth client ID                                            |
+| `GOOGLE_CLIENT_SECRET`       | Production  | API         | Google OAuth client secret                                        |
+| `GOOGLE_CALLBACK_URL`        | Production  | API         | Exact OAuth redirect URI                                          |
+| `INTEGRATION_ENCRYPTION_KEY` | Production  | API         | 32+ character AES-256-GCM key for integration tokens              |
+| `COOKIE_DOMAIN`              | Optional    | API         | Shared parent domain for the session cookie                       |
+| `API_PORT`                   | Optional    | API         | Local API port; Render's `PORT` takes precedence                  |
+| `PORT`                       | Optional    | API         | Host-provided port override                                       |
+| `NEXT_PUBLIC_API_URL`        | Yes         | Web         | Public API base URL                                               |
+| `NEXT_PUBLIC_SITE_URL`       | Yes         | Web         | Public site URL for metadata                                      |
+| `SMTP_*`, `CONTACT_EMAIL`    | Optional    | API         | Email delivery and contact inbox                                  |
+
+`JWT_SECRET` is not used. Authentication is session-based.
+
+See [`.env.example`](.env.example) and [`docs/08-operations/environments.md`](docs/08-operations/environments.md).
+
+## Available Scripts
+
+| Command             | Description                               |
+| ------------------- | ----------------------------------------- |
+| `pnpm dev`          | Start API, web, and worker in development |
+| `pnpm build`        | Build all packages and apps               |
+| `pnpm lint`         | Run ESLint across the monorepo            |
+| `pnpm typecheck`    | Run TypeScript checks                     |
+| `pnpm test`         | Run Jest tests                            |
+| `pnpm format`       | Format with Prettier                      |
+| `pnpm format:check` | Check formatting                          |
+| `pnpm db:generate`  | Generate the Prisma client                |
+| `pnpm db:migrate`   | Apply development migrations              |
+| `pnpm db:deploy`    | Apply production migrations               |
+| `pnpm db:studio`    | Open Prisma Studio                        |
+| `pnpm infra:up`     | Start local PostgreSQL and Redis          |
+| `pnpm infra:down`   | Stop local infrastructure                 |
+| `pnpm infra:logs`   | Follow local infrastructure logs          |
+
+## API Overview
+
+Base path: `/api/v1`
+
+| Area         | Examples                                                                                            |
+| ------------ | --------------------------------------------------------------------------------------------------- |
+| Health       | `GET /health`, `GET /health/ready`                                                                  |
+| Auth         | `/auth/login`, `/auth/register`, `/auth/google`, `/auth/session`, `/auth/workspace`, `/auth/logout` |
+| Workspaces   | `/workspaces`, `/workspaces/current`, invitations                                                   |
+| CRM          | `/leads`, `/companies`, `/contacts`, `/pipelines`, `/deals`                                         |
+| Work         | `/activities`, `/tasks`, `/notifications`, `/teams`                                                 |
+| Data         | `/search`, `/duplicates`, `/imports`, `/custom-fields`, `/reports`, `/audit`                        |
+| Account      | `/account/profile`, `/account/password`, `/account/sessions`, `/account/preferences`                |
+| Integrations | `/integrations`, `/integrations/:id/test`, `/integrations/:id/deliveries`                           |
+
+Authenticated requests use the `orbitcrm_session` cookie. Browser clients must send `credentials: "include"`.
+
+## Security
+
+- **Sessions:** 32 random bytes encoded as base64url; only the SHA-256 hash is stored in PostgreSQL; 7-day TTL; server-side revocation.
+- **Cookies:** `HttpOnly`, `SameSite=Lax`, and `Secure` in production.
+- **OAuth:** Google sign-in with short-lived, scoped OAuth transaction cookies.
+- **Authorization:** Role-based access control with a role ceiling and permission guards.
+- **Tenant isolation:** Workspace scoping enforced in application code. There is no PostgreSQL row-level security.
+- **Audit:** Append-only audit events with single-level metadata redaction.
+- **Integration tokens:** Encrypted at rest with AES-256-GCM.
+- **Webhooks:** SSRF-guarded outbound URLs; HTTPS is required in production.
+- **Rate limiting:** Redis-backed counters with an in-process fallback.
+- **CORS:** Restricted to `WEB_ORIGIN` with credentials enabled.
+- **No JWT:** Authentication uses opaque, revocable session tokens.
+
+## Deployment
+
+| Platform | Role                                                                 |
+| -------- | -------------------------------------------------------------------- |
+| Vercel   | Next.js web application                                              |
+| Render   | NestJS API web service                                               |
+| Neon     | PostgreSQL database                                                  |
+| Upstash  | Redis for rate limiting, health checks, and the worker queue backend |
+
+### Render
+
+- Build: `corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm build`
+- Start: `pnpm --filter @orbitcrm/api start`
+- Pre-deploy: `pnpm --filter @orbitcrm/database exec prisma migrate deploy`
+- Health check: `/api/v1/health/ready`
+
+### Vercel
+
+Set the public API and site URLs in the project environment variables:
+
+```text
+NEXT_PUBLIC_API_URL=https://orbitcrm-99b9.onrender.com/api/v1
+NEXT_PUBLIC_SITE_URL=https://orbitcrm-7lfr.vercel.app
+```
+
+### Google OAuth
+
+The authorized redirect URI must exactly match:
+
+```text
+https://orbitcrm-7lfr.vercel.app/api/v1/auth/google/callback
+```
+
+Full environment and deployment details are in [`docs/08-operations/environments.md`](docs/08-operations/environments.md).
+
+## Testing and Quality
+
+```bash
+pnpm format:check
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+CI runs the same quality gates and applies every Prisma migration to a clean PostgreSQL database. There is currently no end-to-end runner or coverage threshold.
+
+## Documentation
+
+- [Getting started](docs/06-engineering-standards/getting-started.md)
+- [Environments](docs/08-operations/environments.md)
+- [CI/CD](docs/08-operations/ci-cd.md)
+- [Monitoring](docs/08-operations/monitoring.md)
+- [Secrets and environment handling](docs/05-security/secrets.md)
+- [Data model](docs/04-data-and-api/model.md)
+- [Architecture decisions](docs/10-decisions/)
+
+## Known Limitations
+
+- The worker is a scaffold: no processors, retries, idempotency, or production queue consumers.
+- Tenant isolation is application-level; there is no PostgreSQL row-level security.
+- Deployment is configured manually in Render and Vercel; no automated promotion pipeline is committed.
+- Vercel preview deployments use different origins and are not supported by the single-origin `WEB_ORIGIN` setting.
+- The CSV importer handles simple comma/newline data and does not parse quoted fields.
+- Password reset and email verification screens exist, but the API does not yet implement those flows.
+
+## License
+
+UNLICENSED. This project is published for portfolio review.

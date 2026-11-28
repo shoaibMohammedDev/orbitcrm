@@ -28,8 +28,8 @@ async function bootstrap(): Promise<void> {
     next();
   });
 
-   const port = Number(process.env.PORT ?? config.getOrThrow<number>("API_PORT"));
-   await app.listen(port, "0.0.0.0");
+  const port = Number(process.env.PORT ?? config.getOrThrow<number>("API_PORT"));
+  await app.listen(port, "0.0.0.0");
 
   let closing = false;
   const shutdown = async (signal: string): Promise<void> => {
