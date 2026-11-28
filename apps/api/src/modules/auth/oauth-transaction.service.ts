@@ -3,6 +3,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { Injectable } from "@nestjs/common";
 
 import { OAUTH_TRANSACTION_TTL_MS } from "../../common/auth/auth.constants";
+import type { TokenCipher } from "../../common/security/token-cipher";
 import { sanitizeRedirectPath } from "@orbitcrm/validation";
 
 export type OAuthIntent = "link" | "login";
@@ -48,6 +49,8 @@ export function safeEqual(left: string, right: string): boolean {
 
 @Injectable()
 export class OAuthTransactionService {
+  constructor(private readonly cipher: TokenCipher) {}
+
   create(input: CreateOAuthTransactionInput): OAuthTransaction {
     const transaction: OAuthTransaction = {
       codeVerifier: createCodeVerifier(),
@@ -75,38 +78,57 @@ export class OAuthTransactionService {
     }
 
     try {
-      const decoded = Buffer.from(value, "base64url").toString("utf8");
-      const parsed: unknown = JSON.parse(decoded);
-
-      if (!isOAuthTransaction(parsed)) {
-        return null;
-      }
-
-      // Transactions expire after ten minutes; a small future tolerance absorbs client clock skew.
-      if (now - parsed.issuedAt > OAUTH_TRANSACTION_TTL_MS || parsed.issuedAt > now + 60_000) {
-        return null;
-      }
-
-      if (parsed.intent === "link" && !parsed.linkUserId) {
-        return null;
-      }
-
-      return {
-        codeVerifier: parsed.codeVerifier,
-        intent: parsed.intent,
-        issuedAt: parsed.issuedAt,
-        ...(parsed.linkUserId ? { linkUserId: parsed.linkUserId } : {}),
-        nonce: parsed.nonce,
-        redirectPath: sanitizeRedirectPath(parsed.redirectPath),
-        state: parsed.state,
-      };
+      return this.normalize(JSON.parse(Buffer.from(value, "base64url").toString("utf8")), now);
     } catch {
       return null;
     }
   }
 
-  parseIntent(value: string | undefined): OAuthIntent {
-    return this.parse(value)?.intent ?? "login";
+  createState(transaction: OAuthTransaction): string {
+    return Buffer.from(this.cipher.encrypt(JSON.stringify(transaction)), "utf8").toString(
+      "base64url",
+    );
+  }
+
+  parseState(value: string | undefined, now = Date.now()): OAuthTransaction | null {
+    if (!value) {
+      return null;
+    }
+
+    try {
+      const encoded = Buffer.from(value, "base64url").toString("utf8");
+      return this.normalize(JSON.parse(this.cipher.decrypt(encoded)), now);
+    } catch {
+      return null;
+    }
+  }
+
+  parseIntentFromState(value: string | undefined): OAuthIntent {
+    return this.parseState(value)?.intent ?? "login";
+  }
+
+  private normalize(value: unknown, now: number): OAuthTransaction | null {
+    if (!isOAuthTransaction(value)) {
+      return null;
+    }
+
+    if (now - value.issuedAt > OAUTH_TRANSACTION_TTL_MS || value.issuedAt > now + 60_000) {
+      return null;
+    }
+
+    if (value.intent === "link" && !value.linkUserId) {
+      return null;
+    }
+
+    return {
+      codeVerifier: value.codeVerifier,
+      intent: value.intent,
+      issuedAt: value.issuedAt,
+      ...(value.linkUserId ? { linkUserId: value.linkUserId } : {}),
+      nonce: value.nonce,
+      redirectPath: sanitizeRedirectPath(value.redirectPath),
+      state: value.state,
+    };
   }
 }
 

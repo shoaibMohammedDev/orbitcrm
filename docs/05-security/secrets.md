@@ -57,10 +57,9 @@ cookie between web and API subdomains and is validated against a hostname-only p
 blocks CRLF and cookie-attribute injection. It must be a shared parent domain, never an unrelated
 or public suffix.
 
-Two cookies carry security-relevant material: `orbitcrm_session` holds the opaque session token,
-and `orbitcrm_oauth` holds the short-lived OAuth transaction and is scoped to
-`/api/v1/auth/google`. The OAuth values, lifetime and comparison rules are described in
-[Google authentication](google-authentication.md).
+The `orbitcrm_session` cookie holds the opaque session token. OAuth transactions travel in an
+encrypted `state` parameter instead of a cookie; their values, lifetime and verification rules
+are described in [Google authentication](google-authentication.md).
 
 ## Audit redaction
 

@@ -22,7 +22,7 @@ export interface BeginGoogleInput {
 
 export interface BeginGoogleResult {
   authorizationUrl: string;
-  transactionCookie: string;
+  stateToken: string;
 }
 
 export interface CompleteGoogleInput {
@@ -30,7 +30,6 @@ export interface CompleteGoogleInput {
   ipAddress?: string;
   sessionUserId?: string;
   state: string;
-  transactionCookie?: string;
   userAgent?: string;
 }
 
@@ -84,25 +83,26 @@ export class AuthService {
       ...(input.linkUserId ? { linkUserId: input.linkUserId } : {}),
     });
 
+    const stateToken = this.transactions.createState(transaction);
+
     return {
       authorizationUrl: this.google.createAuthorizationUrl({
         codeChallenge: createCodeChallenge(transaction.codeVerifier),
         nonce: transaction.nonce,
-        state: transaction.state,
+        state: stateToken,
       }),
-      transactionCookie: this.transactions.serialize(transaction),
+      stateToken,
     };
   }
 
   async completeGoogle(input: CompleteGoogleInput): Promise<CompleteGoogleResult> {
-    if (!input.code || input.code.length > 4096 || !input.state || input.state.length > 256) {
+    if (!input.code || input.code.length > 4096 || !input.state || input.state.length > 2048) {
       throw new AuthError("oauth_failed", "Google authorization response is invalid", 400);
     }
 
-    // State is validated against the transaction carried in the cookie before the code is used.
-    const transaction = this.transactions.parse(input.transactionCookie);
+    const transaction = this.transactions.parseState(input.state);
 
-    if (!transaction || !safeEqual(transaction.state, input.state)) {
+    if (!transaction) {
       throw new AuthError("invalid_oauth_state", "OAuth state validation failed", 400);
     }
 

@@ -23,13 +23,7 @@ import {
   workspaceSelectionSchema,
 } from "@orbitcrm/validation";
 
-import {
-  OAUTH_COOKIE_NAME,
-  OAUTH_COOKIE_PATH,
-  OAUTH_TRANSACTION_TTL_MS,
-  SESSION_COOKIE_NAME,
-  SESSION_TTL_MS,
-} from "../../common/auth/auth.constants";
+import { SESSION_COOKIE_NAME, SESSION_TTL_MS } from "../../common/auth/auth.constants";
 import { AuthError } from "../../common/auth/auth.error";
 import type { AuthenticatedSession } from "../../common/auth/authenticated-session";
 import { CurrentSession } from "../../common/auth/current-session.decorator";
@@ -86,17 +80,6 @@ export class AuthController {
         ...(linkUserId ? { linkUserId } : {}),
       });
 
-      appendCookies(
-        response,
-        serializeCookie(OAUTH_COOKIE_NAME, result.transactionCookie, {
-          httpOnly: true,
-          maxAge: OAUTH_TRANSACTION_TTL_MS / 1000,
-          path: OAUTH_COOKIE_PATH,
-          sameSite: "Lax",
-          secure: this.isProduction(),
-        }),
-      );
-
       this.redirect(response, result.authorizationUrl);
     } catch (error) {
       this.handleAuthError(response, intent, error);
@@ -113,17 +96,9 @@ export class AuthController {
     @Query("state") state?: string,
     @Query("error") googleError?: string,
   ): Promise<void> {
-    const transactionCookie = getCookie(request.headers.cookie, OAUTH_COOKIE_NAME);
-    const intent = this.transactions.parseIntent(transactionCookie);
+    const intent = this.transactions.parseIntentFromState(state);
 
-    if (googleError) {
-      this.clearOAuthCookie(response);
-      this.redirectWithError(response, intent, "oauth_failed");
-      return;
-    }
-
-    if (!code || !state) {
-      this.clearOAuthCookie(response);
+    if (googleError || !code || !state) {
       this.redirectWithError(response, intent, "oauth_failed");
       return;
     }
@@ -137,22 +112,17 @@ export class AuthController {
       const result = await this.auth.completeGoogle({
         code,
         state,
-        ...(transactionCookie ? { transactionCookie } : {}),
         ...(session ? { sessionUserId: session.user.id } : {}),
         ...(ipAddress ? { ipAddress } : {}),
         ...(userAgent ? { userAgent } : {}),
       });
 
-      const cookies = [clearCookie(OAUTH_COOKIE_NAME, OAUTH_COOKIE_PATH, this.isProduction())];
-
       if (result.intent === "login") {
         this.setSessionCookie(response, result.sessionToken);
       }
 
-      appendCookies(response, ...cookies);
       this.redirect(response, `${this.webOrigin()}${result.redirectPath}`);
     } catch (error) {
-      this.clearOAuthCookie(response);
       this.handleAuthError(response, intent, error);
     }
   }
@@ -315,10 +285,6 @@ export class AuthController {
 
   private cookieDomain(): string | undefined {
     return this.config.get<string>("COOKIE_DOMAIN") || undefined;
-  }
-
-  private clearOAuthCookie(response: ServerResponse): void {
-    appendCookies(response, clearCookie(OAUTH_COOKIE_NAME, OAUTH_COOKIE_PATH, this.isProduction()));
   }
 
   private handleAuthError(response: ServerResponse, intent: OAuthIntent, error: unknown): void {

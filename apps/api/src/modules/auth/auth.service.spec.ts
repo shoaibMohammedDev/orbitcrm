@@ -2,6 +2,7 @@ import type { AuthSession, AuthWorkspace } from "@orbitcrm/contracts";
 
 import { AuthError } from "../../common/auth/auth.error";
 import type { AuthenticatedSession } from "../../common/auth/authenticated-session";
+import { TokenCipher } from "../../common/security/token-cipher";
 import type { AccountService } from "./account.service";
 import { AuthService } from "./auth.service";
 import type { GoogleIdentityProfile } from "./google/google-profile";
@@ -59,7 +60,9 @@ function buildSession(memberships: AuthWorkspace[] = [workspace]): CreatedSessio
 }
 
 describe("AuthService", () => {
-  const transactions = new OAuthTransactionService();
+  const transactions = new OAuthTransactionService(
+    new TokenCipher("auth-service-test-encryption-key"),
+  );
   let account: {
     ensurePersonalWorkspace: jest.Mock;
     findPasswordUser: jest.Mock;
@@ -120,31 +123,28 @@ describe("AuthService", () => {
     }
   });
 
-  it("creates an authorization URL with a serialized PKCE transaction", () => {
+  it("creates an authorization URL with an encrypted PKCE state", () => {
     const result = service.beginGoogle({
       intent: "login",
       redirectPath: "/pipeline",
     });
-    const transaction = transactions.parse(result.transactionCookie);
+    const transaction = transactions.parseState(result.stateToken);
 
     expect(transaction?.redirectPath).toBe("/pipeline");
     expect(transaction?.intent).toBe("login");
     expect(google.createAuthorizationUrl).toHaveBeenCalledWith({
       codeChallenge: expect.any(String),
       nonce: transaction?.nonce,
-      state: transaction?.state,
+      state: result.stateToken,
     });
     expect(result.authorizationUrl).toContain("accounts.google.com");
   });
 
   it("rejects a mismatched state before exchanging the authorization code", async () => {
-    const begin = service.beginGoogle({ intent: "login", redirectPath: "/dashboard" });
-
     await expect(
       service.completeGoogle({
         code: "code",
         state: "attacker-state",
-        transactionCookie: begin.transactionCookie,
       }),
     ).rejects.toMatchObject({ code: "invalid_oauth_state" });
 
@@ -153,14 +153,12 @@ describe("AuthService", () => {
 
   it("rejects a mismatched nonce after code exchange", async () => {
     const begin = service.beginGoogle({ intent: "login", redirectPath: "/dashboard" });
-    const transaction = transactions.parse(begin.transactionCookie);
     google.exchangeCode.mockResolvedValue(buildProfile("different-nonce"));
 
     await expect(
       service.completeGoogle({
         code: "code",
-        state: transaction?.state ?? "",
-        transactionCookie: begin.transactionCookie,
+        state: begin.stateToken,
       }),
     ).rejects.toMatchObject({ code: "invalid_google_identity" });
 
@@ -169,14 +167,13 @@ describe("AuthService", () => {
 
   it("creates a workspace and session for a new Google user", async () => {
     const begin = service.beginGoogle({ intent: "login", redirectPath: "/pipeline" });
-    const transaction = transactions.parse(begin.transactionCookie);
+    const transaction = transactions.parseState(begin.stateToken);
     google.exchangeCode.mockResolvedValue(buildProfile(transaction?.nonce ?? ""));
 
     const result = await service.completeGoogle({
       code: "code",
       ipAddress: "127.0.0.1",
-      state: transaction?.state ?? "",
-      transactionCookie: begin.transactionCookie,
+      state: begin.stateToken,
       userAgent: "jest",
     });
 
@@ -209,13 +206,12 @@ describe("AuthService", () => {
     };
     sessions.create.mockResolvedValue(buildSession([workspace, otherWorkspace]));
     const begin = service.beginGoogle({ intent: "login", redirectPath: "/pipeline" });
-    const transaction = transactions.parse(begin.transactionCookie);
+    const transaction = transactions.parseState(begin.stateToken);
     google.exchangeCode.mockResolvedValue(buildProfile(transaction?.nonce ?? ""));
 
     const result = await service.completeGoogle({
       code: "code",
-      state: transaction?.state ?? "",
-      transactionCookie: begin.transactionCookie,
+      state: begin.stateToken,
     });
 
     expect(result).toMatchObject({
@@ -229,14 +225,13 @@ describe("AuthService", () => {
       new AuthError("account_link_required", "Link required", 409),
     );
     const begin = service.beginGoogle({ intent: "login", redirectPath: "/dashboard" });
-    const transaction = transactions.parse(begin.transactionCookie);
+    const transaction = transactions.parseState(begin.stateToken);
     google.exchangeCode.mockResolvedValue(buildProfile(transaction?.nonce ?? ""));
 
     await expect(
       service.completeGoogle({
         code: "code",
-        state: transaction?.state ?? "",
-        transactionCookie: begin.transactionCookie,
+        state: begin.stateToken,
       }),
     ).rejects.toMatchObject({ code: "account_link_required" });
 
@@ -250,14 +245,13 @@ describe("AuthService", () => {
       linkUserId: "user-1",
       redirectPath: "/dashboard",
     });
-    const transaction = transactions.parse(begin.transactionCookie);
+    const transaction = transactions.parseState(begin.stateToken);
     google.exchangeCode.mockResolvedValue(buildProfile(transaction?.nonce ?? ""));
 
     await expect(
       service.completeGoogle({
         code: "code",
-        state: transaction?.state ?? "",
-        transactionCookie: begin.transactionCookie,
+        state: begin.stateToken,
       }),
     ).rejects.toMatchObject({ code: "link_requires_sign_in" });
   });
@@ -268,14 +262,13 @@ describe("AuthService", () => {
       linkUserId: "user-1",
       redirectPath: "/dashboard",
     });
-    const transaction = transactions.parse(begin.transactionCookie);
+    const transaction = transactions.parseState(begin.stateToken);
     google.exchangeCode.mockResolvedValue(buildProfile(transaction?.nonce ?? ""));
 
     const result = await service.completeGoogle({
       code: "code",
       sessionUserId: "user-1",
-      state: transaction?.state ?? "",
-      transactionCookie: begin.transactionCookie,
+      state: begin.stateToken,
     });
 
     expect(account.linkGoogleIdentity).toHaveBeenCalledWith(
@@ -291,13 +284,12 @@ describe("AuthService", () => {
       intent: "login",
       redirectPath: "https://evil.example/phish",
     });
-    const transaction = transactions.parse(begin.transactionCookie);
+    const transaction = transactions.parseState(begin.stateToken);
     google.exchangeCode.mockResolvedValue(buildProfile(transaction?.nonce ?? ""));
 
     const result = await service.completeGoogle({
       code: "code",
-      state: transaction?.state ?? "",
-      transactionCookie: begin.transactionCookie,
+      state: begin.stateToken,
     });
 
     expect(result).toMatchObject({ redirectPath: "/dashboard" });

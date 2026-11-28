@@ -73,7 +73,7 @@ describe("AuthController", () => {
     toContract: jest.Mock;
     validateCookieHeader: jest.Mock;
   };
-  let transactions: { parseIntent: jest.Mock };
+  let transactions: { parseIntentFromState: jest.Mock };
   let controller: AuthController;
 
   beforeEach(() => {
@@ -89,7 +89,7 @@ describe("AuthController", () => {
       toContract: jest.fn().mockReturnValue(authSession),
       validateCookieHeader: jest.fn().mockResolvedValue(null),
     };
-    transactions = { parseIntent: jest.fn().mockReturnValue("login") };
+    transactions = { parseIntentFromState: jest.fn().mockReturnValue("login") };
     const config = {
       get: jest.fn((key: string) => (key === "NODE_ENV" ? "production" : undefined)),
       getOrThrow: jest.fn((key: string) => {
@@ -108,25 +108,19 @@ describe("AuthController", () => {
     );
   });
 
-  it("sets a scoped, secure OAuth transaction cookie and redirects to Google", async () => {
+  it("redirects to Google without setting an OAuth cookie", async () => {
     auth.beginGoogle.mockReturnValue({
       authorizationUrl: "https://accounts.google.com/o/oauth2/v2/auth?state=state",
-      transactionCookie: "transaction",
+      stateToken: "state",
     });
     const request = createRequest();
     const { headers, response } = createResponse();
 
     await controller.startGoogle(request, response, "login", "/dashboard");
 
-    const cookies = headers["Set-Cookie"] as string[];
     expect(response.statusCode).toBe(302);
     expect(headers.Location).toBe("https://accounts.google.com/o/oauth2/v2/auth?state=state");
-    expect(cookies[0]).toContain("orbitcrm_oauth=transaction");
-    expect(cookies[0]).toContain("Path=/api/v1/auth/google");
-    expect(cookies[0]).toContain("HttpOnly");
-    expect(cookies[0]).toContain("SameSite=Lax");
-    expect(cookies[0]).toContain("Secure");
-    expect(cookies[0]).toContain("Max-Age=600");
+    expect(headers["Set-Cookie"]).toBeUndefined();
   });
 
   it("does not start a link flow without an authenticated session", async () => {
@@ -139,8 +133,8 @@ describe("AuthController", () => {
     expect(headers.Location).toBe("https://app.example.com/login?error=link_requires_sign_in");
   });
 
-  it("sets the session cookie and clears the OAuth cookie after a successful login", async () => {
-    transactions.parseIntent.mockReturnValue("login");
+  it("sets the session cookie after a successful login", async () => {
+    transactions.parseIntentFromState.mockReturnValue("login");
     auth.completeGoogle.mockResolvedValue({
       expiresAt: new Date(),
       intent: "login",
@@ -148,35 +142,32 @@ describe("AuthController", () => {
       requiresWorkspaceSelection: false,
       sessionToken: "session-token",
     });
-    const request = createRequest("orbitcrm_oauth=transaction");
+    const request = createRequest();
     const { headers, response } = createResponse();
 
     await controller.googleCallback(request, response, "code", "state", undefined);
 
     const cookies = headers["Set-Cookie"] as string[];
     expect(headers.Location).toBe("https://app.example.com/dashboard");
-    expect(cookies.some((cookie) => cookie.includes("orbitcrm_session=session-token"))).toBe(true);
-    expect(cookies.some((cookie) => cookie.includes("orbitcrm_oauth="))).toBe(true);
-    expect(cookies.some((cookie) => cookie.includes("Max-Age=0"))).toBe(true);
+    expect(cookies).toEqual([expect.stringContaining("orbitcrm_session=session-token")]);
   });
 
   it("does not set a session cookie when the callback fails", async () => {
-    transactions.parseIntent.mockReturnValue("login");
+    transactions.parseIntentFromState.mockReturnValue("login");
     auth.completeGoogle.mockRejectedValue(
       new AuthError("account_link_required", "Link required", 409),
     );
-    const request = createRequest("orbitcrm_oauth=transaction");
+    const request = createRequest();
     const { headers, response } = createResponse();
 
     await controller.googleCallback(request, response, "code", "state", undefined);
 
-    const cookies = headers["Set-Cookie"] as string[];
     expect(headers.Location).toBe("https://app.example.com/login?error=account_link_required");
-    expect(cookies.some((cookie) => cookie.includes("orbitcrm_session="))).toBe(false);
+    expect(headers["Set-Cookie"]).toBeUndefined();
   });
 
   it("handles Google denial without exchanging a code", async () => {
-    const request = createRequest("orbitcrm_oauth=transaction");
+    const request = createRequest();
     const { headers, response } = createResponse();
 
     await controller.googleCallback(request, response, undefined, undefined, "access_denied");

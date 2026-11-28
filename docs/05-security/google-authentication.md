@@ -47,25 +47,25 @@ session cookies through that rewrite and then redirects back into the web app.
 
 ## Flow and controls
 
-1. `GET /api/v1/auth/google` creates a random state, PKCE S256 verifier, and nonce. They
-   are stored in a short-lived HttpOnly cookie scoped to the auth path.
-2. The user is redirected to Google with the state, PKCE challenge, nonce, and minimum
+1. `GET /api/v1/auth/google` creates a random state, PKCE S256 verifier, and nonce, encrypts
+   them with AES-256-GCM into an authenticated `state` token, and puts it in the OAuth URL.
+2. The user is redirected to Google with that state, the PKCE challenge, nonce, and minimum
    scopes.
 3. Google redirects to `/api/v1/auth/google/callback` with a code and state.
-4. The API compares state in constant time, exchanges the code with the PKCE verifier,
-   and verifies the ID token signature, issuer, audience, and expiry.
+4. The API decrypts and authenticates the state token, exchanges the code with the PKCE
+   verifier, and verifies the ID token signature, issuer, audience, and expiry.
 5. The nonce and verified Google email are checked before any account is changed.
 6. An opaque session token is generated. Only its SHA-256 hash is stored in PostgreSQL.
    The raw token is placed in an HttpOnly `SameSite=Lax` cookie, with `Secure` enabled in
    production.
-7. The OAuth transaction cookie is cleared after the callback, including on failure.
+7. The state token expires after ten minutes; no OAuth cookie is set or cleared.
 
 Redirect destinations are restricted to same-origin paths. Absolute URLs, protocol-relative
 URLs, backslashes, and control characters are rejected.
 
 The web server reads the session cookie to render authenticated pages. Keep the browser on one
 host by setting `NEXT_PUBLIC_API_URL=/api/v1` and rewriting that path to the API, so the session
-and OAuth cookies stay first-party. If the web and API use different subdomains of the same
+cookie stays first-party. If the web and API use different subdomains of the same
 registrable domain, set `COOKIE_DOMAIN` to that shared parent (for example `.orbitcrm.com`).
 `COOKIE_DOMAIN` must not be an unrelated or public suffix and cannot bridge `.vercel.app` and
 `.onrender.com`.

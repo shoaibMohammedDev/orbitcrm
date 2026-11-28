@@ -231,7 +231,7 @@ Authenticated requests use the `orbitcrm_session` cookie. Browser clients must s
 
 - **Sessions:** 32 random bytes encoded as base64url; only the SHA-256 hash is stored in PostgreSQL; 7-day TTL; server-side revocation.
 - **Cookies:** `HttpOnly`, `SameSite=Lax`, and `Secure` in production.
-- **OAuth:** Google sign-in with short-lived, scoped OAuth transaction cookies.
+- **OAuth:** Google sign-in with a short-lived AES-256-GCM encrypted state carrying the PKCE transaction.
 - **Authorization:** Role-based access control with a role ceiling and permission guards.
 - **Tenant isolation:** Workspace scoping enforced in application code. There is no PostgreSQL row-level security.
 - **Audit:** Append-only audit events with single-level metadata redaction.

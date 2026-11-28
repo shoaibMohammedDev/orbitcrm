@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { OAUTH_TRANSACTION_TTL_MS } from "../../common/auth/auth.constants";
+import { TokenCipher } from "../../common/security/token-cipher";
 import {
   createCodeChallenge,
   OAuthTransactionService,
@@ -8,7 +9,9 @@ import {
 } from "./oauth-transaction.service";
 
 describe("OAuthTransactionService", () => {
-  const service = new OAuthTransactionService();
+  const service = new OAuthTransactionService(
+    new TokenCipher("oauth-transaction-test-encryption-key"),
+  );
 
   it("round-trips a login transaction and creates high-entropy values", () => {
     const transaction = service.create({
@@ -22,6 +25,37 @@ describe("OAuthTransactionService", () => {
     expect(transaction.codeVerifier.length).toBeGreaterThanOrEqual(32);
     expect(transaction.nonce.length).toBeGreaterThanOrEqual(32);
     expect(transaction.linkUserId).toBeUndefined();
+  });
+
+  it("round-trips a transaction through an authenticated, URL-safe state token", () => {
+    const transaction = service.create({
+      intent: "login",
+      redirectPath: "/pipeline?view=board",
+    });
+    const state = service.createState(transaction);
+
+    expect(state).not.toMatch(/[+/=]/);
+    expect(service.parseState(state)).toEqual(transaction);
+    expect(service.parseIntentFromState(state)).toBe("login");
+  });
+
+  it("rejects tampered state tokens", () => {
+    const transaction = service.create({ intent: "login", redirectPath: "/dashboard" });
+    const state = service.createState(transaction);
+    const tampered = `${state[0] === "A" ? "B" : "A"}${state.slice(1)}`;
+
+    expect(service.parseState(tampered)).toBeNull();
+  });
+
+  it("rejects expired state tokens", () => {
+    const now = Date.now();
+    const transaction = service.create({
+      intent: "login",
+      now: now - OAUTH_TRANSACTION_TTL_MS - 1,
+      redirectPath: "/dashboard",
+    });
+
+    expect(service.parseState(service.createState(transaction), now)).toBeNull();
   });
 
   it("rejects expired transactions and transactions from the future", () => {
