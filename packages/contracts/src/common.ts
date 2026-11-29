@@ -15,3 +15,9 @@ export interface PaginatedResponse<T> {
   pageSize: number;
   total: number;
 }
+
+export interface CrmListQuery extends PaginationQuery {
+  q?: string | undefined;
+  sort?: string | undefined;
+  status?: string | undefined;
+}

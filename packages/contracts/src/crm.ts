@@ -1,9 +1,7 @@
-// Accepted values only; no transition rules are encoded. The API currently accepts any status.
 export const LEAD_STATUSES = ["NEW", "CONTACTED", "QUALIFIED", "UNQUALIFIED", "CONVERTED"] as const;
 
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
-// Accepted values only; no stage or status transition guard is enforced by the API.
 export const DEAL_STATUSES = ["OPEN", "WON", "LOST"] as const;
 
 export type DealStatus = (typeof DEAL_STATUSES)[number];
@@ -148,4 +146,51 @@ export interface DealStageTotal {
   stageId: string;
   stageName: string;
   totalAmount: string;
+}
+
+export interface ConvertLeadInput {
+  amount?: string | undefined;
+  companyName?: string | undefined;
+  currency?: string | undefined;
+  dealTitle?: string | undefined;
+}
+
+export interface LeadConversionResult {
+  company: CompanyDto;
+  contact: ContactDto;
+  deal: DealDto;
+  lead: LeadDto;
+}
+
+export interface MoveDealStageInput {
+  stageId: string;
+}
+
+export interface DealStageTransitionDto {
+  actorId: string;
+  createdAt: string;
+  dealId: string;
+  fromStageId: string | null;
+  id: string;
+  toStageId: string;
+}
+
+export interface UpdateOwnerInput {
+  ownerId: string | null | undefined;
+}
+
+export const BULK_ACTIONS = ["archive", "delete", "assign"] as const;
+
+export type BulkAction = (typeof BULK_ACTIONS)[number];
+
+export interface BulkActionInput {
+  action: BulkAction;
+  ids: string[];
+  ownerId?: string | null | undefined;
+}
+
+export interface BulkActionResult {
+  action: BulkAction;
+  affected: number;
+  ids: string[];
 }

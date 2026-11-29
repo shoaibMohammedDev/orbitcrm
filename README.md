@@ -69,7 +69,13 @@ The project demonstrates:
 | Web app    | https://orbitcrm-7lfr.vercel.app                       |
 | API health | https://orbitcrm-99b9.onrender.com/api/v1/health/ready |
 
-Sign in with Google or create an account from the web app.
+Sign in with Google, create an account, or use the pre-populated demo account:
+
+| Demo email           | Password    | What you get                                              |
+| -------------------- | ----------- | --------------------------------------------------------- |
+| `demo@orbitcrm.local` | `Demo1234!` | A sample workspace with leads, deals, tasks and activities |
+
+Run `pnpm db:seed` locally to recreate the same demo workspace at any time.
 
 ## Features
 

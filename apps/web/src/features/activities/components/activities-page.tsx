@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 import { ACTIVITY_TYPES, type ActivityDto } from "@orbitcrm/contracts";
 import {
@@ -23,34 +23,41 @@ import {
   TableRow,
 } from "@orbitcrm/ui";
 
+import { PaginationControls } from "@/components/shared/pagination-controls";
 import { API_BASE_URL } from "@/lib/api-base-url";
+import { DEFAULT_PAGE_SIZE } from "@/lib/pagination";
+import { usePaginatedList } from "@/lib/use-paginated-list";
 
-export function ActivitiesPage({ canManage }: { canManage: boolean }) {
-  const [items, setItems] = useState<ActivityDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+type ActivitiesPageProps = {
+  canManage: boolean;
+  initialPage?: number;
+  initialQ?: string;
+  initialSort?: string;
+  initialStatus?: string;
+};
+
+export function ActivitiesPage({
+  canManage,
+  initialPage,
+  initialQ = "",
+  initialSort = "",
+  initialStatus = "",
+}: ActivitiesPageProps) {
+  const list = usePaginatedList<ActivityDto>("/activities", {
+    initialPage,
+    initialQ,
+    initialSort,
+    initialStatus,
+  });
   const [subject, setSubject] = useState("");
   const [type, setType] = useState<string>("CALL");
   const [description, setDescription] = useState("");
-
-  const load = useCallback(async () => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/activities`, { credentials: "include" });
-      if (!response.ok) throw new Error("load failed");
-      setItems((await response.json()) as ActivityDto[]);
-    } catch {
-      setError("Could not load activities.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const [formError, setFormError] = useState<string | null>(null);
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setFormError(null);
+
     const response = await fetch(`${API_BASE_URL}/activities`, {
       body: JSON.stringify({
         description: description.trim() || undefined,
@@ -61,14 +68,24 @@ export function ActivitiesPage({ canManage }: { canManage: boolean }) {
       headers: { "Content-Type": "application/json" },
       method: "POST",
     });
+
     if (response.ok) {
       setSubject("");
       setDescription("");
-      await load();
+      list.refresh();
     } else {
-      setError("Could not create the activity.");
+      setFormError("Could not create the activity.");
     }
   }
+
+  const term = list.q.trim().toLowerCase();
+  const visible = list.items.filter(
+    (item) =>
+      (!list.status || item.type === list.status) &&
+      (!term ||
+        item.subject.toLowerCase().includes(term) ||
+        (item.description ?? "").toLowerCase().includes(term)),
+  );
 
   return (
     <>
@@ -77,9 +94,14 @@ export function ActivitiesPage({ canManage }: { canManage: boolean }) {
         eyebrow="Operations"
         title="Activities"
       />
-      {error ? (
+      {list.error ? (
         <Alert className="mt-6" role="alert" variant="danger">
-          {error}
+          {list.error}
+        </Alert>
+      ) : null}
+      {formError ? (
+        <Alert className="mt-6" role="alert" variant="danger">
+          {formError}
         </Alert>
       ) : null}
       {canManage ? (
@@ -119,34 +141,98 @@ export function ActivitiesPage({ canManage }: { canManage: boolean }) {
           </CardContent>
         </Card>
       ) : null}
+
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Input
+          aria-label="Search activities"
+          className="max-w-xs"
+          onChange={(event) => {
+            list.setQ(event.target.value);
+            list.setPage(1);
+          }}
+          placeholder="Search activities…"
+          type="search"
+          value={list.q}
+        />
+        <Select
+          aria-label="Filter by type"
+          onChange={(event) => {
+            list.setStatus(event.target.value);
+            list.setPage(1);
+          }}
+          value={list.status}
+        >
+          <option value="">All types</option>
+          {ACTIVITY_TYPES.map((item) => (
+            <option key={item} value={item}>
+              {item.toLowerCase()}
+            </option>
+          ))}
+        </Select>
+        <Select
+          aria-label="Sort activities"
+          onChange={(event) => {
+            list.setSort(event.target.value);
+            list.setPage(1);
+          }}
+          value={list.sort}
+        >
+          <option value="">Default order</option>
+          <option value="createdAt:desc">Newest first</option>
+          <option value="createdAt:asc">Oldest first</option>
+        </Select>
+      </div>
+
       <div className="mt-6">
-        {loading ? (
+        {list.loading ? (
           <Skeleton className="h-48 rounded-xl" />
-        ) : items.length === 0 ? (
-          <EmptyState description="No activities recorded yet." title="No activities" />
+        ) : visible.length === 0 ? (
+          <EmptyState
+            action={
+              canManage && !term && !list.status ? (
+                <Button onClick={() => document.getElementById("activity-subject")?.focus()}>
+                  Create your first activity
+                </Button>
+              ) : undefined
+            }
+            description={
+              term || list.status
+                ? "No activities match your filters."
+                : "No activities recorded yet."
+            }
+            title={term || list.status ? "No matching activities" : "No activities"}
+          />
         ) : (
-          <Card>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Subject</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Date</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell className="font-medium">{item.subject}</TableCell>
-                    <TableCell>
-                      <Badge variant="neutral">{item.type.toLowerCase()}</Badge>
-                    </TableCell>
-                    <TableCell>{new Date(item.createdAt).toLocaleString()}</TableCell>
+          <>
+            <Card>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Subject</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Date</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Card>
+                </TableHeader>
+                <TableBody>
+                  {visible.map((item) => (
+                    <TableRow key={item.id}>
+                      <TableCell className="font-medium">{item.subject}</TableCell>
+                      <TableCell>
+                        <Badge variant="neutral">{item.type.toLowerCase()}</Badge>
+                      </TableCell>
+                      <TableCell>{new Date(item.createdAt).toLocaleString()}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Card>
+            <PaginationControls
+              onPageChange={list.setPage}
+              page={list.page}
+              pageSize={DEFAULT_PAGE_SIZE}
+              total={list.total}
+            />
+          </>
         )}
       </div>
     </>

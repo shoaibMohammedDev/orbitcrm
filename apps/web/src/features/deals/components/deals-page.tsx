@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useEffect, useState, type FormEvent } from "react";
 
 import {
   DEAL_STATUSES,
@@ -28,58 +29,81 @@ import {
   TableRow,
 } from "@orbitcrm/ui";
 
+import { PaginationControls } from "@/components/shared/pagination-controls";
 import { API_BASE_URL } from "@/lib/api-base-url";
+import { DEFAULT_PAGE_SIZE, fetchList } from "@/lib/pagination";
+import { usePaginatedList } from "@/lib/use-paginated-list";
 
-export function DealsPage({ canManage, q = "" }: { canManage: boolean; q?: string }) {
-  const [items, setItems] = useState<DealDto[]>([]);
+type DealsPageProps = {
+  canManage: boolean;
+  initialPage?: number;
+  initialQ?: string;
+  initialSort?: string;
+  initialStatus?: string;
+};
+
+export function DealsPage({
+  canManage,
+  initialPage,
+  initialQ = "",
+  initialSort = "",
+  initialStatus = "",
+}: DealsPageProps) {
+  const list = usePaginatedList<DealDto>("/deals", {
+    initialPage,
+    initialQ,
+    initialSort,
+    initialStatus,
+  });
   const [companies, setCompanies] = useState<CompanyDto[]>([]);
   const [pipelines, setPipelines] = useState<PipelineDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("USD");
   const [companyId, setCompanyId] = useState("");
   const [stageId, setStageId] = useState("");
   const [saving, setSaving] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      const [dealsResponse, companiesResponse, pipelinesResponse] = await Promise.all([
-        fetch(`${API_BASE_URL}/deals`, { credentials: "include" }),
-        fetch(`${API_BASE_URL}/companies`, { credentials: "include" }),
-        fetch(`${API_BASE_URL}/pipelines`, { credentials: "include" }),
-      ]);
-
-      if (!dealsResponse.ok || !companiesResponse.ok || !pipelinesResponse.ok) {
-        throw new Error("Could not load CRM data");
-      }
-
-      setItems((await dealsResponse.json()) as DealDto[]);
-      setCompanies((await companiesResponse.json()) as CompanyDto[]);
-      setPipelines((await pipelinesResponse.json()) as PipelineDto[]);
-      setError(null);
-    } catch {
-      setError("Could not load deals. Refresh the page to try again.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
 
-  // Stages from all pipelines are flattened for display but resolved by id, so a selected stage remains unambiguous.
+    void (async () => {
+      try {
+        const [companiesResult, pipelinesResponse] = await Promise.all([
+          fetchList<CompanyDto>("/companies", { pageSize: 100 }),
+          fetch(`${API_BASE_URL}/pipelines`, { credentials: "include" }),
+        ]);
+
+        if (!pipelinesResponse.ok) {
+          throw new Error("Could not load pipelines");
+        }
+
+        if (active) {
+          setCompanies(companiesResult.items);
+          setPipelines((await pipelinesResponse.json()) as PipelineDto[]);
+        }
+      } catch {
+        if (active) {
+          setCompanies([]);
+          setPipelines([]);
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const stages = pipelines.flatMap((pipeline) => pipeline.stages);
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
+    setFormError(null);
 
     try {
-      // Currency is normalized to uppercase for the API; amount stays a string
-      // because the server stores it as Decimal(18,2).
       const response = await fetch(`${API_BASE_URL}/deals`, {
         body: JSON.stringify({
           amount: amount.trim(),
@@ -101,9 +125,9 @@ export function DealsPage({ canManage, q = "" }: { canManage: boolean; q?: strin
       setAmount("");
       setCompanyId("");
       setStageId("");
-      await load();
+      list.refresh();
     } catch {
-      setError("Could not create the deal. Check the details and try again.");
+      setFormError("Could not create the deal. Check the details and try again.");
     } finally {
       setSaving(false);
     }
@@ -118,18 +142,22 @@ export function DealsPage({ canManage, q = "" }: { canManage: boolean; q?: strin
     });
 
     if (response.ok) {
-      await load();
+      list.refresh();
     } else {
-      setError("Could not update the deal status.");
+      setFormError("Could not update the deal status.");
     }
   }
 
   const companyName = (id: string | null) => companies.find((item) => item.id === id)?.name ?? "—";
   const stageName = (id: string | null) => stages.find((item) => item.id === id)?.name ?? "—";
-
-  // The q parameter is applied client-side with the same substring matching the server uses, so deep links filter immediately.
-  const term = q.trim().toLowerCase();
-  const visible = term ? items.filter((deal) => deal.title.toLowerCase().includes(term)) : items;
+  const term = list.q.trim().toLowerCase();
+  const visible = list.items.filter(
+    (deal) =>
+      (!list.status || deal.status === list.status) &&
+      (!term ||
+        deal.title.toLowerCase().includes(term) ||
+        companyName(deal.companyId).toLowerCase().includes(term)),
+  );
 
   return (
     <>
@@ -139,9 +167,14 @@ export function DealsPage({ canManage, q = "" }: { canManage: boolean; q?: strin
         title="Deals"
       />
 
-      {error ? (
+      {list.error ? (
         <Alert className="mt-6" role="alert" variant="danger">
-          {error}
+          {list.error}
+        </Alert>
+      ) : null}
+      {formError ? (
+        <Alert className="mt-6" role="alert" variant="danger">
+          {formError}
         </Alert>
       ) : null}
 
@@ -214,57 +247,120 @@ export function DealsPage({ canManage, q = "" }: { canManage: boolean; q?: strin
         </Card>
       ) : null}
 
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Input
+          aria-label="Search deals"
+          className="max-w-xs"
+          onChange={(event) => {
+            list.setQ(event.target.value);
+            list.setPage(1);
+          }}
+          placeholder="Search deals…"
+          type="search"
+          value={list.q}
+        />
+        <Select
+          aria-label="Filter by status"
+          onChange={(event) => {
+            list.setStatus(event.target.value);
+            list.setPage(1);
+          }}
+          value={list.status}
+        >
+          <option value="">All statuses</option>
+          {DEAL_STATUSES.map((status) => (
+            <option key={status} value={status}>
+              {status.toLowerCase()}
+            </option>
+          ))}
+        </Select>
+        <Select
+          aria-label="Sort deals"
+          onChange={(event) => {
+            list.setSort(event.target.value);
+            list.setPage(1);
+          }}
+          value={list.sort}
+        >
+          <option value="">Default order</option>
+          <option value="title:asc">Title A–Z</option>
+          <option value="updatedAt:desc">Recently updated</option>
+        </Select>
+      </div>
+
       <div className="mt-6">
-        {loading ? (
+        {list.loading ? (
           <Skeleton className="h-48 rounded-xl" />
         ) : visible.length === 0 ? (
           <EmptyState
-            description={
-              term ? "No deals match your search." : "Add your first deal to get started."
+            action={
+              canManage && !term && !list.status ? (
+                <Button onClick={() => document.getElementById("deal-title")?.focus()}>
+                  Create your first deal
+                </Button>
+              ) : undefined
             }
-            title={term ? "No matching deals" : "No deals"}
+            description={
+              term || list.status ? "No deals match your filters." : "Add your first deal to get started."
+            }
+            title={term || list.status ? "No matching deals" : "No deals"}
           />
         ) : (
-          <Card>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Title</TableHead>
-                  <TableHead>Company</TableHead>
-                  <TableHead>Stage</TableHead>
-                  <TableHead>Value</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {visible.map((deal) => (
-                  <TableRow key={deal.id}>
-                    <TableCell className="font-medium">{deal.title}</TableCell>
-                    <TableCell>{companyName(deal.companyId)}</TableCell>
-                    <TableCell>{stageName(deal.stageId)}</TableCell>
-                    <TableCell>{`${deal.currency} ${deal.amount}`}</TableCell>
-                    <TableCell>
-                      {canManage ? (
-                        <Select
-                          aria-label={`Status for ${deal.title}`}
-                          onChange={(e) => updateStatus(deal.id, e.target.value)}
-                          value={deal.status}
-                        >
-                          {DEAL_STATUSES.map((status) => (
-                            <option key={status} value={status}>
-                              {status.toLowerCase()}
-                            </option>
-                          ))}
-                        </Select>
-                      ) : (
-                        <Badge variant="neutral">{deal.status.toLowerCase()}</Badge>
-                      )}
-                    </TableCell>
+          <>
+            <Card>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Title</TableHead>
+                    <TableHead>Company</TableHead>
+                    <TableHead>Stage</TableHead>
+                    <TableHead>Value</TableHead>
+                    <TableHead>Status</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Card>
+                </TableHeader>
+                <TableBody>
+                  {visible.map((deal) => (
+                    <TableRow key={deal.id}>
+                      <TableCell className="font-medium">
+                        <Link
+                          className="text-brand-700 hover:underline"
+                          href={`/deals/${deal.id}`}
+                        >
+                          {deal.title}
+                        </Link>
+                      </TableCell>
+                      <TableCell>{companyName(deal.companyId)}</TableCell>
+                      <TableCell>{stageName(deal.stageId)}</TableCell>
+                      <TableCell>{`${deal.currency} ${deal.amount}`}</TableCell>
+                      <TableCell>
+                        {canManage ? (
+                          <Select
+                            aria-label={`Status for ${deal.title}`}
+                            onChange={(e) => void updateStatus(deal.id, e.target.value)}
+                            value={deal.status}
+                          >
+                            {DEAL_STATUSES.map((status) => (
+                              <option key={status} value={status}>
+                                {status.toLowerCase()}
+                              </option>
+                            ))}
+                          </Select>
+                        ) : (
+                          <Badge variant="neutral">{deal.status.toLowerCase()}</Badge>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Card>
+            <PaginationControls
+              onPageChange={list.setPage}
+              page={list.page}
+              pageSize={DEFAULT_PAGE_SIZE}
+              total={list.total}
+            />
+          </>
         )}
       </div>
     </>

@@ -10,12 +10,15 @@ import { boundedTake } from "../../common/pagination";
 import { TokenCipher } from "../../common/security/token-cipher";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { scopedCreate, scopedWhere } from "../../infrastructure/database/workspace-scope";
+import { WebhookDeliveryQueue } from "../../infrastructure/queue/webhook-delivery.queue";
+import { webhookSignatureHeaders } from "./webhook-signature";
 
 @Injectable()
 export class IntegrationsService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(TokenCipher) private readonly cipher: TokenCipher,
+    @Inject(WebhookDeliveryQueue) private readonly deliveries: WebhookDeliveryQueue,
   ) {}
 
   async list(workspaceId: string): Promise<IntegrationDto[]> {
@@ -51,35 +54,43 @@ export class IntegrationsService {
     if (!integration) throw new NotFoundException("Integration not found");
 
     this.assertPublicUrl(integration.webhookUrl);
-    const payload = { event, integrationId: id, timestamp: new Date().toISOString() };
-    let status: "DELIVERED" | "FAILED" = "FAILED";
-    let responseCode: number | null = null;
-    let error: string | null = null;
 
-    // A five-second timeout bounds the request; any thrown error is recorded as a FAILED delivery.
-    try {
-      const response = await fetch(integration.webhookUrl, {
-        body: JSON.stringify(payload),
-        headers: { "Content-Type": "application/json" },
-        method: "POST",
-        signal: AbortSignal.timeout(5000),
-      });
-      responseCode = response.status;
-      status = response.ok ? "DELIVERED" : "FAILED";
-    } catch (cause) {
-      error = cause instanceof Error ? cause.message : "Delivery failed";
-    }
-
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const body = JSON.stringify({ event, integrationId: id, timestamp });
     const delivery = await this.prisma.webhookDelivery.create({
       data: {
-        error,
         event,
         integrationId: id,
-        payload: payload as never,
-        responseCode,
-        status,
+        payload: JSON.parse(body) as never,
+        status: "PENDING",
       },
     });
+
+    try {
+      const secret = integration.tokenCipher ? this.cipher.decrypt(integration.tokenCipher) : "";
+      await this.deliveries.enqueue({
+        attempt: 1,
+        body,
+        deliveryId: delivery.id,
+        event,
+        headers: {
+          "Content-Type": "application/json",
+          ...webhookSignatureHeaders(secret, timestamp, body),
+        },
+        integrationId: id,
+        url: integration.webhookUrl,
+      });
+    } catch (cause) {
+      const failed = await this.prisma.webhookDelivery.update({
+        data: {
+          error: cause instanceof Error ? cause.message : "Delivery could not be queued",
+          status: "FAILED",
+        },
+        where: { id: delivery.id },
+      });
+      return toDeliveryDto(failed);
+    }
+
     return toDeliveryDto(delivery);
   }
 

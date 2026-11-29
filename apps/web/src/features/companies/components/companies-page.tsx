@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 import type { CompanyDto } from "@orbitcrm/contracts";
 import {
@@ -13,6 +13,7 @@ import {
   FormField,
   Input,
   PageHeader,
+  Select,
   Skeleton,
   Table,
   TableBody,
@@ -22,42 +23,39 @@ import {
   TableRow,
 } from "@orbitcrm/ui";
 
+import { PaginationControls } from "@/components/shared/pagination-controls";
 import { API_BASE_URL } from "@/lib/api-base-url";
+import { DEFAULT_PAGE_SIZE } from "@/lib/pagination";
+import { usePaginatedList } from "@/lib/use-paginated-list";
 
-export function CompaniesPage({ canManage, q = "" }: { canManage: boolean; q?: string }) {
-  const [items, setItems] = useState<CompanyDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+type CompaniesPageProps = {
+  canManage: boolean;
+  initialPage?: number;
+  initialQ?: string;
+  initialSort?: string;
+};
+
+export function CompaniesPage({
+  canManage,
+  initialPage,
+  initialQ = "",
+  initialSort = "",
+}: CompaniesPageProps) {
+  const list = usePaginatedList<CompanyDto>("/companies", {
+    initialPage,
+    initialQ,
+    initialSort,
+  });
   const [name, setName] = useState("");
   const [domain, setDomain] = useState("");
   const [phone, setPhone] = useState("");
   const [saving, setSaving] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/companies`, { credentials: "include" });
-
-      if (!response.ok) {
-        throw new Error("Could not load companies");
-      }
-
-      setItems((await response.json()) as CompanyDto[]);
-      setError(null);
-    } catch {
-      setError("Could not load companies. Refresh the page to try again.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const [formError, setFormError] = useState<string | null>(null);
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
-    setError(null);
+    setFormError(null);
 
     try {
       const response = await fetch(`${API_BASE_URL}/companies`, {
@@ -78,23 +76,22 @@ export function CompaniesPage({ canManage, q = "" }: { canManage: boolean; q?: s
       setName("");
       setDomain("");
       setPhone("");
-      await load();
+      list.refresh();
     } catch {
-      setError("Could not create the company. Check the details and try again.");
+      setFormError("Could not create the company. Check the details and try again.");
     } finally {
       setSaving(false);
     }
   }
 
-  const term = q.trim().toLowerCase();
-  const visible = term
-    ? items.filter(
-        (company) =>
-          company.name.toLowerCase().includes(term) ||
-          (company.domain ?? "").toLowerCase().includes(term) ||
-          (company.phone ?? "").toLowerCase().includes(term),
-      )
-    : items;
+  const term = list.q.trim().toLowerCase();
+  const visible = list.items.filter(
+    (company) =>
+      !term ||
+      company.name.toLowerCase().includes(term) ||
+      (company.domain ?? "").toLowerCase().includes(term) ||
+      (company.phone ?? "").toLowerCase().includes(term),
+  );
 
   return (
     <>
@@ -104,9 +101,14 @@ export function CompaniesPage({ canManage, q = "" }: { canManage: boolean; q?: s
         title="Companies"
       />
 
-      {error ? (
+      {list.error ? (
         <Alert className="mt-6" role="alert" variant="danger">
-          {error}
+          {list.error}
+        </Alert>
+      ) : null}
+      {formError ? (
+        <Alert className="mt-6" role="alert" variant="danger">
+          {formError}
         </Alert>
       ) : null}
 
@@ -146,44 +148,85 @@ export function CompaniesPage({ canManage, q = "" }: { canManage: boolean; q?: s
         </Card>
       ) : null}
 
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Input
+          aria-label="Search companies"
+          className="max-w-xs"
+          onChange={(event) => {
+            list.setQ(event.target.value);
+            list.setPage(1);
+          }}
+          placeholder="Search companies…"
+          type="search"
+          value={list.q}
+        />
+        <Select
+          aria-label="Sort companies"
+          onChange={(event) => {
+            list.setSort(event.target.value);
+            list.setPage(1);
+          }}
+          value={list.sort}
+        >
+          <option value="">Default order</option>
+          <option value="name:asc">Name A–Z</option>
+          <option value="updatedAt:desc">Recently updated</option>
+        </Select>
+      </div>
+
       <div className="mt-6">
-        {loading ? (
+        {list.loading ? (
           <Skeleton className="h-48 rounded-xl" />
         ) : visible.length === 0 ? (
           <EmptyState
+            action={
+              canManage && !term ? (
+                <Button onClick={() => document.getElementById("company-name")?.focus()}>
+                  Create your first company
+                </Button>
+              ) : undefined
+            }
             description={
               term ? "No companies match your search." : "Add your first company to get started."
             }
             title={term ? "No matching companies" : "No companies"}
           />
         ) : (
-          <Card>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Domain</TableHead>
-                  <TableHead>Phone</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {visible.map((company) => (
-                  <TableRow key={company.id}>
-                    <TableCell>
-                      <Link
-                        className="font-medium text-brand-700 hover:underline"
-                        href={`/companies/${company.id}`}
-                      >
-                        {company.name}
-                      </Link>
-                    </TableCell>
-                    <TableCell>{company.domain ?? "—"}</TableCell>
-                    <TableCell>{company.phone ?? "—"}</TableCell>
+          <>
+            <Card>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Domain</TableHead>
+                    <TableHead>Phone</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Card>
+                </TableHeader>
+                <TableBody>
+                  {visible.map((company) => (
+                    <TableRow key={company.id}>
+                      <TableCell>
+                        <Link
+                          className="font-medium text-brand-700 hover:underline"
+                          href={`/companies/${company.id}`}
+                        >
+                          {company.name}
+                        </Link>
+                      </TableCell>
+                      <TableCell>{company.domain ?? "—"}</TableCell>
+                      <TableCell>{company.phone ?? "—"}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Card>
+            <PaginationControls
+              onPageChange={list.setPage}
+              page={list.page}
+              pageSize={DEFAULT_PAGE_SIZE}
+              total={list.total}
+            />
+          </>
         )}
       </div>
     </>

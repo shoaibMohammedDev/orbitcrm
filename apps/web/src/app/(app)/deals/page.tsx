@@ -1,4 +1,5 @@
 import { DealsPage } from "@/features/deals/components/deals-page";
+import { firstParam, parsePage } from "@/lib/list-route-params";
 import { requireActiveSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -6,11 +7,23 @@ export const dynamic = "force-dynamic";
 export default async function DealsRoute({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string | string[] }>;
+  searchParams: Promise<{
+    page?: string | string[];
+    q?: string | string[];
+    sort?: string | string[];
+    status?: string | string[];
+  }>;
 }) {
   const session = await requireActiveSession();
   const params = await searchParams;
-  const q = Array.isArray(params.q) ? params.q[0] : params.q;
 
-  return <DealsPage canManage={session.activeWorkspace.role !== "VIEWER"} q={q ?? ""} />;
+  return (
+    <DealsPage
+      canManage={session.activeWorkspace.role !== "VIEWER"}
+      initialPage={parsePage(params.page)}
+      initialQ={firstParam(params.q)}
+      initialSort={firstParam(params.sort)}
+      initialStatus={firstParam(params.status)}
+    />
+  );
 }

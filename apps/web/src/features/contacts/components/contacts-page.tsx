@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useEffect, useState, type FormEvent } from "react";
 
 import type { CompanyDto, ContactDto } from "@orbitcrm/contracts";
 import {
@@ -22,48 +23,62 @@ import {
   TableRow,
 } from "@orbitcrm/ui";
 
+import { PaginationControls } from "@/components/shared/pagination-controls";
 import { API_BASE_URL } from "@/lib/api-base-url";
+import { DEFAULT_PAGE_SIZE, fetchList } from "@/lib/pagination";
+import { usePaginatedList } from "@/lib/use-paginated-list";
 
-export function ContactsPage({ canManage, q = "" }: { canManage: boolean; q?: string }) {
-  const [items, setItems] = useState<ContactDto[]>([]);
+type ContactsPageProps = {
+  canManage: boolean;
+  initialPage?: number;
+  initialQ?: string;
+  initialSort?: string;
+};
+
+export function ContactsPage({
+  canManage,
+  initialPage,
+  initialQ = "",
+  initialSort = "",
+}: ContactsPageProps) {
+  const list = usePaginatedList<ContactDto>("/contacts", {
+    initialPage,
+    initialQ,
+    initialSort,
+  });
   const [companies, setCompanies] = useState<CompanyDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [companyId, setCompanyId] = useState("");
   const [saving, setSaving] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      const [contactsResponse, companiesResponse] = await Promise.all([
-        fetch(`${API_BASE_URL}/contacts`, { credentials: "include" }),
-        fetch(`${API_BASE_URL}/companies`, { credentials: "include" }),
-      ]);
-
-      if (!contactsResponse.ok || !companiesResponse.ok) {
-        throw new Error("Could not load CRM data");
-      }
-
-      setItems((await contactsResponse.json()) as ContactDto[]);
-      setCompanies((await companiesResponse.json()) as CompanyDto[]);
-      setError(null);
-    } catch {
-      setError("Could not load contacts. Refresh the page to try again.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+
+    void (async () => {
+      try {
+        const result = await fetchList<CompanyDto>("/companies", { pageSize: 100 });
+        if (active) {
+          setCompanies(result.items);
+        }
+      } catch {
+        if (active) {
+          setCompanies([]);
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
-    setError(null);
+    setFormError(null);
 
     try {
       const response = await fetch(`${API_BASE_URL}/contacts`, {
@@ -86,9 +101,9 @@ export function ContactsPage({ canManage, q = "" }: { canManage: boolean; q?: st
       setEmail("");
       setPhone("");
       setCompanyId("");
-      await load();
+      list.refresh();
     } catch {
-      setError("Could not create the contact. Check the details and try again.");
+      setFormError("Could not create the contact. Check the details and try again.");
     } finally {
       setSaving(false);
     }
@@ -97,15 +112,15 @@ export function ContactsPage({ canManage, q = "" }: { canManage: boolean; q?: st
   const companyName = (id: string | null) =>
     companies.find((company) => company.id === id)?.name ?? "—";
 
-  const term = q.trim().toLowerCase();
-  const visible = term
-    ? items.filter(
-        (contact) =>
-          contact.name.toLowerCase().includes(term) ||
-          contact.email.toLowerCase().includes(term) ||
-          (contact.phone ?? "").toLowerCase().includes(term),
-      )
-    : items;
+  const term = list.q.trim().toLowerCase();
+  const visible = list.items.filter(
+    (contact) =>
+      !term ||
+      contact.name.toLowerCase().includes(term) ||
+      contact.email.toLowerCase().includes(term) ||
+      (contact.phone ?? "").toLowerCase().includes(term) ||
+      companyName(contact.companyId).toLowerCase().includes(term),
+  );
 
   return (
     <>
@@ -115,9 +130,14 @@ export function ContactsPage({ canManage, q = "" }: { canManage: boolean; q?: st
         title="Contacts"
       />
 
-      {error ? (
+      {list.error ? (
         <Alert className="mt-6" role="alert" variant="danger">
-          {error}
+          {list.error}
+        </Alert>
+      ) : null}
+      {formError ? (
+        <Alert className="mt-6" role="alert" variant="danger">
+          {formError}
         </Alert>
       ) : null}
 
@@ -143,11 +163,7 @@ export function ContactsPage({ canManage, q = "" }: { canManage: boolean; q?: st
                 />
               </FormField>
               <FormField htmlFor="contact-phone" label="Phone">
-                <Input
-                  id="contact-phone"
-                  onChange={(e) => setPhone(e.target.value)}
-                  value={phone}
-                />
+                <Input id="contact-phone" onChange={(e) => setPhone(e.target.value)} value={phone} />
               </FormField>
               <FormField htmlFor="contact-company" label="Company">
                 <Select
@@ -173,39 +189,98 @@ export function ContactsPage({ canManage, q = "" }: { canManage: boolean; q?: st
         </Card>
       ) : null}
 
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Input
+          aria-label="Search contacts"
+          className="max-w-xs"
+          onChange={(event) => {
+            list.setQ(event.target.value);
+            list.setPage(1);
+          }}
+          placeholder="Search contacts…"
+          type="search"
+          value={list.q}
+        />
+        <Select
+          aria-label="Sort contacts"
+          onChange={(event) => {
+            list.setSort(event.target.value);
+            list.setPage(1);
+          }}
+          value={list.sort}
+        >
+          <option value="">Default order</option>
+          <option value="name:asc">Name A–Z</option>
+          <option value="updatedAt:desc">Recently updated</option>
+        </Select>
+      </div>
+
       <div className="mt-6">
-        {loading ? (
+        {list.loading ? (
           <Skeleton className="h-48 rounded-xl" />
         ) : visible.length === 0 ? (
           <EmptyState
+            action={
+              canManage && !term ? (
+                <Button onClick={() => document.getElementById("contact-name")?.focus()}>
+                  Create your first contact
+                </Button>
+              ) : undefined
+            }
             description={
               term ? "No contacts match your search." : "Add your first contact to get started."
             }
             title={term ? "No matching contacts" : "No contacts"}
           />
         ) : (
-          <Card>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Company</TableHead>
-                  <TableHead>Phone</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {visible.map((contact) => (
-                  <TableRow key={contact.id}>
-                    <TableCell className="font-medium">{contact.name}</TableCell>
-                    <TableCell>{contact.email}</TableCell>
-                    <TableCell>{companyName(contact.companyId)}</TableCell>
-                    <TableCell>{contact.phone ?? "—"}</TableCell>
+          <>
+            <Card>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Email</TableHead>
+                    <TableHead>Company</TableHead>
+                    <TableHead>Phone</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Card>
+                </TableHeader>
+                <TableBody>
+                  {visible.map((contact) => (
+                    <TableRow key={contact.id}>
+                      <TableCell className="font-medium">
+                        <Link
+                          className="text-brand-700 hover:underline"
+                          href={`/contacts/${contact.id}`}
+                        >
+                          {contact.name}
+                        </Link>
+                      </TableCell>
+                      <TableCell>{contact.email}</TableCell>
+                      <TableCell>
+                        {contact.companyId ? (
+                          <Link
+                            className="text-brand-700 hover:underline"
+                            href={`/companies/${contact.companyId}`}
+                          >
+                            {companyName(contact.companyId)}
+                          </Link>
+                        ) : (
+                          "—"
+                        )}
+                      </TableCell>
+                      <TableCell>{contact.phone ?? "—"}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Card>
+            <PaginationControls
+              onPageChange={list.setPage}
+              page={list.page}
+              pageSize={DEFAULT_PAGE_SIZE}
+              total={list.total}
+            />
+          </>
         )}
       </div>
     </>

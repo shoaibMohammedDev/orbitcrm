@@ -83,6 +83,7 @@ model User {
   createdTasks     Task[]      @relation("TaskCreator")
   notifications  Notification[]
   auditEvents    AuditEvent[]
+  stageTransitions DealStageTransition[]
   teamMemberships TeamMembership[]
   createdTeams    Team[]
   preferences    UserPreference?
@@ -334,6 +335,8 @@ model PipelineStage {
 
   pipeline Pipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
   deals    Deal[]
+  transitionsFrom DealStageTransition[] @relation("TransitionFromStage")
+  transitionsTo   DealStageTransition[] @relation("TransitionToStage")
 
   @@unique([pipelineId, position])
   @@index([pipelineId])
@@ -362,10 +365,28 @@ model Deal {
   stage     PipelineStage? @relation(fields: [stageId], references: [id], onDelete: SetNull)
   owner     User?          @relation("DealOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   createdBy User           @relation("DealCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  stageTransitions DealStageTransition[]
 
   @@index([workspaceId, status])
   @@index([workspaceId, stageId])
   @@map("deals")
+}
+
+model DealStageTransition {
+  id          String   @id @default(uuid()) @db.Uuid
+  dealId      String   @db.Uuid
+  fromStageId String?  @db.Uuid
+  toStageId   String   @db.Uuid
+  actorId     String   @db.Uuid
+  createdAt   DateTime @default(now())
+
+  deal      Deal           @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  fromStage PipelineStage? @relation("TransitionFromStage", fields: [fromStageId], references: [id], onDelete: SetNull)
+  toStage   PipelineStage  @relation("TransitionToStage", fields: [toStageId], references: [id], onDelete: Restrict)
+  actor     User           @relation(fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([dealId, createdAt])
+  @@map("deal_stage_transitions")
 }
 
 enum ActivityType {

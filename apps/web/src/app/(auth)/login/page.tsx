@@ -44,6 +44,11 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         </Link>
       </div>
 
+      <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+        Portfolio demo: <span className="font-medium">demo@orbitcrm.local</span> /{" "}
+        <span className="font-medium">Demo1234!</span> — pre-populated sample workspace.
+      </p>
+
       <p className="mt-6 border-t border-slate-100 pt-5 text-sm text-slate-600">
         New to OrbitCRM?{" "}
         <Link

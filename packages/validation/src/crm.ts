@@ -1,5 +1,7 @@
-import { DEAL_STATUSES, LEAD_STATUSES } from "@orbitcrm/contracts";
+import { DEAL_STATUSES, LEAD_STATUSES, TASK_STATUSES } from "@orbitcrm/contracts";
 import { z } from "zod";
+
+import { listQuerySchema } from "./common";
 
 const nameSchema = z.string().trim().min(1).max(200);
 const emailSchema = z.string().trim().toLowerCase().email().max(320);
@@ -100,3 +102,54 @@ export const updateDealSchema = z.object({
 });
 
 export type UpdateDealSchemaInput = z.infer<typeof updateDealSchema>;
+
+export const convertLeadSchema = z
+  .object({
+    amount: amountSchema.optional(),
+    companyName: nameSchema.optional(),
+    currency: currencySchema.optional(),
+    dealTitle: nameSchema.optional(),
+  })
+  .strict();
+
+export type ConvertLeadSchemaInput = z.infer<typeof convertLeadSchema>;
+
+export const moveDealStageSchema = z.object({ stageId: uuidSchema }).strict();
+
+export type MoveDealStageSchemaInput = z.infer<typeof moveDealStageSchema>;
+
+export const updateOwnerSchema = z.object({ ownerId: uuidSchema.nullable() }).strict();
+
+export type UpdateOwnerSchemaInput = z.infer<typeof updateOwnerSchema>;
+
+export const bulkActionSchema = z
+  .object({
+    action: z.enum(["archive", "delete", "assign"]),
+    ids: z.array(uuidSchema).min(1).max(500),
+    ownerId: uuidSchema.nullable().optional(),
+  })
+  .strict()
+  .refine((value) => value.action !== "assign" || value.ownerId !== undefined, {
+    message: "ownerId is required for assign",
+  });
+
+export type BulkActionSchemaInput = z.infer<typeof bulkActionSchema>;
+
+export const leadListQuerySchema = listQuerySchema.extend({
+  status: z.enum(LEAD_STATUSES).optional(),
+});
+
+export const dealListQuerySchema = listQuerySchema.extend({
+  status: z.enum(DEAL_STATUSES).optional(),
+});
+
+export const taskListQuerySchema = listQuerySchema.extend({
+  status: z.enum(TASK_STATUSES).optional(),
+});
+
+export const companyListQuerySchema = listQuerySchema;
+export const contactListQuerySchema = listQuerySchema;
+export const activityListQuerySchema = listQuerySchema;
+
+export const leadExportQuerySchema = leadListQuerySchema.omit({ page: true, pageSize: true });
+export const dealExportQuerySchema = dealListQuerySchema.omit({ page: true, pageSize: true });
