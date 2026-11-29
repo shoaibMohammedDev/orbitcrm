@@ -120,10 +120,30 @@ async function main(): Promise<void> {
     const contactData = [
       { companyIndex: 0, email: "dana@acme.example", name: "Dana Reed", phone: "+1-415-555-0111" },
       { companyIndex: 0, email: "lee@acme.example", name: "Lee Chen", phone: "+1-415-555-0112" },
-      { companyIndex: 1, email: "maya@globex.example", name: "Maya Ortiz", phone: "+1-415-555-0113" },
-      { companyIndex: 2, email: "sam@initech.example", name: "Sam Patel", phone: "+1-415-555-0114" },
-      { companyIndex: 3, email: "kim@umbrella.example", name: "Kim Nguyen", phone: "+1-415-555-0115" },
-      { companyIndex: 3, email: "jordan@umbrella.example", name: "Jordan Lee", phone: "+1-415-555-0116" },
+      {
+        companyIndex: 1,
+        email: "maya@globex.example",
+        name: "Maya Ortiz",
+        phone: "+1-415-555-0113",
+      },
+      {
+        companyIndex: 2,
+        email: "sam@initech.example",
+        name: "Sam Patel",
+        phone: "+1-415-555-0114",
+      },
+      {
+        companyIndex: 3,
+        email: "kim@umbrella.example",
+        name: "Kim Nguyen",
+        phone: "+1-415-555-0115",
+      },
+      {
+        companyIndex: 3,
+        email: "jordan@umbrella.example",
+        name: "Jordan Lee",
+        phone: "+1-415-555-0116",
+      },
     ];
 
     const contacts = [];
@@ -145,12 +165,42 @@ async function main(): Promise<void> {
     }
 
     const leadData = [
-      { name: "Avery Stone", email: "avery@acme.example", source: "Website", status: LeadStatus.NEW },
-      { name: "Riley Brooks", email: "riley@globex.example", source: "Referral", status: LeadStatus.NEW },
-      { name: "Casey Nguyen", email: "casey@initech.example", source: "LinkedIn", status: LeadStatus.CONTACTED },
-      { name: "Morgan Diaz", email: "morgan@umbrella.example", source: "Website", status: LeadStatus.QUALIFIED },
-      { name: "Taylor Reed", email: "taylor@globex.example", source: "Event", status: LeadStatus.QUALIFIED },
-      { name: "Jamie Park", email: "jamie@acme.example", source: "Referral", status: LeadStatus.CONVERTED },
+      {
+        name: "Avery Stone",
+        email: "avery@acme.example",
+        source: "Website",
+        status: LeadStatus.NEW,
+      },
+      {
+        name: "Riley Brooks",
+        email: "riley@globex.example",
+        source: "Referral",
+        status: LeadStatus.NEW,
+      },
+      {
+        name: "Casey Nguyen",
+        email: "casey@initech.example",
+        source: "LinkedIn",
+        status: LeadStatus.CONTACTED,
+      },
+      {
+        name: "Morgan Diaz",
+        email: "morgan@umbrella.example",
+        source: "Website",
+        status: LeadStatus.QUALIFIED,
+      },
+      {
+        name: "Taylor Reed",
+        email: "taylor@globex.example",
+        source: "Event",
+        status: LeadStatus.QUALIFIED,
+      },
+      {
+        name: "Jamie Park",
+        email: "jamie@acme.example",
+        source: "Referral",
+        status: LeadStatus.CONVERTED,
+      },
     ];
 
     const leads = [];
@@ -190,14 +240,62 @@ async function main(): Promise<void> {
 
     const stage = (name: string) => pipeline.stages.find((item) => item.name === name)?.id ?? null;
     const dealData = [
-      { amount: "24000.00", company: 0, stage: "Discovery", status: DealStatus.OPEN, title: "Acme — analytics rollout" },
-      { amount: "18500.00", company: 1, stage: "Qualification", status: DealStatus.OPEN, title: "Globex — team seats" },
-      { amount: "42000.00", company: 2, stage: "Proposal", status: DealStatus.OPEN, title: "Initech — CRM migration" },
-      { amount: "31500.00", company: 3, stage: "Negotiation", status: DealStatus.OPEN, title: "Umbrella — onboarding package" },
-      { amount: "12750.00", company: 0, stage: "Proposal", status: DealStatus.OPEN, title: "Acme — data cleanup" },
-      { amount: "56000.00", company: 1, stage: "Closed Won", status: DealStatus.WON, title: "Globex — annual platform" },
-      { amount: "9800.00", company: 2, stage: "Closed Won", status: DealStatus.WON, title: "Initech — starter package" },
-      { amount: "15000.00", company: 3, stage: "Discovery", status: DealStatus.LOST, title: "Umbrella — legacy import" },
+      {
+        amount: "24000.00",
+        company: 0,
+        stage: "Discovery",
+        status: DealStatus.OPEN,
+        title: "Acme — analytics rollout",
+      },
+      {
+        amount: "18500.00",
+        company: 1,
+        stage: "Qualification",
+        status: DealStatus.OPEN,
+        title: "Globex — team seats",
+      },
+      {
+        amount: "42000.00",
+        company: 2,
+        stage: "Proposal",
+        status: DealStatus.OPEN,
+        title: "Initech — CRM migration",
+      },
+      {
+        amount: "31500.00",
+        company: 3,
+        stage: "Negotiation",
+        status: DealStatus.OPEN,
+        title: "Umbrella — onboarding package",
+      },
+      {
+        amount: "12750.00",
+        company: 0,
+        stage: "Proposal",
+        status: DealStatus.OPEN,
+        title: "Acme — data cleanup",
+      },
+      {
+        amount: "56000.00",
+        company: 1,
+        stage: "Closed Won",
+        status: DealStatus.WON,
+        title: "Globex — annual platform",
+      },
+      {
+        amount: "9800.00",
+        company: 2,
+        stage: "Closed Won",
+        status: DealStatus.WON,
+        title: "Initech — starter package",
+      },
+      {
+        amount: "15000.00",
+        company: 3,
+        stage: "Discovery",
+        status: DealStatus.LOST,
+        title: "Umbrella — legacy import",
+      },
     ];
 
     const deals = [];
@@ -250,12 +348,42 @@ async function main(): Promise<void> {
     }
 
     const taskData = [
-      { title: "Send follow-up to Acme", status: TaskStatus.TODO, priority: TaskPriority.HIGH, due: 1 },
-      { title: "Prepare Initech proposal", status: TaskStatus.IN_PROGRESS, priority: TaskPriority.HIGH, due: 2 },
-      { title: "Book Globex onboarding", status: TaskStatus.TODO, priority: TaskPriority.MEDIUM, due: 4 },
-      { title: "Review lead sources", status: TaskStatus.DONE, priority: TaskPriority.LOW, due: -2 },
-      { title: "Update Umbrella contact", status: TaskStatus.TODO, priority: TaskPriority.MEDIUM, due: 6 },
-      { title: "Clean duplicate companies", status: TaskStatus.IN_PROGRESS, priority: TaskPriority.LOW, due: 8 },
+      {
+        title: "Send follow-up to Acme",
+        status: TaskStatus.TODO,
+        priority: TaskPriority.HIGH,
+        due: 1,
+      },
+      {
+        title: "Prepare Initech proposal",
+        status: TaskStatus.IN_PROGRESS,
+        priority: TaskPriority.HIGH,
+        due: 2,
+      },
+      {
+        title: "Book Globex onboarding",
+        status: TaskStatus.TODO,
+        priority: TaskPriority.MEDIUM,
+        due: 4,
+      },
+      {
+        title: "Review lead sources",
+        status: TaskStatus.DONE,
+        priority: TaskPriority.LOW,
+        due: -2,
+      },
+      {
+        title: "Update Umbrella contact",
+        status: TaskStatus.TODO,
+        priority: TaskPriority.MEDIUM,
+        due: 6,
+      },
+      {
+        title: "Clean duplicate companies",
+        status: TaskStatus.IN_PROGRESS,
+        priority: TaskPriority.LOW,
+        due: 8,
+      },
     ];
 
     for (const [index, task] of taskData.entries()) {
@@ -275,11 +403,31 @@ async function main(): Promise<void> {
     }
 
     const notificationData = [
-      { title: "Deal moved to Negotiation", type: NotificationType.SUCCESS, body: "Umbrella — onboarding package is in negotiation." },
-      { title: "New lead assigned to you", type: NotificationType.INFO, body: "Avery Stone was added from the website." },
-      { title: "Task due soon", type: NotificationType.WARNING, body: "Send follow-up to Acme is due tomorrow." },
-      { title: "Welcome to Northwind Labs", type: NotificationType.INFO, body: "Your sample workspace is ready." },
-      { title: "Weekly pipeline summary", type: NotificationType.INFO, body: "8 sample deals across 5 stages." },
+      {
+        title: "Deal moved to Negotiation",
+        type: NotificationType.SUCCESS,
+        body: "Umbrella — onboarding package is in negotiation.",
+      },
+      {
+        title: "New lead assigned to you",
+        type: NotificationType.INFO,
+        body: "Avery Stone was added from the website.",
+      },
+      {
+        title: "Task due soon",
+        type: NotificationType.WARNING,
+        body: "Send follow-up to Acme is due tomorrow.",
+      },
+      {
+        title: "Welcome to Northwind Labs",
+        type: NotificationType.INFO,
+        body: "Your sample workspace is ready.",
+      },
+      {
+        title: "Weekly pipeline summary",
+        type: NotificationType.INFO,
+        body: "8 sample deals across 5 stages.",
+      },
     ];
 
     for (const [index, notification] of notificationData.entries()) {
@@ -297,18 +445,78 @@ async function main(): Promise<void> {
     }
 
     const auditData = [
-      { action: "auth.login", resourceType: "user", classification: AuditClassification.SECURITY, resourceId: owner.id },
-      { action: "lead.created", resourceType: "lead", classification: AuditClassification.BUSINESS, resourceId: leads[0]?.id },
-      { action: "lead.created", resourceType: "lead", classification: AuditClassification.BUSINESS, resourceId: leads[1]?.id },
-      { action: "company.created", resourceType: "company", classification: AuditClassification.BUSINESS, resourceId: companies[0]?.id },
-      { action: "contact.created", resourceType: "contact", classification: AuditClassification.BUSINESS, resourceId: contacts[0]?.id },
-      { action: "deal.created", resourceType: "deal", classification: AuditClassification.BUSINESS, resourceId: deals[0]?.id },
-      { action: "deal.stage_changed", resourceType: "deal", classification: AuditClassification.BUSINESS, resourceId: deals[3]?.id },
-      { action: "deal.won", resourceType: "deal", classification: AuditClassification.BUSINESS, resourceId: deals[5]?.id },
-      { action: "task.created", resourceType: "task", classification: AuditClassification.BUSINESS, resourceId: null },
-      { action: "workspace.member_invited", resourceType: "workspace_member", classification: AuditClassification.ADMINISTRATIVE, resourceId: rep.id },
-      { action: "auth.mfa_verified", resourceType: "user", classification: AuditClassification.SECURITY, resourceId: owner.id },
-      { action: "import.completed", resourceType: "import_job", classification: AuditClassification.BUSINESS, resourceId: null },
+      {
+        action: "auth.login",
+        resourceType: "user",
+        classification: AuditClassification.SECURITY,
+        resourceId: owner.id,
+      },
+      {
+        action: "lead.created",
+        resourceType: "lead",
+        classification: AuditClassification.BUSINESS,
+        resourceId: leads[0]?.id,
+      },
+      {
+        action: "lead.created",
+        resourceType: "lead",
+        classification: AuditClassification.BUSINESS,
+        resourceId: leads[1]?.id,
+      },
+      {
+        action: "company.created",
+        resourceType: "company",
+        classification: AuditClassification.BUSINESS,
+        resourceId: companies[0]?.id,
+      },
+      {
+        action: "contact.created",
+        resourceType: "contact",
+        classification: AuditClassification.BUSINESS,
+        resourceId: contacts[0]?.id,
+      },
+      {
+        action: "deal.created",
+        resourceType: "deal",
+        classification: AuditClassification.BUSINESS,
+        resourceId: deals[0]?.id,
+      },
+      {
+        action: "deal.stage_changed",
+        resourceType: "deal",
+        classification: AuditClassification.BUSINESS,
+        resourceId: deals[3]?.id,
+      },
+      {
+        action: "deal.won",
+        resourceType: "deal",
+        classification: AuditClassification.BUSINESS,
+        resourceId: deals[5]?.id,
+      },
+      {
+        action: "task.created",
+        resourceType: "task",
+        classification: AuditClassification.BUSINESS,
+        resourceId: null,
+      },
+      {
+        action: "workspace.member_invited",
+        resourceType: "workspace_member",
+        classification: AuditClassification.ADMINISTRATIVE,
+        resourceId: rep.id,
+      },
+      {
+        action: "auth.mfa_verified",
+        resourceType: "user",
+        classification: AuditClassification.SECURITY,
+        resourceId: owner.id,
+      },
+      {
+        action: "import.completed",
+        resourceType: "import_job",
+        classification: AuditClassification.BUSINESS,
+        resourceId: null,
+      },
     ];
 
     for (const [index, event] of auditData.entries()) {

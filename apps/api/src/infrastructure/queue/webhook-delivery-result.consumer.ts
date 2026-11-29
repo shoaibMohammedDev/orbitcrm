@@ -1,8 +1,15 @@
-import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Worker } from "bullmq";
 
 import { PrismaService } from "../database/prisma.service";
+import { closeWithTimeout } from "./close";
 import { redisConnectionOptions } from "./redis-connection";
 import {
   WEBHOOK_DELIVERY_RESULT_QUEUE,
@@ -46,7 +53,9 @@ export class WebhookDeliveryResultConsumer implements OnModuleInit, OnModuleDest
   }
 
   async onModuleDestroy(): Promise<void> {
-    await this.worker?.close();
+    if (this.worker) {
+      await closeWithTimeout(() => this.worker?.close() ?? Promise.resolve());
+    }
     this.worker = null;
   }
 

@@ -7,10 +7,20 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from "@nestjs/common";
-import type { ActivityDto, CreateActivityInput, UpdateActivityInput } from "@orbitcrm/contracts";
-import { createActivitySchema, updateActivitySchema } from "@orbitcrm/validation";
+import type {
+  ActivityDto,
+  CreateActivityInput,
+  PaginatedResponse,
+  UpdateActivityInput,
+} from "@orbitcrm/contracts";
+import {
+  activityListQuerySchema,
+  createActivitySchema,
+  updateActivitySchema,
+} from "@orbitcrm/validation";
 
 import type { AuthenticatedSession } from "../../common/auth/authenticated-session";
 import { CurrentSession } from "../../common/auth/current-session.decorator";
@@ -30,8 +40,15 @@ export class ActivitiesController {
 
   @Get()
   @RequirePermissions("activities:read")
-  list(@CurrentWorkspace() ctx: ActiveWorkspaceContext): Promise<ActivityDto[]> {
-    return this.activities.list(ctx.workspace.id);
+  list(
+    @Query() query: unknown,
+    @CurrentWorkspace() ctx: ActiveWorkspaceContext,
+  ): Promise<PaginatedResponse<ActivityDto>> {
+    const parsed = activityListQuerySchema.safeParse(query);
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid activity query");
+    }
+    return this.activities.list(ctx.workspace.id, parsed.data);
   }
 
   @Post()

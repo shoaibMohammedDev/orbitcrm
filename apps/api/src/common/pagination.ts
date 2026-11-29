@@ -17,7 +17,9 @@ export interface ResolvedPagination {
   take: number;
 }
 
-export function resolvePagination(query: { page?: number; pageSize?: number } = {}): ResolvedPagination {
+export function resolvePagination(
+  query: { page?: number; pageSize?: number } = {},
+): ResolvedPagination {
   const page =
     typeof query.page === "number" && Number.isInteger(query.page) && query.page >= 1
       ? query.page
@@ -26,7 +28,12 @@ export function resolvePagination(query: { page?: number; pageSize?: number } = 
   return { page, pageSize, skip: (page - 1) * pageSize, take: pageSize };
 }
 
-export function pageResponse<T>(items: T[], total: number, page: number, pageSize: number): PaginatedResponse<T> {
+export function pageResponse<T>(
+  items: T[],
+  total: number,
+  page: number,
+  pageSize: number,
+): PaginatedResponse<T> {
   return { items, page, pageSize, total };
 }
 

@@ -12,11 +12,11 @@ window is defined yet.
 
 ## Reporting a vulnerability
 
-Please report suspected vulnerabilities privately to **security@orbitcrm.example
-(PLACEHOLDER — replace with a monitored address before publication)**. Do not open a public
-issue for a security problem. Include the affected component, steps to reproduce, the impact,
-and any suggested mitigation. See the [security documentation](docs/05-security/README.md)
-for the supporting model.
+Please use GitHub's **private vulnerability reporting** for this repository (Security → Report a
+vulnerability). If that channel is unavailable, contact the maintainer privately via the profile
+linked from the [project README](README.md). Do not open a public issue for a security problem.
+Include the affected component, steps to reproduce, the impact, and any suggested mitigation. The
+supporting security model is summarized in the [project README](README.md).
 
 ## Response target (proposal, not a promise)
 
@@ -36,5 +36,4 @@ statement is a template and must be reviewed by counsel before it is relied upon
 
 Incident response is owned by the **Engineering lead / incident-response owner (to be
 assigned)**. Until that role is assigned, reports are triaged by the engineering team via
-the contact above. Recovery context is recorded in
-[backup and recovery](docs/08-operations/backup-recovery.md).
+the contact above. Encrypted backup and restore scripts are in `infrastructure/scripts/`.

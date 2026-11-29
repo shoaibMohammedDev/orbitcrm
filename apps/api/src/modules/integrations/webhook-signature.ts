@@ -9,10 +9,12 @@ export function webhookSigningInput(timestamp: string, rawBody: string): string 
   return `${timestamp}.${rawBody}`;
 }
 
-export function computeWebhookSignature(secret: string, timestamp: string, rawBody: string): string {
-  return createHmac("sha256", secret)
-    .update(webhookSigningInput(timestamp, rawBody))
-    .digest("hex");
+export function computeWebhookSignature(
+  secret: string,
+  timestamp: string,
+  rawBody: string,
+): string {
+  return createHmac("sha256", secret).update(webhookSigningInput(timestamp, rawBody)).digest("hex");
 }
 
 export function signWebhookPayload(secret: string, timestamp: string, rawBody: string): string {

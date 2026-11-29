@@ -7,11 +7,11 @@ import type { PaginatedResponse } from "@orbitcrm/contracts";
 import { DEFAULT_PAGE_SIZE, fetchList, syncListParams } from "./pagination";
 
 type UsePaginatedListOptions = {
-  initialPage?: number;
-  initialQ?: string;
-  initialSort?: string;
-  initialStatus?: string;
-  pageSize?: number;
+  initialPage?: number | undefined;
+  initialQ?: string | undefined;
+  initialSort?: string | undefined;
+  initialStatus?: string | undefined;
+  pageSize?: number | undefined;
 };
 
 export function usePaginatedList<T>(path: string, options: UsePaginatedListOptions = {}) {

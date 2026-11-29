@@ -1,12 +1,27 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
-import type { CreateTaskInput, TaskDto, UpdateTaskInput } from "@orbitcrm/contracts";
-import type { Task } from "@orbitcrm/database";
+import type {
+  CreateTaskInput,
+  CrmListQuery,
+  PaginatedResponse,
+  TaskDto,
+  UpdateTaskInput,
+} from "@orbitcrm/contracts";
+import type { Prisma, Task, TaskStatus } from "@orbitcrm/database";
 
 import { AuditService } from "../../common/audit/audit.service";
-import { boundedTake } from "../../common/pagination";
+import { pageResponse, parseSort, resolvePagination } from "../../common/pagination";
 import { WorkspaceRelationChecks } from "../../common/tenancy/workspace-relation-checks";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { scopedCreate, scopedWhere } from "../../infrastructure/database/workspace-scope";
+
+const TASK_SORT_FIELDS = [
+  "title",
+  "status",
+  "priority",
+  "dueAt",
+  "createdAt",
+  "updatedAt",
+] as const;
 
 @Injectable()
 export class TasksService {
@@ -16,13 +31,31 @@ export class TasksService {
     @Inject(WorkspaceRelationChecks) private readonly relations: WorkspaceRelationChecks,
   ) {}
 
-  async list(workspaceId: string): Promise<TaskDto[]> {
-    const records = await this.prisma.task.findMany({
-      orderBy: { createdAt: "desc" },
-      take: boundedTake(),
-      where: scopedWhere(workspaceId),
+  async list(workspaceId: string, query: CrmListQuery = {}): Promise<PaginatedResponse<TaskDto>> {
+    const { page, pageSize, skip, take } = resolvePagination(query);
+    const q = query.q?.trim();
+    const where: Prisma.TaskWhereInput = scopedWhere(workspaceId, {
+      ...(query.status ? { status: query.status as TaskStatus } : {}),
+      ...(q
+        ? {
+            OR: [
+              { title: { contains: q, mode: "insensitive" as const } },
+              { description: { contains: q, mode: "insensitive" as const } },
+            ],
+          }
+        : {}),
     });
-    return records.map(toDto);
+    const sort = parseSort(query.sort, TASK_SORT_FIELDS, {
+      direction: "desc",
+      field: "createdAt",
+    });
+    const orderBy = { [sort.field]: sort.direction } as Prisma.TaskOrderByWithRelationInput;
+
+    const [records, total] = await Promise.all([
+      this.prisma.task.findMany({ orderBy, skip, take, where }),
+      this.prisma.task.count({ where }),
+    ]);
+    return pageResponse(records.map(toDto), total, page, pageSize);
   }
 
   async create(workspaceId: string, userId: string, input: CreateTaskInput): Promise<TaskDto> {
@@ -41,6 +74,7 @@ export class TasksService {
     await this.audit.emit({
       action: "task.created",
       actorId: userId,
+      classification: "BUSINESS",
       resourceId: record.id,
       resourceType: "task",
       workspaceId,
@@ -79,6 +113,7 @@ export class TasksService {
     await this.audit.emit({
       action: "task.updated",
       actorId: userId,
+      classification: "BUSINESS",
       resourceId: id,
       resourceType: "task",
       workspaceId,

@@ -2,14 +2,13 @@
 
 # OrbitCRM
 
-**A multi-tenant CRM for small and medium software teams.**
+A multi-tenant CRM for small sales teams — built to prove I can design and ship a secure, typed SaaS system end to end.
 
-Leads, companies, contacts, pipelines, deals, tasks, and team activity in one workspace.
+[Live demo](https://orbitcrm-7lfr.vercel.app) ·
+[Demo account](#live-demo) ·
+[Report a bug](https://github.com/shoaibMohammedDev/orbitcrm/issues)
 
-[Live Demo](https://orbitcrm-7lfr.vercel.app) ·
-[API Health](https://orbitcrm-99b9.onrender.com/api/v1/health/ready) ·
-[Documentation](docs/) ·
-[Report a Bug](https://github.com/shoaibMohammedDev/orbitcrm/issues)
+> **Why I built it:** most CRM portfolios are a UI over a toy API. OrbitCRM has real workspace isolation, revocable sessions, audit trails, background jobs, CI gates, and a seeded dataset you can click through immediately.
 
 <br />
 
@@ -28,10 +27,18 @@ Leads, companies, contacts, pipelines, deals, tasks, and team activity in one wo
 
 ---
 
+## Why I built it
+
+Small sales teams lose time to manual CRM upkeep and distrust pipeline numbers that are freely editable. I wanted a portfolio project that solves a concrete problem — capture a lead, move it through a real sales process, and produce an auditable pipeline — while demonstrating the engineering decisions behind a multi-tenant SaaS application.
+
+Out of scope by design: AI, billing, enterprise SSO, native mobile apps, and a formal production environment. Those are documented as future work, not claimed as delivered.
+
 ## Contents
 
+- [Why I built it](#why-i-built-it)
 - [Overview](#overview)
 - [Live Demo](#live-demo)
+- [Key decisions](#key-decisions)
 - [Features](#features)
 - [Architecture](#architecture)
 - [Tech Stack](#tech-stack)
@@ -43,7 +50,6 @@ Leads, companies, contacts, pipelines, deals, tasks, and team activity in one wo
 - [Security](#security)
 - [Deployment](#deployment)
 - [Testing and Quality](#testing-and-quality)
-- [Documentation](#documentation)
 - [Known Limitations](#known-limitations)
 - [License](#license)
 
@@ -71,27 +77,37 @@ The project demonstrates:
 
 Sign in with Google, create an account, or use the pre-populated demo account:
 
-| Demo email           | Password    | What you get                                              |
-| -------------------- | ----------- | --------------------------------------------------------- |
+| Demo email            | Password    | What you get                                               |
+| --------------------- | ----------- | ---------------------------------------------------------- |
 | `demo@orbitcrm.local` | `Demo1234!` | A sample workspace with leads, deals, tasks and activities |
 
 Run `pnpm db:seed` locally to recreate the same demo workspace at any time.
+
+## Key decisions
+
+| Decision                       | Why                                                                                        | Trade-off                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------ | --------------------------------------------------- |
+| Opaque DB-backed sessions      | Instant server-side revocation across devices; no JWT secret rotation problem.             | A session lookup on every request.                  |
+| Single-origin cookie rewrite   | `.vercel.app` and `.onrender.com` cannot share a cookie domain.                            | One `WEB_ORIGIN` and callback per deployment.       |
+| Shared schema + scoped helpers | Simpler migrations and queries for an SMB-scale tenant model.                              | Isolation is application-level, not PostgreSQL RLS. |
+| Explicit CRM lifecycle rules   | Lead conversion and stage transitions are auditable and produce trustworthy pipeline data. | More code than freely editable status fields.       |
+| No AI, billing, or SSO         | Keeps the portfolio focused on product correctness and zero external vendor dependency.    | Those remain future work.                           |
 
 ## Features
 
 | Area            | Capabilities                                                                               |
 | --------------- | ------------------------------------------------------------------------------------------ |
 | Multi-tenancy   | Workspace-scoped data access, memberships, invitations, workspace switching                |
-| Authentication  | Password login, Google OAuth, opaque session cookies, session revocation                   |
+| Authentication  | Password login, Google OAuth, TOTP MFA with recovery codes, opaque sessions, revocation    |
 | Authorization   | `OWNER`, `ADMIN`, `SALES_MANAGER`, `SALES_REP`, `VIEWER`; permission guards; role ceilings |
-| CRM             | Leads, companies, contacts, pipelines, stages, deals                                       |
-| Work management | Activities, tasks, notifications, teams                                                    |
+| CRM             | Lead → contact/company/deal conversion, enforced deal stages with immutable history        |
+| Work management | 360° record pages, timelines and notes, tasks, notifications, teams                        |
 | Custom data     | Custom field definitions and values per workspace                                          |
-| Data operations | CSV import preview/commit, duplicate detection, workspace-scoped search                    |
-| Reporting       | Dashboard metrics, pipeline overview, activity reports                                     |
-| Governance      | Audit events with metadata redaction                                                       |
-| Integrations    | SSRF-guarded outbound webhook testing and delivery history                                 |
-| Platform        | Health checks, rate limiting, structured API errors                                        |
+| Data operations | Server-side pagination/filter/sort, bulk actions, CSV import/export, duplicate detection   |
+| Reporting       | Dashboard metrics, rule-based insight cards, pipeline overview, activity reports           |
+| Governance      | Audit events with recursive redaction, account export/deletion, request IDs                |
+| Integrations    | HMAC-signed webhooks with retries, BullMQ worker, SSRF/DNS-rebinding checks                |
+| Platform        | Health checks, Prometheus metrics, structured logging, rate limiting, CI + CD              |
 
 ## Architecture
 
@@ -101,7 +117,7 @@ flowchart LR
   V -->|server-side session fetch| R[Render<br/>NestJS API]
   R -->|Prisma 7 + pg| N[(Neon<br/>PostgreSQL)]
   R -->|ioredis| U[(Upstash<br/>Redis)]
-  W[Render Worker<br/>scaffold] -.->|BullMQ| U
+  W[Render Worker<br/>BullMQ jobs] -.->|BullMQ| U
 ```
 
 The web application is deployed on Vercel, the NestJS API on Render, PostgreSQL on Neon, and Redis on Upstash. Session reads happen on the server so the authenticated shell is rendered before the page reaches the browser.
@@ -121,7 +137,6 @@ orbitcrm/
 │   ├── ui/           Shared React components
 │   ├── utils/        Shared utilities
 │   └── config/       Shared TypeScript and ESLint config
-├── docs/             ADRs, product, security, operations
 ├── infrastructure/   Local Docker Compose guide
 └── .github/          CI workflows
 ```
@@ -195,7 +210,7 @@ pnpm infra:down
 
 `JWT_SECRET` is not used. Authentication is session-based.
 
-See [`.env.example`](.env.example) and [`docs/08-operations/environments.md`](docs/08-operations/environments.md).
+See [`.env.example`](.env.example) for the full local configuration template.
 
 ## Available Scripts
 
@@ -288,7 +303,7 @@ https://orbitcrm-7lfr.vercel.app/api/v1/auth/google/callback
 
 Set `WEB_ORIGIN` on the API to the same web origin and use a stable `INTEGRATION_ENCRYPTION_KEY`; a per-process key invalidates in-flight OAuth state after a restart. Account recovery and verification emails require `SMTP_HOST` and `SMTP_FROM`.
 
-Full environment and deployment details are in [`docs/08-operations/environments.md`](docs/08-operations/environments.md).
+Configuration is documented inline in [`.env.example`](.env.example); deploy secrets and hooks are supplied by the GitHub environment.
 
 ## Testing and Quality
 
@@ -300,26 +315,17 @@ pnpm test
 pnpm build
 ```
 
-CI runs the same quality gates and applies every Prisma migration to a clean PostgreSQL database. There is currently no end-to-end runner or coverage threshold.
-
-## Documentation
-
-- [Getting started](docs/06-engineering-standards/getting-started.md)
-- [Environments](docs/08-operations/environments.md)
-- [CI/CD](docs/08-operations/ci-cd.md)
-- [Monitoring](docs/08-operations/monitoring.md)
-- [Secrets and environment handling](docs/05-security/secrets.md)
-- [Data model](docs/04-data-and-api/model.md)
-- [Architecture decisions](docs/10-decisions/)
+The API has 33 Jest suites with 199 passing tests and an enforced coverage floor (30% lines, 25% branches/functions). CI runs the same quality gates, applies every Prisma migration to a clean PostgreSQL database, verifies no migrations are pending, and blocks critical dependency advisories. There is no browser e2e runner yet; that is future work.
 
 ## Known Limitations
 
-- The worker is a scaffold: no processors, retries, idempotency, or production queue consumers.
 - Tenant isolation is application-level; there is no PostgreSQL row-level security.
-- Deployment is configured manually in Render and Vercel; no automated promotion pipeline is committed.
+- The deploy workflow runs on `main` or manual dispatch; preview environments and automated promotion are not configured.
 - The API allows one `WEB_ORIGIN` and one `GOOGLE_CALLBACK_URL`; each preview origin needs its own values.
-- The CSV importer handles simple comma/newline data and does not parse quoted fields.
+- The CSV importer handles simple comma/newline data and does not parse quoted fields; exports are RFC-style quoted.
 - Password reset and email verification require SMTP configuration; without it those endpoints return `email_not_configured`.
+- No AI, billing, passkeys, enterprise SSO, native mobile app, or browser e2e runner is implemented.
+- No production topology, SLO, or load test is committed; the live deployment is a portfolio demo.
 
 ## License
 

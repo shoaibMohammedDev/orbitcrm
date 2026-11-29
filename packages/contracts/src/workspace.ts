@@ -19,7 +19,6 @@ export type RoleChangeDenial =
  * @remarks Denials are evaluated in priority order so the most specific reason wins: granting
  * OWNER is OWNER-only, then a role above the actor's own, then self-modification by a non-OWNER,
  * then changing a peer or higher. Owners are exempt from the self and peer restrictions.
- * See ADR 0001 in docs/10-decisions.
  */
 export function checkRoleChange(
   actor: WorkspaceRole,
@@ -114,7 +113,7 @@ export const WORKSPACE_PERMISSIONS = [
 export type WorkspacePermission = (typeof WORKSPACE_PERMISSIONS)[number];
 
 // Access is an explicit allow-list per role, not derived from rank; VIEWER is read-only and
-// workspace deletion is reserved to OWNER. See ADR 0001 in docs/10-decisions.
+// workspace deletion is reserved to OWNER.
 export const ROLE_PERMISSIONS: Record<WorkspaceRole, readonly WorkspacePermission[]> = {
   OWNER: [
     "workspace:read",

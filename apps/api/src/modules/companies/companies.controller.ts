@@ -7,10 +7,20 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from "@nestjs/common";
-import type { CompanyDto, CreateCompanyInput, UpdateCompanyInput } from "@orbitcrm/contracts";
-import { createCompanySchema, updateCompanySchema } from "@orbitcrm/validation";
+import type {
+  CompanyDto,
+  CreateCompanyInput,
+  PaginatedResponse,
+  UpdateCompanyInput,
+} from "@orbitcrm/contracts";
+import {
+  companyListQuerySchema,
+  createCompanySchema,
+  updateCompanySchema,
+} from "@orbitcrm/validation";
 
 import type { AuthenticatedSession } from "../../common/auth/authenticated-session";
 import { CurrentSession } from "../../common/auth/current-session.decorator";
@@ -30,8 +40,15 @@ export class CompaniesController {
 
   @Get()
   @RequirePermissions("companies:read")
-  list(@CurrentWorkspace() ctx: ActiveWorkspaceContext): Promise<CompanyDto[]> {
-    return this.companies.list(ctx.workspace.id);
+  list(
+    @Query() query: unknown,
+    @CurrentWorkspace() ctx: ActiveWorkspaceContext,
+  ): Promise<PaginatedResponse<CompanyDto>> {
+    const parsed = companyListQuerySchema.safeParse(query);
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid company query");
+    }
+    return this.companies.list(ctx.workspace.id, parsed.data);
   }
 
   @Get(":id")
@@ -51,11 +68,9 @@ export class CompaniesController {
     @CurrentSession() session: AuthenticatedSession,
   ): Promise<CompanyDto> {
     const parsed = createCompanySchema.safeParse(body);
-
     if (!parsed.success) {
       throw new BadRequestException("Invalid company data");
     }
-
     return this.companies.create(ctx.workspace.id, session.user.id, parsed.data);
   }
 
@@ -65,13 +80,12 @@ export class CompaniesController {
     @Param("id") id: string,
     @Body() body: UpdateCompanyInput,
     @CurrentWorkspace() ctx: ActiveWorkspaceContext,
+    @CurrentSession() session: AuthenticatedSession,
   ): Promise<CompanyDto> {
     const parsed = updateCompanySchema.safeParse(body);
-
     if (!parsed.success) {
       throw new BadRequestException("Invalid company data");
     }
-
-    return this.companies.update(ctx.workspace.id, id, parsed.data);
+    return this.companies.update(ctx.workspace.id, id, session.user.id, parsed.data);
   }
 }

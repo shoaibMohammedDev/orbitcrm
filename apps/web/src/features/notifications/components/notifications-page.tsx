@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { NotificationDto } from "@orbitcrm/contracts";
 import {
@@ -14,7 +15,9 @@ import {
   Skeleton,
 } from "@orbitcrm/ui";
 
+import { recordHref } from "@/features/crm/lib/record-links";
 import { API_BASE_URL } from "@/lib/api-base-url";
+import { normalizePaginated } from "@/lib/pagination";
 
 export function NotificationsPage() {
   const [items, setItems] = useState<NotificationDto[]>([]);
@@ -25,7 +28,7 @@ export function NotificationsPage() {
     try {
       const response = await fetch(`${API_BASE_URL}/notifications`, { credentials: "include" });
       if (!response.ok) throw new Error("load failed");
-      setItems((await response.json()) as NotificationDto[]);
+      setItems(normalizePaginated<NotificationDto>(await response.json()).items);
     } catch {
       setError("Could not load notifications.");
     } finally {
@@ -37,18 +40,39 @@ export function NotificationsPage() {
     void load();
   }, [load]);
 
+  const unreadCount = useMemo(() => items.filter((item) => item.readAt === null).length, [items]);
+
   async function markRead(id: string) {
     const response = await fetch(`${API_BASE_URL}/notifications/${id}/read`, {
       credentials: "include",
       method: "PATCH",
     });
-    if (response.ok) await load();
-    else setError("Could not mark the notification as read.");
+
+    if (response.ok) {
+      const readAt = new Date().toISOString();
+      setItems((current) => current.map((item) => (item.id === id ? { ...item, readAt } : item)));
+      window.dispatchEvent(new Event("orbitcrm:notifications-changed"));
+    } else {
+      setError("Could not mark the notification as read.");
+    }
+  }
+
+  function markAllRead() {
+    const readAt = new Date().toISOString();
+    setItems((current) => current.map((item) => ({ ...item, readAt: item.readAt ?? readAt })));
+    window.dispatchEvent(new Event("orbitcrm:notifications-changed"));
   }
 
   return (
     <>
       <PageHeader
+        actions={
+          unreadCount > 0 ? (
+            <Button onClick={markAllRead} variant="secondary">
+              Mark all read
+            </Button>
+          ) : undefined
+        }
         description="Updates from your workspace."
         eyebrow="Operations"
         title="Notifications"
@@ -64,27 +88,40 @@ export function NotificationsPage() {
         ) : items.length === 0 ? (
           <EmptyState description="You have no notifications." title="All caught up" />
         ) : (
-          items.map((item) => (
-            <Card key={item.id}>
-              <CardContent className="flex items-center justify-between gap-4 p-5">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-semibold text-slate-900">{item.title}</p>
-                    {item.readAt ? null : <Badge variant="brand">New</Badge>}
+          items.map((item) => {
+            const href = recordHref(item.resourceType, item.resourceId);
+
+            return (
+              <Card key={item.id}>
+                <CardContent className="flex items-center justify-between gap-4 p-5">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      {href ? (
+                        <Link
+                          className="text-sm font-semibold text-slate-900 hover:text-brand-700 hover:underline"
+                          href={href}
+                        >
+                          {item.title}
+                        </Link>
+                      ) : (
+                        <p className="text-sm font-semibold text-slate-900">{item.title}</p>
+                      )}
+                      {item.readAt ? null : <Badge variant="brand">New</Badge>}
+                    </div>
+                    {item.body ? <p className="mt-1 text-sm text-slate-600">{item.body}</p> : null}
+                    <p className="mt-1 text-xs text-slate-500">
+                      {new Date(item.createdAt).toLocaleString()}
+                    </p>
                   </div>
-                  {item.body ? <p className="mt-1 text-sm text-slate-600">{item.body}</p> : null}
-                  <p className="mt-1 text-xs text-slate-500">
-                    {new Date(item.createdAt).toLocaleString()}
-                  </p>
-                </div>
-                {item.readAt ? null : (
-                  <Button onClick={() => markRead(item.id)} variant="secondary">
-                    Mark read
-                  </Button>
-                )}
-              </CardContent>
-            </Card>
-          ))
+                  {item.readAt ? null : (
+                    <Button onClick={() => void markRead(item.id)} variant="secondary">
+                      Mark read
+                    </Button>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })
         )}
       </div>
     </>

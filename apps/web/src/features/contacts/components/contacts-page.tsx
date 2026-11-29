@@ -163,7 +163,11 @@ export function ContactsPage({
                 />
               </FormField>
               <FormField htmlFor="contact-phone" label="Phone">
-                <Input id="contact-phone" onChange={(e) => setPhone(e.target.value)} value={phone} />
+                <Input
+                  id="contact-phone"
+                  onChange={(e) => setPhone(e.target.value)}
+                  value={phone}
+                />
               </FormField>
               <FormField htmlFor="contact-company" label="Company">
                 <Select

@@ -5,6 +5,8 @@ import { useState, type ReactNode } from "react";
 import type { AuthSession, AuthWorkspace } from "@orbitcrm/contracts";
 import { cn } from "@orbitcrm/ui";
 
+import { CommandPalette } from "@/features/search/components/command-palette";
+
 import { MobileNav } from "./mobile-nav";
 import { SidebarNav } from "./sidebar-nav";
 import { Topbar } from "./topbar";
@@ -17,6 +19,7 @@ type AppShellProps = {
 export function AppShell({ children, session }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const workspace = session.activeWorkspace;
 
   return (
@@ -37,7 +40,11 @@ export function AppShell({ children, session }: AppShellProps) {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <Topbar onOpenMobileNav={() => setMobileOpen(true)} user={session.user} />
+          <Topbar
+            onOpenMobileNav={() => setMobileOpen(true)}
+            onOpenSearch={() => setPaletteOpen(true)}
+            user={session.user}
+          />
           <main className="flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
             <div className="mx-auto w-full max-w-7xl">{children}</div>
           </main>
@@ -49,6 +56,12 @@ export function AppShell({ children, session }: AppShellProps) {
         memberships={session.memberships}
         onClose={() => setMobileOpen(false)}
         open={mobileOpen}
+      />
+
+      <CommandPalette
+        onClose={() => setPaletteOpen(false)}
+        onOpen={() => setPaletteOpen(true)}
+        open={paletteOpen}
       />
     </div>
   );

@@ -1,12 +1,12 @@
-/*
- * Queue names are declared here as a scaffold boundary for future workers, but no processor
- * is registered against them. `queueDefinitions` is derived from the names and carries no
- * handler, concurrency, or connection settings; declaring a name here does not make the worker
- * consume a queue.
- */
+import {
+  WEBHOOK_DELIVERY_QUEUE,
+  WEBHOOK_DELIVERY_RESULT_QUEUE,
+} from "../jobs/webhook-delivery-job";
+
 export const QUEUE_NAMES = {
   IMPORTS: "imports",
-  WEBHOOK_DELIVERIES: "webhook-deliveries",
+  WEBHOOK_DELIVERIES: WEBHOOK_DELIVERY_QUEUE,
+  WEBHOOK_DELIVERY_RESULTS: WEBHOOK_DELIVERY_RESULT_QUEUE,
   AUDIT_RETENTION: "audit-retention",
 } as const;
 

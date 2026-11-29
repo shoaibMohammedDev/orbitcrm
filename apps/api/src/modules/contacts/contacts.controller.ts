@@ -7,10 +7,20 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from "@nestjs/common";
-import type { ContactDto, CreateContactInput, UpdateContactInput } from "@orbitcrm/contracts";
-import { createContactSchema, updateContactSchema } from "@orbitcrm/validation";
+import type {
+  ContactDto,
+  CreateContactInput,
+  PaginatedResponse,
+  UpdateContactInput,
+} from "@orbitcrm/contracts";
+import {
+  contactListQuerySchema,
+  createContactSchema,
+  updateContactSchema,
+} from "@orbitcrm/validation";
 
 import type { AuthenticatedSession } from "../../common/auth/authenticated-session";
 import { CurrentSession } from "../../common/auth/current-session.decorator";
@@ -30,8 +40,15 @@ export class ContactsController {
 
   @Get()
   @RequirePermissions("contacts:read")
-  list(@CurrentWorkspace() ctx: ActiveWorkspaceContext): Promise<ContactDto[]> {
-    return this.contacts.list(ctx.workspace.id);
+  list(
+    @Query() query: unknown,
+    @CurrentWorkspace() ctx: ActiveWorkspaceContext,
+  ): Promise<PaginatedResponse<ContactDto>> {
+    const parsed = contactListQuerySchema.safeParse(query);
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid contact query");
+    }
+    return this.contacts.list(ctx.workspace.id, parsed.data);
   }
 
   @Get(":id")
@@ -51,11 +68,9 @@ export class ContactsController {
     @CurrentSession() session: AuthenticatedSession,
   ): Promise<ContactDto> {
     const parsed = createContactSchema.safeParse(body);
-
     if (!parsed.success) {
       throw new BadRequestException("Invalid contact data");
     }
-
     return this.contacts.create(ctx.workspace.id, session.user.id, parsed.data);
   }
 
@@ -65,13 +80,12 @@ export class ContactsController {
     @Param("id") id: string,
     @Body() body: UpdateContactInput,
     @CurrentWorkspace() ctx: ActiveWorkspaceContext,
+    @CurrentSession() session: AuthenticatedSession,
   ): Promise<ContactDto> {
     const parsed = updateContactSchema.safeParse(body);
-
     if (!parsed.success) {
       throw new BadRequestException("Invalid contact data");
     }
-
-    return this.contacts.update(ctx.workspace.id, id, parsed.data);
+    return this.contacts.update(ctx.workspace.id, id, session.user.id, parsed.data);
   }
 }

@@ -5,11 +5,11 @@ import { API_BASE_URL } from "./api-base-url";
 export const DEFAULT_PAGE_SIZE = 20;
 
 export type ListQuery = {
-  page?: number;
-  pageSize?: number;
-  q?: string;
-  sort?: string;
-  status?: string;
+  page?: number | undefined;
+  pageSize?: number | undefined;
+  q?: string | undefined;
+  sort?: string | undefined;
+  status?: string | undefined;
 };
 
 export function listQuery(params: ListQuery): string {
@@ -75,7 +75,9 @@ export function syncListParams(params: ListQuery): void {
   const values: Record<string, string | undefined> = {
     page: params.page && params.page > 1 ? String(params.page) : undefined,
     pageSize:
-      params.pageSize && params.pageSize !== DEFAULT_PAGE_SIZE ? String(params.pageSize) : undefined,
+      params.pageSize && params.pageSize !== DEFAULT_PAGE_SIZE
+        ? String(params.pageSize)
+        : undefined,
     q: params.q?.trim() || undefined,
     sort: params.sort || undefined,
     status: params.status || undefined,

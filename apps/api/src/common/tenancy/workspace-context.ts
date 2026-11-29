@@ -15,8 +15,7 @@ export interface ActiveWorkspaceContext {
  *
  * @remarks The workspace is never read from request parameters, so a caller cannot change tenant
  * scope through a route or body value. An absent active workspace is forbidden rather than
- * defaulted; this is the entry point of the defense-in-depth model. See ADR 0002 in
- * docs/10-decisions.
+ * defaulted; this is the entry point of the defense-in-depth model.
  * @throws ForbiddenException when the session has no active workspace.
  */
 export function requireWorkspaceContext(

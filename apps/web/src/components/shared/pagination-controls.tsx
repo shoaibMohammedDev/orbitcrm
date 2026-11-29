@@ -11,14 +11,16 @@ type PaginationControlsProps = {
   total: number;
 };
 
-export function PaginationControls({ onPageChange, page, pageSize, total }: PaginationControlsProps) {
+export function PaginationControls({
+  onPageChange,
+  page,
+  pageSize,
+  total,
+}: PaginationControlsProps) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <nav
-      aria-label="Pagination"
-      className="mt-4 flex flex-wrap items-center justify-between gap-3"
-    >
+    <nav aria-label="Pagination" className="mt-4 flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm text-slate-600">{total} records</p>
       <div className="flex items-center gap-2">
         <Button

@@ -4,6 +4,7 @@ import { buttonVariants, PageHeader } from "@orbitcrm/ui";
 
 import { requireActiveSession } from "@/lib/session";
 import { DashboardMetrics } from "@/features/dashboard/components/dashboard-metrics";
+import { InsightCards } from "@/features/dashboard/components/insight-cards";
 import { PipelineOverviewLive } from "@/features/dashboard/components/pipeline-overview-live";
 import { RecentActivityLive } from "@/features/dashboard/components/recent-activity-live";
 
@@ -32,6 +33,8 @@ export default async function DashboardPage() {
         membershipCount={session.memberships.length}
         role={session.activeWorkspace.role}
       />
+
+      <InsightCards />
 
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
         <div className="xl:col-span-2">

@@ -10,7 +10,7 @@ export type WorkspaceRelationRefs = Partial<Record<WorkspaceRelation, string | n
 /*
  * Every foreign key a write may set must first be proven to resolve inside the active workspace.
  * Checks reuse the scoped Prisma helpers so the workspace condition cannot be bypassed; they do
- * not rely on the database. See ADR 0002 in docs/10-decisions.
+ * not rely on the database.
  */
 @Injectable()
 export class WorkspaceRelationChecks {

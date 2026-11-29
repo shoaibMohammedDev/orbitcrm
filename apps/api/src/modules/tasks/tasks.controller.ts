@@ -7,10 +7,16 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from "@nestjs/common";
-import type { CreateTaskInput, TaskDto, UpdateTaskInput } from "@orbitcrm/contracts";
-import { createTaskSchema, updateTaskSchema } from "@orbitcrm/validation";
+import type {
+  CreateTaskInput,
+  PaginatedResponse,
+  TaskDto,
+  UpdateTaskInput,
+} from "@orbitcrm/contracts";
+import { createTaskSchema, taskListQuerySchema, updateTaskSchema } from "@orbitcrm/validation";
 
 import type { AuthenticatedSession } from "../../common/auth/authenticated-session";
 import { CurrentSession } from "../../common/auth/current-session.decorator";
@@ -30,8 +36,15 @@ export class TasksController {
 
   @Get()
   @RequirePermissions("tasks:read")
-  list(@CurrentWorkspace() ctx: ActiveWorkspaceContext): Promise<TaskDto[]> {
-    return this.tasks.list(ctx.workspace.id);
+  list(
+    @Query() query: unknown,
+    @CurrentWorkspace() ctx: ActiveWorkspaceContext,
+  ): Promise<PaginatedResponse<TaskDto>> {
+    const parsed = taskListQuerySchema.safeParse(query);
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid task query");
+    }
+    return this.tasks.list(ctx.workspace.id, parsed.data);
   }
 
   @Post()

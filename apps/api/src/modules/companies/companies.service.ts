@@ -1,23 +1,56 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
-import type { CompanyDto, CreateCompanyInput, UpdateCompanyInput } from "@orbitcrm/contracts";
-import type { Company } from "@orbitcrm/database";
+import type {
+  CompanyDto,
+  CreateCompanyInput,
+  CrmListQuery,
+  PaginatedResponse,
+  UpdateCompanyInput,
+} from "@orbitcrm/contracts";
+import type { Company, Prisma } from "@orbitcrm/database";
 
-import { boundedTake } from "../../common/pagination";
+import { AuditService } from "../../common/audit/audit.service";
+import { pageResponse, parseSort, resolvePagination } from "../../common/pagination";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { scopedCreate, scopedWhere } from "../../infrastructure/database/workspace-scope";
 
+const COMPANY_SORT_FIELDS = ["name", "domain", "createdAt", "updatedAt"] as const;
+
 @Injectable()
 export class CompaniesService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(AuditService) private readonly audit: AuditService,
+  ) {}
 
-  async list(workspaceId: string): Promise<CompanyDto[]> {
-    const records = await this.prisma.company.findMany({
-      orderBy: { name: "asc" },
-      take: boundedTake(),
-      where: scopedWhere(workspaceId),
+  async list(
+    workspaceId: string,
+    query: CrmListQuery = {},
+  ): Promise<PaginatedResponse<CompanyDto>> {
+    const { page, pageSize, skip, take } = resolvePagination(query);
+    const q = query.q?.trim();
+    const where: Prisma.CompanyWhereInput = scopedWhere(workspaceId, {
+      ...(q
+        ? {
+            OR: [
+              { name: { contains: q, mode: "insensitive" as const } },
+              { domain: { contains: q, mode: "insensitive" as const } },
+              { phone: { contains: q, mode: "insensitive" as const } },
+            ],
+          }
+        : {}),
     });
+    const sort = parseSort(query.sort, COMPANY_SORT_FIELDS, {
+      direction: "asc",
+      field: "name",
+    });
+    const orderBy = { [sort.field]: sort.direction } as Prisma.CompanyOrderByWithRelationInput;
 
-    return records.map(toCompanyDto);
+    const [records, total] = await Promise.all([
+      this.prisma.company.findMany({ orderBy, skip, take, where }),
+      this.prisma.company.count({ where }),
+    ]);
+
+    return pageResponse(records.map(toCompanyDto), total, page, pageSize);
   }
 
   async get(workspaceId: string, id: string): Promise<CompanyDto> {
@@ -46,10 +79,25 @@ export class CompaniesService {
       }),
     });
 
+    await this.audit.emit({
+      action: "company.created",
+      actorId: userId,
+      classification: "BUSINESS",
+      metadata: { name: record.name },
+      resourceId: record.id,
+      resourceType: "company",
+      workspaceId,
+    });
+
     return toCompanyDto(record);
   }
 
-  async update(workspaceId: string, id: string, input: UpdateCompanyInput): Promise<CompanyDto> {
+  async update(
+    workspaceId: string,
+    id: string,
+    userId: string,
+    input: UpdateCompanyInput,
+  ): Promise<CompanyDto> {
     const existing = await this.prisma.company.findFirst({
       where: scopedWhere(workspaceId, { id }),
       select: { id: true },
@@ -66,6 +114,15 @@ export class CompaniesService {
         ...(input.phone !== undefined ? { phone: input.phone } : {}),
       },
       where: { id },
+    });
+
+    await this.audit.emit({
+      action: "company.updated",
+      actorId: userId,
+      classification: "BUSINESS",
+      resourceId: id,
+      resourceType: "company",
+      workspaceId,
     });
 
     return toCompanyDto(record);

@@ -1,10 +1,24 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
-import type { ContactDto, LeadDto } from "@orbitcrm/contracts";
-import { Alert, Badge, buttonVariants, EmptyState, PageHeader, Skeleton } from "@orbitcrm/ui";
+import type {
+  ContactDto,
+  ConvertLeadInput,
+  LeadConversionResult,
+  LeadDto,
+} from "@orbitcrm/contracts";
+import {
+  Alert,
+  Badge,
+  Button,
+  buttonVariants,
+  EmptyState,
+  PageHeader,
+  Skeleton,
+} from "@orbitcrm/ui";
 
 import { API_BASE_URL } from "@/lib/api-base-url";
 import { fetchList } from "@/lib/pagination";
@@ -13,10 +27,51 @@ import { ActivityTimeline } from "./activity-timeline";
 import { RecordFields, RelatedRecords } from "./record-fields";
 
 export function LeadDetail({ canManage, id }: { canManage: boolean; id: string }) {
+  const router = useRouter();
   const [lead, setLead] = useState<LeadDto | null>(null);
   const [related, setRelated] = useState<ContactDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [converting, setConverting] = useState(false);
+
+  async function convert() {
+    if (!lead) {
+      return;
+    }
+
+    const domain = lead.email.split("@")[1] ?? "example.com";
+    const payload: ConvertLeadInput = {
+      companyName: domain.split(".")[0]?.replace(/^./, (value) => value.toUpperCase()),
+      dealTitle: `${lead.name} — new opportunity`,
+      amount: "0",
+      currency: "USD",
+    };
+
+    setConverting(true);
+    setError(null);
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/leads/${lead.id}/convert`, {
+        body: JSON.stringify(payload),
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      });
+
+      if (!response.ok) {
+        const failure = (await response.json().catch(() => null)) as { message?: string } | null;
+        throw new Error(failure?.message ?? "Could not convert this lead");
+      }
+
+      const result = (await response.json()) as LeadConversionResult;
+      setLead(result.lead);
+      router.refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not convert this lead.");
+    } finally {
+      setConverting(false);
+    }
+  }
 
   const load = useCallback(async () => {
     try {
@@ -76,9 +131,21 @@ export function LeadDetail({ canManage, id }: { canManage: boolean; id: string }
     <>
       <PageHeader
         actions={
-          <Link className={buttonVariants({ variant: "secondary" })} href="/leads">
-            Back to leads
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              disabled={!canManage || converting || lead.status === "CONVERTED"}
+              onClick={convert}
+            >
+              {converting
+                ? "Converting…"
+                : lead.status === "CONVERTED"
+                  ? "Converted"
+                  : "Convert to opportunity"}
+            </Button>
+            <Link className={buttonVariants({ variant: "secondary" })} href="/leads">
+              Back to leads
+            </Link>
+          </div>
         }
         description={lead.email}
         eyebrow="CRM · Lead"

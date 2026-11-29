@@ -15,7 +15,7 @@ import {
   Skeleton,
 } from "@orbitcrm/ui";
 
-import { API_BASE_URL } from "@/lib/api-base-url";
+import { fetchList } from "@/lib/pagination";
 
 /*
  * Despite the "Live" badge, data is fetched once on mount; there is no polling
@@ -32,15 +32,12 @@ export function RecentActivityLive() {
 
     void (async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/activities`, { credentials: "include" });
-
-        if (!response.ok) {
-          throw new Error("Could not load activities");
-        }
-
-        const data = (await response.json()) as ActivityDto[];
+        const result = await fetchList<ActivityDto>("/activities", {
+          pageSize: 5,
+          sort: "createdAt:desc",
+        });
         if (active) {
-          setItems(data.slice(0, 5));
+          setItems(result.items.slice(0, 5));
         }
       } catch {
         if (active) {

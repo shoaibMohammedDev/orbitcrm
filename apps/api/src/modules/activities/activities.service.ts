@@ -1,12 +1,20 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
-import type { ActivityDto, CreateActivityInput, UpdateActivityInput } from "@orbitcrm/contracts";
-import type { Activity } from "@orbitcrm/database";
+import type {
+  ActivityDto,
+  CreateActivityInput,
+  CrmListQuery,
+  PaginatedResponse,
+  UpdateActivityInput,
+} from "@orbitcrm/contracts";
+import type { Activity, Prisma } from "@orbitcrm/database";
 
 import { AuditService } from "../../common/audit/audit.service";
-import { boundedTake } from "../../common/pagination";
+import { pageResponse, parseSort, resolvePagination } from "../../common/pagination";
 import { WorkspaceRelationChecks } from "../../common/tenancy/workspace-relation-checks";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { scopedCreate, scopedWhere } from "../../infrastructure/database/workspace-scope";
+
+const ACTIVITY_SORT_FIELDS = ["subject", "type", "createdAt", "updatedAt"] as const;
 
 @Injectable()
 export class ActivitiesService {
@@ -16,13 +24,33 @@ export class ActivitiesService {
     @Inject(WorkspaceRelationChecks) private readonly relations: WorkspaceRelationChecks,
   ) {}
 
-  async list(workspaceId: string): Promise<ActivityDto[]> {
-    const records = await this.prisma.activity.findMany({
-      orderBy: { createdAt: "desc" },
-      take: boundedTake(),
-      where: scopedWhere(workspaceId),
+  async list(
+    workspaceId: string,
+    query: CrmListQuery = {},
+  ): Promise<PaginatedResponse<ActivityDto>> {
+    const { page, pageSize, skip, take } = resolvePagination(query);
+    const q = query.q?.trim();
+    const where: Prisma.ActivityWhereInput = scopedWhere(workspaceId, {
+      ...(q
+        ? {
+            OR: [
+              { subject: { contains: q, mode: "insensitive" as const } },
+              { description: { contains: q, mode: "insensitive" as const } },
+            ],
+          }
+        : {}),
     });
-    return records.map(toDto);
+    const sort = parseSort(query.sort, ACTIVITY_SORT_FIELDS, {
+      direction: "desc",
+      field: "createdAt",
+    });
+    const orderBy = { [sort.field]: sort.direction } as Prisma.ActivityOrderByWithRelationInput;
+
+    const [records, total] = await Promise.all([
+      this.prisma.activity.findMany({ orderBy, skip, take, where }),
+      this.prisma.activity.count({ where }),
+    ]);
+    return pageResponse(records.map(toDto), total, page, pageSize);
   }
 
   async create(
@@ -51,6 +79,7 @@ export class ActivitiesService {
     await this.audit.emit({
       action: "activity.created",
       actorId: userId,
+      classification: "BUSINESS",
       resourceId: record.id,
       resourceType: "activity",
       workspaceId,
@@ -81,6 +110,7 @@ export class ActivitiesService {
     await this.audit.emit({
       action: "activity.updated",
       actorId: userId,
+      classification: "BUSINESS",
       resourceId: id,
       resourceType: "activity",
       workspaceId,

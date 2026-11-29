@@ -117,7 +117,10 @@ export function ContactDetail({ canManage, id }: { canManage: boolean; id: strin
           { label: "Phone", value: contact.phone ?? "—" },
           {
             label: "Company",
-            value: related.find((link) => link.label.startsWith("Company ·"))?.label.replace("Company · ", "") ?? "—",
+            value:
+              related
+                .find((link) => link.label.startsWith("Company ·"))
+                ?.label.replace("Company · ", "") ?? "—",
           },
           { label: "Created", value: new Date(contact.createdAt).toLocaleString() },
           { label: "Last updated", value: new Date(contact.updatedAt).toLocaleString() },

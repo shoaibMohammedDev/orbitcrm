@@ -2,6 +2,7 @@ import { Inject, Injectable, type OnModuleDestroy } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Queue } from "bullmq";
 
+import { closeWithTimeout } from "./close";
 import { redisConnectionOptions } from "./redis-connection";
 import {
   WEBHOOK_DELIVERY_JOB_NAME,
@@ -31,6 +32,7 @@ export class WebhookDeliveryQueue implements OnModuleDestroy {
   }
 
   async onModuleDestroy(): Promise<void> {
-    await this.queue.close();
+    await closeWithTimeout(() => this.queue.close());
+    await closeWithTimeout(() => this.queue.disconnect());
   }
 }

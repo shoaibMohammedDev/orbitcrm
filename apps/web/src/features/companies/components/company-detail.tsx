@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
-import type { CompanyDto } from "@orbitcrm/contracts";
+import type { CompanyDto, ContactDto, DealDto } from "@orbitcrm/contracts";
 import {
   Alert,
   Button,
@@ -15,10 +15,14 @@ import {
   Skeleton,
 } from "@orbitcrm/ui";
 
+import { ActivityTimeline } from "@/features/crm/components/activity-timeline";
+import { type RecordLink, RelatedRecords } from "@/features/crm/components/record-fields";
 import { API_BASE_URL } from "@/lib/api-base-url";
+import { fetchList } from "@/lib/pagination";
 
 export function CompanyDetail({ canManage, id }: { canManage: boolean; id: string }) {
   const [company, setCompany] = useState<CompanyDto | null>(null);
+  const [related, setRelated] = useState<RecordLink[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -41,6 +45,22 @@ export function CompanyDetail({ canManage, id }: { canManage: boolean; id: strin
       setDomain(data.domain ?? "");
       setPhone(data.phone ?? "");
       setError(null);
+
+      const [contacts, deals] = await Promise.all([
+        fetchList<ContactDto>("/contacts", { pageSize: 100 }),
+        fetchList<DealDto>("/deals", { pageSize: 100 }),
+      ]);
+      setRelated([
+        ...contacts.items
+          .filter((contact) => contact.companyId === data.id)
+          .map((contact) => ({
+            href: `/contacts/${contact.id}`,
+            label: `Contact · ${contact.name}`,
+          })),
+        ...deals.items
+          .filter((deal) => deal.companyId === data.id)
+          .map((deal) => ({ href: `/deals/${deal.id}`, label: `Deal · ${deal.title}` })),
+      ]);
     } catch {
       setError("Could not load this company.");
     } finally {
@@ -152,6 +172,13 @@ export function CompanyDetail({ canManage, id }: { canManage: boolean; id: strin
           </CardContent>
         </Card>
       ) : null}
+      <RelatedRecords links={related} title="Related contacts and deals" />
+      <ActivityTimeline
+        canManage={canManage}
+        entityId={company.id}
+        entityLabel={company.name}
+        linkField="companyId"
+      />
       <Link className="mt-6 inline-block text-brand-700 hover:underline" href="/companies">
         Back to companies
       </Link>

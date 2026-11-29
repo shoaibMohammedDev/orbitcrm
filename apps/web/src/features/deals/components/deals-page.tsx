@@ -301,7 +301,9 @@ export function DealsPage({
               ) : undefined
             }
             description={
-              term || list.status ? "No deals match your filters." : "Add your first deal to get started."
+              term || list.status
+                ? "No deals match your filters."
+                : "Add your first deal to get started."
             }
             title={term || list.status ? "No matching deals" : "No deals"}
           />
@@ -322,10 +324,7 @@ export function DealsPage({
                   {visible.map((deal) => (
                     <TableRow key={deal.id}>
                       <TableCell className="font-medium">
-                        <Link
-                          className="text-brand-700 hover:underline"
-                          href={`/deals/${deal.id}`}
-                        >
+                        <Link className="text-brand-700 hover:underline" href={`/deals/${deal.id}`}>
                           {deal.title}
                         </Link>
                       </TableCell>

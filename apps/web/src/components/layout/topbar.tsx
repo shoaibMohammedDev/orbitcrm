@@ -3,54 +3,56 @@
 import { Bell, Menu, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import type { AuthUser, NotificationDto } from "@orbitcrm/contracts";
 import { Badge, Breadcrumb, Button } from "@orbitcrm/ui";
 
 import { SearchBox } from "@/features/search/components/search-box";
 import { API_BASE_URL } from "@/lib/api-base-url";
+import { normalizePaginated } from "@/lib/pagination";
 
 import { buildBreadcrumbs } from "./navigation";
 import { UserMenu } from "./user-menu";
 
 type TopbarProps = {
   onOpenMobileNav: () => void;
+  onOpenSearch: () => void;
   user: AuthUser;
 };
 
-export function Topbar({ onOpenMobileNav, user }: TopbarProps) {
+export function Topbar({ onOpenMobileNav, onOpenSearch, user }: TopbarProps) {
   const pathname = usePathname();
   const [unreadCount, setUnreadCount] = useState(0);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 
-  useEffect(() => {
-    let active = true;
+  const loadUnreadCount = useCallback(async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/notifications`, {
+        credentials: "include",
+      });
 
-    void (async () => {
-      try {
-        const response = await fetch(`${API_BASE_URL}/notifications`, {
-          credentials: "include",
-        });
-
-        if (!response.ok) {
-          return;
-        }
-
-        const notifications = (await response.json()) as NotificationDto[];
-
-        if (active) {
-          setUnreadCount(notifications.filter((item) => item.readAt === null).length);
-        }
-      } catch {
-        setUnreadCount(0);
+      if (!response.ok) {
+        return;
       }
-    })();
+
+      const notifications = normalizePaginated<NotificationDto>(await response.json()).items;
+      setUnreadCount(notifications.filter((item) => item.readAt === null).length);
+    } catch {
+      setUnreadCount(0);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadUnreadCount();
+
+    const handleChange = () => void loadUnreadCount();
+    window.addEventListener("orbitcrm:notifications-changed", handleChange);
 
     return () => {
-      active = false;
+      window.removeEventListener("orbitcrm:notifications-changed", handleChange);
     };
-  }, []);
+  }, [loadUnreadCount]);
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
@@ -72,6 +74,16 @@ export function Topbar({ onOpenMobileNav, user }: TopbarProps) {
         <div className="hidden w-48 md:block lg:w-64">
           <SearchBox />
         </div>
+
+        <Button
+          aria-label="Open command palette"
+          className="hidden gap-2 md:inline-flex"
+          onClick={onOpenSearch}
+          variant="secondary"
+        >
+          <Search aria-hidden="true" className="size-4" />
+          <span className="text-xs text-slate-500">⌘K</span>
+        </Button>
 
         <Button
           aria-expanded={mobileSearchOpen}

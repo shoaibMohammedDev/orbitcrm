@@ -115,7 +115,13 @@ describe("webhook signatures", () => {
       }),
     ).toBe(false);
     expect(
-      verifyWebhookSignature({ now: NOW, rawBody: BODY, secret: SECRET, signature: null, timestamp }),
+      verifyWebhookSignature({
+        now: NOW,
+        rawBody: BODY,
+        secret: SECRET,
+        signature: null,
+        timestamp,
+      }),
     ).toBe(false);
   });
 

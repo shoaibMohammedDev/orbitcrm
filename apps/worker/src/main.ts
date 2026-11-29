@@ -4,14 +4,6 @@ import { loadWorkerEnv } from "./config/env";
 import { parseBullMQConnection } from "./infrastructure/bullmq.connection";
 import { WorkerModule } from "./worker.module";
 
-/*
- * The worker boots a bare Nest application context: no queue workers are registered and no
- * listeners are started. The Redis URL is parsed for the startup log only; this scaffold opens
- * no queue connection.
- *
- * When real BullMQ workers are registered, each one must be closed (`worker.close()`) before the
- * Nest context is closed, so in-flight jobs drain and queue connections are released first.
- */
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.createApplicationContext(WorkerModule);
   app.enableShutdownHooks();

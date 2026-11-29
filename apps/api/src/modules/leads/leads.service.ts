@@ -44,10 +44,7 @@ export class LeadsService {
     @Inject(WorkspaceRelationChecks) private readonly relations: WorkspaceRelationChecks,
   ) {}
 
-  async list(
-    workspaceId: string,
-    query: CrmListQuery = {},
-  ): Promise<PaginatedResponse<LeadDto>> {
+  async list(workspaceId: string, query: CrmListQuery = {}): Promise<PaginatedResponse<LeadDto>> {
     const { page, pageSize, skip, take } = resolvePagination(query);
     const where = this.whereFor(workspaceId, query);
     const sort = parseSort(query.sort, LEAD_SORT_FIELDS, {
@@ -76,11 +73,7 @@ export class LeadsService {
     return toLeadDto(record);
   }
 
-  async create(
-    workspaceId: string,
-    userId: string,
-    input: CreateLeadInput,
-  ): Promise<LeadDto> {
+  async create(workspaceId: string, userId: string, input: CreateLeadInput): Promise<LeadDto> {
     const record = await this.prisma.lead.create({
       data: scopedCreate(workspaceId, {
         createdById: userId,
@@ -353,7 +346,10 @@ export class LeadsService {
       lead.ownerId,
       lead.createdAt.toISOString(),
     ]);
-    return toCsv(["Id", "Name", "Email", "Phone", "Status", "Source", "OwnerId", "CreatedAt"], rows);
+    return toCsv(
+      ["Id", "Name", "Email", "Phone", "Status", "Source", "OwnerId", "CreatedAt"],
+      rows,
+    );
   }
 
   private whereFor(workspaceId: string, query: CrmListQuery): Prisma.LeadWhereInput {

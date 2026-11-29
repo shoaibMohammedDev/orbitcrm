@@ -13,7 +13,13 @@ export type RecordLink = {
   label: string;
 };
 
-export function RecordFields({ fields, title = "Details" }: { fields: RecordField[]; title?: string }) {
+export function RecordFields({
+  fields,
+  title = "Details",
+}: {
+  fields: RecordField[];
+  title?: string;
+}) {
   return (
     <Card className="mt-6">
       <CardHeader>

@@ -251,10 +251,7 @@ export function LeadsPage({
                   {visible.map((lead) => (
                     <TableRow key={lead.id}>
                       <TableCell className="font-medium">
-                        <Link
-                          className="text-brand-700 hover:underline"
-                          href={`/leads/${lead.id}`}
-                        >
+                        <Link className="text-brand-700 hover:underline" href={`/leads/${lead.id}`}>
                           {lead.name}
                         </Link>
                       </TableCell>

@@ -2,7 +2,7 @@
  * Tenant isolation is enforced in application code, not by the database. These helpers are
  * the single point where a workspace scope is attached to a Prisma filter or create payload.
  * Callers must apply them deliberately: there is no global query guard and no row-level
- * security. See ADR 0002 in docs/10-decisions.
+ * security.
  */
 
 /**

@@ -11,14 +11,18 @@ import { TokenCipher } from "../../common/security/token-cipher";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { scopedCreate, scopedWhere } from "../../infrastructure/database/workspace-scope";
 import { WebhookDeliveryQueue } from "../../infrastructure/queue/webhook-delivery.queue";
-import { webhookSignatureHeaders } from "./webhook-signature";
+import {
+  WEBHOOK_SIGNATURE_HEADER,
+  verifyWebhookSignature,
+  webhookSignatureHeaders,
+} from "./webhook-signature";
 
 @Injectable()
 export class IntegrationsService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(TokenCipher) private readonly cipher: TokenCipher,
-    @Inject(WebhookDeliveryQueue) private readonly deliveries: WebhookDeliveryQueue,
+    @Inject(WebhookDeliveryQueue) private readonly deliveryQueue: WebhookDeliveryQueue,
   ) {}
 
   async list(workspaceId: string): Promise<IntegrationDto[]> {
@@ -68,14 +72,25 @@ export class IntegrationsService {
 
     try {
       const secret = integration.tokenCipher ? this.cipher.decrypt(integration.tokenCipher) : "";
-      await this.deliveries.enqueue({
+      const signatureHeaders = webhookSignatureHeaders(secret, timestamp, body);
+      if (
+        !verifyWebhookSignature({
+          secret,
+          signature: signatureHeaders[WEBHOOK_SIGNATURE_HEADER],
+          timestamp,
+          rawBody: body,
+        })
+      ) {
+        throw new Error("Webhook signature could not be verified");
+      }
+      await this.deliveryQueue.enqueue({
         attempt: 1,
         body,
         deliveryId: delivery.id,
         event,
         headers: {
           "Content-Type": "application/json",
-          ...webhookSignatureHeaders(secret, timestamp, body),
+          ...signatureHeaders,
         },
         integrationId: id,
         url: integration.webhookUrl,
@@ -125,8 +140,6 @@ export class IntegrationsService {
     ) {
       throw new BadRequestException("Webhook URL must use HTTPS");
     }
-    // WARNING: The hostname is checked before DNS resolution; a public name resolving to a
-    // private address is not detected here.
     const host = url.hostname.toLowerCase();
     if (
       host === "localhost" ||
