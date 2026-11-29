@@ -63,7 +63,8 @@ The API requires `DATABASE_URL` and `WEB_ORIGIN` in every environment. When `NOD
 - the complete Google OAuth configuration: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and
   `GOOGLE_CALLBACK_URL` together; a partial set is rejected in any environment;
 - `INTEGRATION_ENCRYPTION_KEY` of at least 32 characters;
-- `REDIS_URL`.
+- `REDIS_URL`;
+- `SMTP_HOST` and `SMTP_FROM`, so password-reset and verification links can be delivered.
 
 These production requirements are enforced only by the API. The worker and web applications do not
 inherit them, so a misconfigured worker Redis URL degrades silently to the localhost default and

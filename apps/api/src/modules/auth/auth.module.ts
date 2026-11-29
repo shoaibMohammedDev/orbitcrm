@@ -3,25 +3,33 @@ import { Module } from "@nestjs/common";
 import { PermissionsGuard } from "../../common/authorization/guards/permissions.guard";
 import { SessionAuthGuard } from "../../common/auth/session-auth.guard";
 import { AccountService } from "./account.service";
+import { AuthAuditService } from "./auth-audit.service";
+import { AuthTokenService } from "./auth-token.service";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
 import { GoogleOAuthClient } from "./google/google-oauth.client";
+import { MfaService } from "./mfa/mfa.service";
+import { TotpService } from "./mfa/totp.service";
 import { OAuthTransactionService } from "./oauth-transaction.service";
 import { PasswordService } from "./password.service";
 import { SessionService } from "./session.service";
 
 @Module({
   controllers: [AuthController],
-  exports: [PasswordService, SessionService],
+  exports: [AuthAuditService, PasswordService, SessionService],
   providers: [
     AccountService,
+    AuthAuditService,
     AuthService,
+    AuthTokenService,
     GoogleOAuthClient,
+    MfaService,
     OAuthTransactionService,
     PasswordService,
     PermissionsGuard,
     SessionAuthGuard,
     SessionService,
+    TotpService,
   ],
 })
 export class AuthModule {}

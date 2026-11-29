@@ -19,18 +19,19 @@ prefix. Both are marked `@Public`, so neither requires a session.
 | Endpoint                   | Kind      | Behavior                                                                                                              |
 | -------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
 | `GET /api/v1/health`       | Liveness  | Returns `{ status: "ok", uptime }`, where `uptime` is the process uptime in seconds. It performs no dependency check. |
-| `GET /api/v1/health/ready` | Readiness | Runs `SELECT 1` through `PrismaService` and returns `{ status: "ok" }` on success.                                    |
+| `GET /api/v1/health/ready` | Readiness | Checks PostgreSQL and Redis and returns 503 when either is degraded.                                                  |
+| `GET /api/v1/metrics`      | Metrics   | Prometheus exposition with request counts, request duration histograms, and Node.js process metrics.                  |
 
-Readiness checks PostgreSQL only. It does not check Redis, even though the API requires `REDIS_URL`
-in production. Both endpoints return their success payload directly; a failed readiness query
-propagates as an error rather than returning a structured degraded status.
+Every response carries an `X-Request-Id` header, which is also attached to audit events as their
+correlation identifier. `/metrics` is public and must be restricted at the edge if scraped data is
+sensitive; it exposes no user identifiers or tokens.
 
 ## Audit events
 
 The API records domain activity as `AuditEvent` rows. `AuditService.emit` persists an append-only
 event with an action, actor, resource, workspace, classification, optional correlation identifier,
-and redacted metadata. Sensitive metadata keys are replaced with `[REDACTED]` before writing;
-redaction is single-level and best-effort, as documented in
+and redacted metadata. Sensitive metadata keys are replaced with `[REDACTED]` recursively before
+writing, as documented in
 [Secrets and environment handling](../05-security/secrets.md). The `AuditEvent` entity and its
 tenancy are owned by the [Data model](../04-data-and-api/model.md).
 
@@ -41,20 +42,14 @@ monitoring or alerting facility.
 
 ## Application logging
 
-The only application logging in use is Nest's built-in `Logger`, instantiated in exactly two places:
-`EmailService` and `AuthController`.
-
-The API declares `pino`, `pino-http`, and `nestjs-pino` as dependencies, and the worker declares
-`pino`; `LOG_LEVEL` appears in [`.env.example`](../../.env.example). However, no `LoggerModule` is
-imported and no `useLogger` call is wired into either application. These packages and the variable
-are therefore declared but unused: the system produces no structured logs and emits no request
-identifiers.
+The API uses `nestjs-pino` for structured JSON logging with request IDs and `LOG_LEVEL`. Sensitive
+headers and password/token fields are redacted. OAuth failures are logged by error code and intent;
+tokens, cookies, and provider codes are never logged.
 
 ## Not present
 
 The repository currently has none of the following:
 
-- metrics collection or exposition;
 - distributed tracing;
 - alerting or on-call routing;
 - error tracking or crash reporting;

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { isStrongPassword } from "./password";
+
 const MAX_REDIRECT_PATH_LENGTH = 512;
 const DEFAULT_REDIRECT_PATH = "/dashboard";
 
@@ -53,11 +55,21 @@ export const PASSWORD_MAX_LENGTH = 128;
 const emailSchema = z.string().trim().toLowerCase().email().max(320);
 const passwordSchema = z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH);
 
-export const registerSchema = z.object({
-  email: emailSchema,
-  name: z.string().trim().min(1).max(200),
-  password: passwordSchema,
-});
+export const registerSchema = z
+  .object({
+    email: emailSchema,
+    name: z.string().trim().min(1).max(200),
+    password: passwordSchema,
+  })
+  .superRefine((value, context) => {
+    if (!isStrongPassword(value.password, [value.email, value.name])) {
+      context.addIssue({
+        code: "custom",
+        message: "Choose a password that is harder to guess.",
+        path: ["password"],
+      });
+    }
+  });
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 
@@ -67,6 +79,70 @@ export const loginSchema = z.object({
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+    newPassword: passwordSchema,
+  })
+  .superRefine((value, context) => {
+    if (!isStrongPassword(value.newPassword)) {
+      context.addIssue({
+        code: "custom",
+        message: "Choose a password that is harder to guess.",
+        path: ["newPassword"],
+      });
+    }
+  });
+
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
+export const deleteAccountSchema = z.object({
+  password: z.string().max(PASSWORD_MAX_LENGTH).optional(),
+});
+
+export const forgotPasswordSchema = z.object({
+  email: emailSchema,
+});
+
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+export const resetPasswordSchema = z
+  .object({
+    password: passwordSchema,
+    token: z.string().min(20).max(512),
+  })
+  .superRefine((value, context) => {
+    if (!isStrongPassword(value.password)) {
+      context.addIssue({
+        code: "custom",
+        message: "Choose a password that is harder to guess.",
+        path: ["password"],
+      });
+    }
+  });
+
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
+export const verificationTokenSchema = z.string().min(20).max(512);
+
+const authenticatorCodeSchema = z.string().regex(/^\d{6}$/);
+
+export const mfaCodeSchema = z.object({
+  code: authenticatorCodeSchema,
+});
+
+export const mfaVerifySchema = z
+  .object({
+    challenge: z.string().min(20).max(512),
+    code: authenticatorCodeSchema.optional(),
+    recoveryCode: z.string().trim().min(8).max(64).optional(),
+  })
+  .refine((value) => Boolean(value.code || value.recoveryCode), {
+    message: "Provide an authenticator code or a recovery code",
+  });
+
+export type MfaVerifyInput = z.infer<typeof mfaVerifySchema>;
 
 export const updateProfileSchema = z.object({
   name: z.string().trim().min(1).max(200),

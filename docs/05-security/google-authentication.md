@@ -23,7 +23,8 @@ API creates its own opaque session.
 
 1. Create an OAuth client of type **Web application** in Google Cloud Console.
 2. Add the exact authorized redirect URI:
-   `http://localhost:3001/api/v1/auth/google/callback` for local development.
+   `http://localhost:3000/api/v1/auth/google/callback` for local development. The browser starts
+   and finishes OAuth on the web host; the web app rewrites `/api/v1` to the API.
 3. Put the generated client ID and secret in `.env`. Do not commit `.env`.
 4. Keep `GOOGLE_CALLBACK_URL` identical to the URI registered in Google Cloud Console.
 5. Add the production HTTPS callback URI when deploying; update the environment values
@@ -113,6 +114,20 @@ pnpm db:migrate  # local development with migration creation
 
 The auth tables are `users`, `oauth_identities`, `sessions`, `workspaces`, and
 `workspace_memberships`.
+
+## Diagnostics
+
+OAuth failures redirect to `/login?error=<code>` and are logged with the error code and intent only;
+tokens, codes, state and cookies are never logged. Useful causes:
+
+| Symptom                   | Likely cause                                                                                    |
+| ------------------------- | ----------------------------------------------------------------------------------------------- |
+| `google_not_configured`   | One or more `GOOGLE_*` variables missing; all three must be present together.                   |
+| `oauth_failed`            | Wrong client secret or callback URI, expired code, rate limit, or upstream Google failure.      |
+| `invalid_oauth_state`     | State expired (>10 minutes) or the API restarted with a different `INTEGRATION_ENCRYPTION_KEY`. |
+| `invalid_google_identity` | Unverified Google email, mismatched nonce, or ID token audience mismatch.                       |
+| `account_link_required`   | An account already uses this email; sign in and link from account security.                     |
+| Signed out after callback | Callback registered on the API host instead of the web host, so the cookie is set elsewhere.    |
 
 ## Verification
 

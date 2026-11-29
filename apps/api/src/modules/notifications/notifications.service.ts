@@ -3,6 +3,7 @@ import type { NotificationDto } from "@orbitcrm/contracts";
 import type { Notification } from "@orbitcrm/database";
 
 import { EmailService } from "../../common/email/email.service";
+import { boundedTake } from "../../common/pagination";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { scopedWhere } from "../../infrastructure/database/workspace-scope";
 
@@ -16,6 +17,7 @@ export class NotificationsService {
   async list(workspaceId: string, userId: string): Promise<NotificationDto[]> {
     const records = await this.prisma.notification.findMany({
       orderBy: { createdAt: "desc" },
+      take: boundedTake(),
       where: scopedWhere(workspaceId, { userId }),
     });
     return records.map(toDto);

@@ -1,14 +1,20 @@
 export const AUTH_ERROR_CODES = [
   "account_link_required",
   "email_already_registered",
+  "email_delivery_failed",
+  "email_not_configured",
   "google_not_configured",
   "invalid_credentials",
   "invalid_google_identity",
   "invalid_oauth_state",
   "invalid_registration",
+  "invalid_reset_token",
+  "invalid_verification_token",
   "link_conflict",
   "link_email_mismatch",
   "link_requires_sign_in",
+  "mfa_invalid_code",
+  "mfa_required",
   "oauth_failed",
   "password_auth_failed",
   "session_expired",
@@ -33,6 +39,7 @@ export type WorkspaceRole = (typeof WORKSPACE_ROLES)[number];
 export interface AuthUser {
   avatarUrl: string | null;
   email: string;
+  emailVerifiedAt?: string | null;
   id: string;
   name: string | null;
 }
@@ -57,9 +64,39 @@ export interface PasswordAuthResponse extends AuthSession {
   redirectPath: string;
 }
 
+export interface MfaChallengeResponse {
+  challenge: string;
+  mfaRequired: true;
+}
+
+export interface MfaEnrollmentResponse {
+  otpauthUri: string;
+  secret: string;
+}
+
+export interface MfaConfirmationResponse {
+  recoveryCodes: string[];
+}
+
 export interface PasswordAuthFailure {
   code: AuthErrorCode;
   message: string;
+}
+
+export interface AuthMessageResponse {
+  message: string;
+}
+
+export interface AccountExport {
+  exportedAt: string;
+  memberships: Array<{ joinedAt: string; role: WorkspaceRole; workspaceId: string }>;
+  preferences: {
+    emailNotifications: boolean;
+    locale: string | null;
+    timezone: string | null;
+  } | null;
+  sessions: Array<{ createdAt: string; expiresAt: string; ipAddress: string | null }>;
+  user: AuthUser;
 }
 
 export interface AccountSessionDto {

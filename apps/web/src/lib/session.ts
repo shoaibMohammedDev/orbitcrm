@@ -1,4 +1,4 @@
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import type { AuthSession, AuthWorkspace } from "@orbitcrm/contracts";
@@ -11,21 +11,13 @@ export interface ActiveAuthSession extends AuthSession {
 
 export async function getSession(): Promise<AuthSession | null> {
   const cookieStore = await cookies();
-  const headerStore = await headers();
-  const host = headerStore.get("x-forwarded-host") ?? headerStore.get("host");
-  const protocol = headerStore.get("x-forwarded-proto") ?? "https";
-  const origin = process.env.NEXT_PUBLIC_SITE_URL
-    ? process.env.NEXT_PUBLIC_SITE_URL.replace(/\/+$/, "")
-    : host
-      ? `${protocol}://${host}`
-      : undefined;
 
   try {
     /*
      * Session reads are server-side and must be fresh on every request, so the
      * fetch uses no-store; a 15 s timeout covers a cold API start.
      */
-    const response = await fetch(serverApiUrl("/auth/session", origin), {
+    const response = await fetch(serverApiUrl("/auth/session"), {
       cache: "no-store",
       headers: { cookie: cookieStore.toString() },
       signal: AbortSignal.timeout(15_000),

@@ -37,20 +37,32 @@ export class EmailService {
     return this.transporter !== null;
   }
 
-  async send(to: string, subject: string, text: string): Promise<void> {
+  async send(to: string, subject: string, text: string, html?: string): Promise<void> {
     if (!this.transporter) {
       this.logger.warn("SMTP is not configured; email skipped");
       return;
     }
 
-    await this.transporter.sendMail({ from: this.from, subject, text, to });
+    await this.transporter.sendMail({
+      from: this.from,
+      ...(html ? { html } : {}),
+      subject,
+      text,
+      to,
+    });
   }
 
-  async sendRequired(to: string, subject: string, text: string): Promise<void> {
+  async sendRequired(to: string, subject: string, text: string, html?: string): Promise<void> {
     if (!this.transporter) {
       throw new Error("SMTP is not configured");
     }
 
-    await this.transporter.sendMail({ from: this.from, subject, text, to });
+    await this.transporter.sendMail({
+      from: this.from,
+      ...(html ? { html } : {}),
+      subject,
+      text,
+      to,
+    });
   }
 }

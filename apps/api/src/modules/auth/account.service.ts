@@ -179,6 +179,31 @@ export class AccountService {
     });
   }
 
+  async findUserForVerification(email: string): Promise<{
+    email: string;
+    emailVerifiedAt: Date | null;
+    id: string;
+  } | null> {
+    return this.prisma.user.findUnique({
+      where: { email },
+      select: { email: true, emailVerifiedAt: true, id: true },
+    });
+  }
+
+  async setPasswordHash(userId: string, passwordHash: string): Promise<void> {
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash },
+    });
+  }
+
+  async markEmailVerified(userId: string): Promise<void> {
+    await this.prisma.user.updateMany({
+      where: { emailVerifiedAt: null, id: userId },
+      data: { emailVerifiedAt: new Date() },
+    });
+  }
+
   async linkGoogleIdentity(userId: string, profile: GoogleIdentityProfile): Promise<void> {
     const existingIdentity = await this.prisma.oAuthIdentity.findUnique({
       where: {

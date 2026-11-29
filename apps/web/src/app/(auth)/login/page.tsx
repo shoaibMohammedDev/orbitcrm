@@ -29,6 +29,21 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
       <CredentialsForm mode="login" />
 
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+        <Link
+          className="font-medium text-brand-700 underline-offset-4 hover:underline"
+          href="/forgot-password"
+        >
+          Forgot your password?
+        </Link>
+        <Link
+          className="font-medium text-brand-700 underline-offset-4 hover:underline"
+          href="/verify-email"
+        >
+          Verify your email
+        </Link>
+      </div>
+
       <p className="mt-6 border-t border-slate-100 pt-5 text-sm text-slate-600">
         New to OrbitCRM?{" "}
         <Link

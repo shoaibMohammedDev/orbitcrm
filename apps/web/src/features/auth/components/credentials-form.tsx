@@ -1,10 +1,16 @@
 "use client";
 
+import { Eye, EyeOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import type { PasswordAuthFailure, PasswordAuthResponse } from "@orbitcrm/contracts";
+import type {
+  MfaChallengeResponse,
+  PasswordAuthFailure,
+  PasswordAuthResponse,
+} from "@orbitcrm/contracts";
 import { Alert, Button, FormField, Input } from "@orbitcrm/ui";
+import { loginSchema, passwordScore, registerSchema } from "@orbitcrm/validation";
 
 import { API_BASE_URL } from "@/lib/api-base-url";
 
@@ -12,32 +18,73 @@ type CredentialsFormProps = {
   mode: "login" | "register";
 };
 
+type FieldErrors = {
+  confirmPassword?: string;
+  email?: string;
+  name?: string;
+  password?: string;
+};
+
 export function CredentialsForm({ mode }: CredentialsFormProps) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [showPassword, setShowPassword] = useState(false);
+  const [passwordValue, setPasswordValue] = useState("");
 
   const isRegister = mode === "register";
+  const strengthLabels = ["very weak", "weak", "fair", "strong", "very strong"] as const;
+  const passwordHint =
+    isRegister && passwordValue
+      ? `Password strength: ${strengthLabels[passwordScore(passwordValue)] ?? "very weak"}.`
+      : isRegister
+        ? "Use at least 8 characters."
+        : undefined;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const formData = new FormData(event.currentTarget);
-    const payload: Record<string, string> = {
+    const candidate = {
       email: String(formData.get("email") ?? ""),
+      name: isRegister ? String(formData.get("name") ?? "") : undefined,
       password: String(formData.get("password") ?? ""),
     };
+    const parsed = isRegister
+      ? registerSchema.safeParse(candidate)
+      : loginSchema.safeParse(candidate);
 
-    if (isRegister) {
-      payload.name = String(formData.get("name") ?? "");
+    if (!parsed.success) {
+      const nextErrors: FieldErrors = {};
+
+      for (const issue of parsed.error.issues) {
+        const field = issue.path[0];
+
+        if (
+          typeof field === "string" &&
+          (field === "email" || field === "name" || field === "password")
+        ) {
+          nextErrors[field] ??= issue.message;
+        }
+      }
+
+      setFieldErrors(nextErrors);
+      return;
     }
 
+    if (isRegister && String(formData.get("confirmPassword") ?? "") !== candidate.password) {
+      setFieldErrors({ confirmPassword: "The passwords do not match." });
+      return;
+    }
+
+    setFieldErrors({});
     setPending(true);
     setError(null);
 
     try {
       const response = await fetch(`${API_BASE_URL}/auth/${mode}`, {
-        body: JSON.stringify(payload),
+        body: JSON.stringify(parsed.data),
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         method: "POST",
@@ -45,8 +92,21 @@ export function CredentialsForm({ mode }: CredentialsFormProps) {
       const data: unknown = await response.json().catch(() => null);
 
       if (!response.ok) {
-        const failure = data as PasswordAuthFailure | null;
-        setError(failure?.message ?? "Something went wrong. Please try again.");
+        setError(
+          (data as PasswordAuthFailure | null)?.message ??
+            "Something went wrong. Please try again.",
+        );
+        return;
+      }
+
+      if (
+        data &&
+        typeof data === "object" &&
+        "mfaRequired" in data &&
+        (data as MfaChallengeResponse).mfaRequired === true
+      ) {
+        const challenge = (data as MfaChallengeResponse).challenge;
+        router.replace(`/mfa?challenge=${encodeURIComponent(challenge)}`);
         return;
       }
 
@@ -61,7 +121,7 @@ export function CredentialsForm({ mode }: CredentialsFormProps) {
   }
 
   return (
-    <form className="space-y-4" onSubmit={handleSubmit}>
+    <form className="space-y-4" noValidate onSubmit={handleSubmit}>
       {error ? (
         <Alert className="mb-4" role="alert" variant="danger">
           {error}
@@ -69,8 +129,9 @@ export function CredentialsForm({ mode }: CredentialsFormProps) {
       ) : null}
 
       {isRegister ? (
-        <FormField htmlFor="register-name" label="Full name" required>
+        <FormField error={fieldErrors.name} htmlFor="register-name" label="Full name" required>
           <Input
+            aria-invalid={Boolean(fieldErrors.name)}
             autoComplete="name"
             id="register-name"
             maxLength={200}
@@ -81,8 +142,9 @@ export function CredentialsForm({ mode }: CredentialsFormProps) {
         </FormField>
       ) : null}
 
-      <FormField htmlFor={`${mode}-email`} label="Work email" required>
+      <FormField error={fieldErrors.email} htmlFor={`${mode}-email`} label="Work email" required>
         <Input
+          aria-invalid={Boolean(fieldErrors.email)}
           autoComplete="email"
           id={`${mode}-email`}
           maxLength={320}
@@ -94,23 +156,71 @@ export function CredentialsForm({ mode }: CredentialsFormProps) {
       </FormField>
 
       <FormField
-        {...(isRegister ? { hint: "Use at least 8 characters." } : {})}
+        error={fieldErrors.password}
+        hint={passwordHint}
         htmlFor={`${mode}-password`}
         label="Password"
         required
       >
-        <Input
-          {...(isRegister ? { "aria-describedby": `${mode}-password-hint` } : {})}
-          autoComplete={isRegister ? "new-password" : "current-password"}
-          id={`${mode}-password`}
-          maxLength={128}
-          minLength={isRegister ? 8 : undefined}
-          name="password"
-          placeholder={isRegister ? "Create a password" : "Your password"}
-          required
-          type="password"
-        />
+        <div className="relative">
+          <Input
+            aria-describedby={
+              [
+                passwordHint ? `${mode}-password-hint` : undefined,
+                fieldErrors.password ? `${mode}-password-error` : undefined,
+              ]
+                .filter(Boolean)
+                .join(" ") || undefined
+            }
+            aria-invalid={Boolean(fieldErrors.password)}
+            autoComplete={isRegister ? "new-password" : "current-password"}
+            className="pr-10"
+            id={`${mode}-password`}
+            maxLength={128}
+            minLength={isRegister ? 8 : undefined}
+            name="password"
+            onChange={(event) => setPasswordValue(event.target.value)}
+            placeholder={isRegister ? "Create a password" : "Your password"}
+            required
+            type={showPassword ? "text" : "password"}
+          />
+          <button
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-slate-500 hover:text-slate-700"
+            onClick={() => setShowPassword((visible) => !visible)}
+            type="button"
+          >
+            {showPassword ? (
+              <EyeOff aria-hidden="true" className="size-4" />
+            ) : (
+              <Eye aria-hidden="true" className="size-4" />
+            )}
+          </button>
+        </div>
       </FormField>
+
+      {isRegister ? (
+        <FormField
+          error={fieldErrors.confirmPassword}
+          htmlFor="register-confirm-password"
+          label="Confirm password"
+          required
+        >
+          <Input
+            aria-describedby={
+              fieldErrors.confirmPassword ? "register-confirm-password-error" : undefined
+            }
+            aria-invalid={Boolean(fieldErrors.confirmPassword)}
+            autoComplete="new-password"
+            id="register-confirm-password"
+            maxLength={128}
+            name="confirmPassword"
+            placeholder="Repeat your password"
+            required
+            type={showPassword ? "text" : "password"}
+          />
+        </FormField>
+      ) : null}
 
       <Button className="w-full" disabled={pending} size="lg" type="submit">
         {pending

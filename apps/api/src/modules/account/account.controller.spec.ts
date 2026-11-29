@@ -35,6 +35,7 @@ describe("AccountController", () => {
     controller = new AccountController(
       account as unknown as AccountService,
       sessions as unknown as SessionService,
+      { get: jest.fn(), getOrThrow: jest.fn() } as never,
     );
   });
 

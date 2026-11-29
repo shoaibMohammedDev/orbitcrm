@@ -18,13 +18,19 @@ import {
 import { type Prisma, WorkspaceRole as PrismaWorkspaceRole } from "@orbitcrm/database";
 
 import { PrismaService } from "../../infrastructure/database/prisma.service";
+import { AuditService } from "../../common/audit/audit.service";
+import { SessionService } from "../auth/session.service";
 import { toApplicationRole } from "../../common/authorization/roles";
 import { requireWorkspaceContext } from "../../common/tenancy/workspace-context";
 import type { AuthenticatedSession } from "../../common/auth/authenticated-session";
 
 @Injectable()
 export class WorkspacesService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(AuditService) private readonly audit: AuditService,
+  ) {}
 
   async listWorkspaces(userId: string): Promise<WorkspaceDto[]> {
     const memberships = await this.prisma.workspaceMembership.findMany({
@@ -272,6 +278,18 @@ export class WorkspacesService {
       include: { user: true },
     });
 
+    // Privilege changes invalidate the target's sessions so cached permissions cannot persist.
+    await this.sessions.revokeAllForUser(updated.userId);
+    this.auditEvent({
+      action: "workspace.role_changed",
+      actorId: session.user.id,
+      classification: "SECURITY",
+      metadata: { from: toApplicationRole(targetMembership.role), to: newRole },
+      resourceId: updated.userId,
+      resourceType: "workspace_member",
+      workspaceId,
+    });
+
     return {
       avatarUrl: updated.user.avatarUrl,
       email: updated.user.email,
@@ -329,6 +347,20 @@ export class WorkspacesService {
     await this.prisma.workspaceMembership.delete({
       where: { id: targetMembership.id },
     });
+
+    await this.sessions.revokeAllForUser(targetUserId);
+    this.auditEvent({
+      action: "workspace.member_removed",
+      actorId: session.user.id,
+      classification: "SECURITY",
+      resourceId: targetUserId,
+      resourceType: "workspace_member",
+      workspaceId,
+    });
+  }
+
+  private auditEvent(input: Parameters<AuditService["emit"]>[0]): void {
+    void this.audit.emit(input).catch(() => undefined);
   }
 
   private assertRoleChange(

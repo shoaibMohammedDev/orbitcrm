@@ -12,6 +12,12 @@ enum AuthProvider {
   GOOGLE
 }
 
+enum AuthTokenType {
+  PASSWORD_RESET
+  EMAIL_VERIFICATION
+  MFA_CHALLENGE
+}
+
 /// Application roles are OWNER through VIEWER. MEMBER is retained for compatibility with
 /// existing database values and is translated to VIEWER at runtime. See ADR 0001.
 enum WorkspaceRole {
@@ -58,6 +64,9 @@ model User {
 
   identities      OAuthIdentity[]
   sessions        Session[]
+  authTokens      AuthToken[]
+  mfaFactors      MfaFactor[]
+  mfaRecoveryCodes MfaRecoveryCode[]
   memberships     WorkspaceMembership[]
   sentInvitations WorkspaceInvitation[] @relation("InvitationsSent")
 
@@ -120,6 +129,51 @@ model Session {
   @@index([userId])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+/// One TOTP factor per user. The shared secret is encrypted with the integration key.
+model MfaFactor {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  secret      String    @db.Text
+  confirmedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId])
+  @@map("mfa_factors")
+}
+
+/// Single-use backup codes for MFA recovery. Only SHA-256 hashes are stored.
+model MfaRecoveryCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  codeHash  String    @unique @db.VarChar(64)
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("mfa_recovery_codes")
+}
+
+/// Single-use email links and MFA challenges. Only the SHA-256 hash is persisted.
+model AuthToken {
+  id        String         @id @default(uuid()) @db.Uuid
+  userId    String         @db.Uuid
+  type      AuthTokenType
+  tokenHash String         @unique @db.VarChar(64)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime       @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@index([expiresAt])
+  @@map("auth_tokens")
 }
 
 /// Tenant isolation is enforced in application code, not by the database.

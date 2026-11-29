@@ -2,6 +2,7 @@ import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { PipelineDto, ReorderStagesInput } from "@orbitcrm/contracts";
 import type { Pipeline, PipelineStage } from "@orbitcrm/database";
 
+import { boundedTake } from "../../common/pagination";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { scopedWhere } from "../../infrastructure/database/workspace-scope";
 
@@ -19,6 +20,7 @@ export class PipelinesService {
     const records = await this.prisma.pipeline.findMany({
       include: { stages: { orderBy: { position: "asc" } } },
       orderBy: [{ isDefault: "desc" }, { name: "asc" }],
+      take: boundedTake(),
       where: scopedWhere(workspaceId),
     });
 

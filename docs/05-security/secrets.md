@@ -22,8 +22,8 @@ stored. It does not repeat the Google sign-in flow, which is owned by
 
 In production the API requires the complete Google OAuth configuration
 (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_CALLBACK_URL` together),
-`INTEGRATION_ENCRYPTION_KEY` of at least 32 characters, `REDIS_URL` and `WEB_ORIGIN`. It fails
-startup when any of them is missing rather than running with degraded security. Development can
+`INTEGRATION_ENCRYPTION_KEY` of at least 32 characters, `REDIS_URL`, `WEB_ORIGIN`, `SMTP_HOST` and
+`SMTP_FROM`. It fails startup when any of them is missing rather than running with degraded security. Development can
 start without Google credentials and without an encryption key; the encryption key then becomes a
 random per-process value. Only the API enforces these production requirements.
 

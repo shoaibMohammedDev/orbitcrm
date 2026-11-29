@@ -3,6 +3,7 @@ import type { CreateTaskInput, TaskDto, UpdateTaskInput } from "@orbitcrm/contra
 import type { Task } from "@orbitcrm/database";
 
 import { AuditService } from "../../common/audit/audit.service";
+import { boundedTake } from "../../common/pagination";
 import { WorkspaceRelationChecks } from "../../common/tenancy/workspace-relation-checks";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { scopedCreate, scopedWhere } from "../../infrastructure/database/workspace-scope";
@@ -18,6 +19,7 @@ export class TasksService {
   async list(workspaceId: string): Promise<TaskDto[]> {
     const records = await this.prisma.task.findMany({
       orderBy: { createdAt: "desc" },
+      take: boundedTake(),
       where: scopedWhere(workspaceId),
     });
     return records.map(toDto);

@@ -8,6 +8,7 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import type { ImportJobDto } from "@orbitcrm/contracts";
+import { importRequestSchema } from "@orbitcrm/validation";
 
 import type { AuthenticatedSession } from "../../common/auth/authenticated-session";
 import { CurrentSession } from "../../common/auth/current-session.decorator";
@@ -34,20 +35,23 @@ export class ImportsController {
   @Post()
   @RequirePermissions("imports:manage")
   async process(
-    @Body() body: { commit?: boolean; csv: string; entityType: string; fileName: string },
+    @Body() body: unknown,
     @CurrentWorkspace() ctx: ActiveWorkspaceContext,
     @CurrentSession() session: AuthenticatedSession,
   ) {
-    if (!body?.csv || !body?.fileName || !body?.entityType) {
+    const parsed = importRequestSchema.safeParse(body);
+
+    if (!parsed.success) {
       throw new BadRequestException("Invalid import request");
     }
+
     return this.imports.preview(
       ctx.workspace.id,
       session.user.id,
-      body.entityType,
-      body.fileName,
-      body.csv,
-      body.commit === true,
+      parsed.data.entityType,
+      parsed.data.fileName,
+      parsed.data.csv,
+      parsed.data.commit === true,
     );
   }
 }

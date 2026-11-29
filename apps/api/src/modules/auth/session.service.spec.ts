@@ -32,7 +32,7 @@ function buildRecord(overrides: Record<string, unknown> = {}) {
     expiresAt: future,
     id: "session-1",
     ipAddress: null,
-    lastUsedAt: now,
+    lastUsedAt: new Date(),
     revokedAt: null,
     tokenHash: "hash",
     updatedAt: now,
@@ -155,6 +155,27 @@ describe("SessionService", () => {
       sessionId: "session-1",
       user: { email: "person@example.com" },
     });
+  });
+
+  it("rejects sessions that have been idle beyond the idle timeout", async () => {
+    mocks.session.findUnique.mockResolvedValue(
+      buildRecord({ lastUsedAt: new Date(Date.now() - 13 * 60 * 60 * 1000) }),
+    );
+
+    await expect(service.validateToken("raw-token")).resolves.toBeNull();
+    expect(mocks.session.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("refreshes lastUsedAt for sessions idle beyond the write interval", async () => {
+    mocks.session.findUnique.mockResolvedValue(
+      buildRecord({ lastUsedAt: new Date(Date.now() - 10 * 60 * 1000) }),
+    );
+
+    await service.validateToken("raw-token");
+
+    expect(mocks.session.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { lastUsedAt: expect.any(Date) } }),
+    );
   });
 
   it("rejects expired and revoked sessions", async () => {

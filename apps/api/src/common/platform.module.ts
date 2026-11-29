@@ -4,6 +4,7 @@ import { Global, Module } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 
 import { AuditService } from "./audit/audit.service";
+import { AuthEmailService } from "./email/auth-email.service";
 import { EmailService } from "./email/email.service";
 import { TokenCipher } from "./security/token-cipher";
 import { WorkspaceRelationChecks } from "./tenancy/workspace-relation-checks";
@@ -14,6 +15,7 @@ import { ThrottlerRedisStorage } from "../infrastructure/cache/throttler-redis.s
 @Module({
   providers: [
     AuditService,
+    AuthEmailService,
     EmailService,
     ThrottlerRedisStorage,
     WorkspaceRelationChecks,
@@ -23,7 +25,12 @@ import { ThrottlerRedisStorage } from "../infrastructure/cache/throttler-redis.s
         const key = config.get<string>("INTEGRATION_ENCRYPTION_KEY");
 
         if (key) {
-          return new TokenCipher(key);
+          const previous = (config.get<string>("INTEGRATION_ENCRYPTION_KEY_PREVIOUS") ?? "")
+            .split(",")
+            .map((value) => value.trim())
+            .filter(Boolean);
+
+          return new TokenCipher(key, previous);
         }
 
         if (config.get<string>("NODE_ENV") === "production") {
@@ -37,6 +44,7 @@ import { ThrottlerRedisStorage } from "../infrastructure/cache/throttler-redis.s
   ],
   exports: [
     AuditService,
+    AuthEmailService,
     EmailService,
     ThrottlerRedisStorage,
     TokenCipher,

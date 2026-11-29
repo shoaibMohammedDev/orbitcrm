@@ -1,10 +1,19 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { PasswordAuthResponse } from "@orbitcrm/contracts";
+import { AuthTokenType } from "@orbitcrm/database";
 import { sanitizeRedirectPath, type LoginInput, type RegisterInput } from "@orbitcrm/validation";
 
 import { AuthError } from "../../common/auth/auth.error";
+import { AuthEmailService } from "../../common/email/auth-email.service";
 import { AccountService } from "./account.service";
+import { AuthAuditService } from "./auth-audit.service";
+import {
+  AuthTokenService,
+  EMAIL_VERIFICATION_TTL_MS,
+  PASSWORD_RESET_TTL_MS,
+} from "./auth-token.service";
 import { GoogleOAuthClient } from "./google/google-oauth.client";
+import { MFA_CHALLENGE_TTL_MS, MfaService } from "./mfa/mfa.service";
 import { PasswordService } from "./password.service";
 import {
   createCodeChallenge,
@@ -58,11 +67,22 @@ export interface LoginWithPasswordInput extends LoginInput {
 
 export type PasswordAuthResult = PasswordAuthResponse & { sessionToken: string };
 
+export interface MfaChallengeResult {
+  challenge: string;
+  mfaRequired: true;
+}
+
+export type LoginResult = PasswordAuthResult | MfaChallengeResult;
+
 @Injectable()
 export class AuthService {
   constructor(
     @Inject(AccountService) private readonly account: AccountService,
+    @Inject(AuthAuditService) private readonly audit: AuthAuditService,
+    @Inject(AuthEmailService) private readonly authEmails: AuthEmailService,
+    @Inject(AuthTokenService) private readonly tokens: AuthTokenService,
     @Inject(GoogleOAuthClient) private readonly google: GoogleOAuthClient,
+    @Inject(MfaService) private readonly mfa: MfaService,
     @Inject(PasswordService) private readonly passwords: PasswordService,
     @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(OAuthTransactionService) private readonly transactions: OAuthTransactionService,
@@ -134,6 +154,10 @@ export class AuthService {
 
     if (transaction.intent === "link") {
       await this.account.linkGoogleIdentity(input.sessionUserId as string, profile);
+      void this.audit.security({
+        action: "auth.google_link",
+        actorId: input.sessionUserId as string,
+      });
 
       return {
         intent: "link",
@@ -148,6 +172,8 @@ export class AuthService {
       ...(input.ipAddress ? { ipAddress: input.ipAddress } : {}),
       ...(input.userAgent ? { userAgent: input.userAgent } : {}),
     });
+
+    void this.audit.security({ action: "auth.google_login", actorId: userId });
 
     const requiresWorkspaceSelection =
       created.session.memberships.length > 1 && created.session.activeWorkspace === null;
@@ -171,10 +197,22 @@ export class AuthService {
       passwordHash,
     });
 
-    return this.createPasswordSession(userId, this.sessionContext(input));
+    const result = await this.createPasswordSession(userId, this.sessionContext(input));
+    void this.audit.security({ action: "auth.register", actorId: userId });
+
+    // Verification is best-effort: registration must succeed even if delivery is temporarily down.
+    if (this.authEmails.configured) {
+      try {
+        await this.requestEmailVerification(input.email);
+      } catch {
+        // The user can request another link from the verification page.
+      }
+    }
+
+    return result;
   }
 
-  async loginWithPassword(input: LoginWithPasswordInput): Promise<PasswordAuthResult> {
+  async loginWithPassword(input: LoginWithPasswordInput): Promise<LoginResult> {
     const user = await this.account.findPasswordUser(input.email);
 
     if (!user?.passwordHash || !(await this.passwords.verify(input.password, user.passwordHash))) {
@@ -183,10 +221,135 @@ export class AuthService {
 
     await this.account.ensurePersonalWorkspace(user.id, user);
 
+    if (await this.mfa.isEnabled(user.id)) {
+      const challenge = await this.tokens.issue(
+        user.id,
+        AuthTokenType.MFA_CHALLENGE,
+        MFA_CHALLENGE_TTL_MS,
+      );
+
+      return { challenge, mfaRequired: true };
+    }
+
+    void this.audit.security({ action: "auth.login", actorId: user.id });
+
     return this.createPasswordSession(user.id, this.sessionContext(input));
   }
 
-  private sessionContext(input: RegisterWithPasswordInput | LoginWithPasswordInput): {
+  async completeMfa(input: {
+    challenge: string;
+    code?: string | undefined;
+    ipAddress?: string | undefined;
+    recoveryCode?: string | undefined;
+    userAgent?: string | undefined;
+  }): Promise<PasswordAuthResult> {
+    const userId = await this.tokens.consume(input.challenge, AuthTokenType.MFA_CHALLENGE);
+
+    if (!userId) {
+      throw new AuthError("mfa_required", "The MFA challenge expired. Sign in again", 401);
+    }
+
+    if (input.code) {
+      await this.mfa.verify(userId, input.code);
+    } else if (input.recoveryCode) {
+      await this.mfa.useRecoveryCode(userId, input.recoveryCode);
+    } else {
+      throw new AuthError("mfa_invalid_code", "An authenticator or recovery code is required", 400);
+    }
+
+    const result = await this.createPasswordSession(userId, this.sessionContext(input));
+    void this.audit.security({
+      action: "auth.mfa_verified",
+      actorId: userId,
+      metadata: { method: input.code ? "authenticator" : "recovery_code" },
+    });
+
+    return result;
+  }
+
+  async requestPasswordReset(email: string): Promise<void> {
+    this.assertEmailConfigured();
+
+    const user = await this.account.findPasswordUser(email);
+
+    // Always return the same result so callers cannot enumerate registered addresses.
+    if (!user) {
+      return;
+    }
+
+    const token = await this.tokens.issue(
+      user.id,
+      AuthTokenType.PASSWORD_RESET,
+      PASSWORD_RESET_TTL_MS,
+    );
+
+    try {
+      await this.authEmails.sendPasswordReset(user.email, token);
+    } catch {
+      throw new AuthError("email_delivery_failed", "The reset email could not be sent", 502);
+    }
+  }
+
+  async resetPassword(token: string, password: string): Promise<void> {
+    const userId = await this.tokens.consume(token, AuthTokenType.PASSWORD_RESET);
+
+    if (!userId) {
+      throw new AuthError("invalid_reset_token", "The reset link is invalid or has expired", 400);
+    }
+
+    const passwordHash = await this.passwords.hash(password);
+    await this.account.setPasswordHash(userId, passwordHash);
+    await this.sessions.revokeAllForUser(userId);
+    void this.audit.security({ action: "auth.password_reset", actorId: userId });
+  }
+
+  async requestEmailVerification(email: string): Promise<void> {
+    this.assertEmailConfigured();
+
+    const user = await this.account.findUserForVerification(email);
+
+    if (!user || user.emailVerifiedAt) {
+      return;
+    }
+
+    const token = await this.tokens.issue(
+      user.id,
+      AuthTokenType.EMAIL_VERIFICATION,
+      EMAIL_VERIFICATION_TTL_MS,
+    );
+
+    try {
+      await this.authEmails.sendEmailVerification(user.email, token);
+    } catch {
+      throw new AuthError("email_delivery_failed", "The verification email could not be sent", 502);
+    }
+  }
+
+  async verifyEmail(token: string): Promise<void> {
+    const userId = await this.tokens.consume(token, AuthTokenType.EMAIL_VERIFICATION);
+
+    if (!userId) {
+      throw new AuthError(
+        "invalid_verification_token",
+        "The verification link is invalid or has expired",
+        400,
+      );
+    }
+
+    await this.account.markEmailVerified(userId);
+    void this.audit.security({ action: "auth.email_verified", actorId: userId });
+  }
+
+  private assertEmailConfigured(): void {
+    if (!this.authEmails.configured) {
+      throw new AuthError("email_not_configured", "Email delivery is not configured", 503);
+    }
+  }
+
+  private sessionContext(input: {
+    ipAddress?: string | undefined;
+    userAgent?: string | undefined;
+  }): {
     ipAddress?: string;
     userAgent?: string;
   } {

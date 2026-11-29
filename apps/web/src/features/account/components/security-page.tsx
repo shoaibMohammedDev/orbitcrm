@@ -4,9 +4,16 @@ import { useState, type FormEvent } from "react";
 
 import { Alert, Button, Card, CardContent, FormField, Input, PageHeader } from "@orbitcrm/ui";
 
+import { MfaSettings } from "@/features/account/components/mfa-settings";
+import { AuthErrorNotice } from "@/features/auth/components/auth-error-notice";
+import { GoogleSignInButton } from "@/features/auth/components/google-sign-in-button";
 import { API_BASE_URL } from "@/lib/api-base-url";
 
-export function SecurityPage() {
+type SecurityPageProps = {
+  errorCode: string | string[] | undefined;
+};
+
+export function SecurityPage({ errorCode }: SecurityPageProps) {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -39,10 +46,11 @@ export function SecurityPage() {
   return (
     <>
       <PageHeader
-        description="Change the password used to sign in."
+        description="Manage how you sign in and keep your account secure."
         eyebrow="Account"
         title="Security"
       />
+      <AuthErrorNotice code={errorCode} title="Could not link Google" />
       {error ? (
         <Alert className="mt-6" role="alert" variant="danger">
           {error}
@@ -79,6 +87,20 @@ export function SecurityPage() {
               {saving ? "Changing…" : "Change password"}
             </Button>
           </form>
+        </CardContent>
+      </Card>
+
+      <MfaSettings />
+
+      <Card className="mt-6 max-w-lg">
+        <CardContent className="p-5">
+          <h2 className="text-base font-semibold text-slate-900">Linked accounts</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Link Google to use it for sign-in. The Google email must match this account.
+          </p>
+          <div className="mt-4 max-w-xs">
+            <GoogleSignInButton intent="link" />
+          </div>
         </CardContent>
       </Card>
     </>

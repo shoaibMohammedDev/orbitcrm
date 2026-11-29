@@ -24,10 +24,12 @@ return { current, ttl }
 @Injectable()
 export class ThrottlerRedisStorage implements ThrottlerStorage {
   private readonly redis: Redis | null;
+  private readonly failClosed: boolean;
   private readonly local = new Map<string, { expiresAt: number; hits: number }>();
 
   constructor(@Inject(ConfigService) config: ConfigService) {
     const url = config.get<string>("REDIS_URL");
+    this.failClosed = config.get<string>("NODE_ENV") === "production";
     this.redis = url
       ? new Redis(url, { enableOfflineQueue: false, maxRetriesPerRequest: 2 })
       : null;
@@ -63,8 +65,27 @@ export class ThrottlerRedisStorage implements ThrottlerStorage {
           totalHits: hits,
         };
       } catch {
+        // In production a broken limiter must not silently become a per-process limiter.
+        if (this.failClosed) {
+          return {
+            isBlocked: true,
+            timeToBlockExpire: blockDuration || ttl,
+            timeToExpire: ttl,
+            totalHits: limit + 1,
+          };
+        }
+
         return this.incrementLocal(storageKey, ttl, limit, blockDuration);
       }
+    }
+
+    if (this.failClosed) {
+      return {
+        isBlocked: true,
+        timeToBlockExpire: blockDuration || ttl,
+        timeToExpire: ttl,
+        totalHits: limit + 1,
+      };
     }
 
     return this.incrementLocal(storageKey, ttl, limit, blockDuration);

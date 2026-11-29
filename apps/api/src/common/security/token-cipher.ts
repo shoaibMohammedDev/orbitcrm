@@ -1,54 +1,92 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 
-const VERSION = "v1";
+const CURRENT_VERSION = "v2";
+const LEGACY_VERSION = "v1";
+
+function digest(key: string): Buffer {
+  return createHash("sha256").update(key).digest();
+}
+
+function keyId(key: string): string {
+  return digest(key).toString("hex").slice(0, 12);
+}
 
 /*
- * Tokens are encrypted with AES-256-GCM. The configured key string is reduced to 32 bytes with
- * SHA-256, and each ciphertext carries a fresh IV and auth tag, which final() verifies on
- * decryption. Three-part ciphertext written before the version prefix was introduced is still
- * accepted so stored tokens survive deployment.
+ * Tokens are encrypted with AES-256-GCM. Each key has a short identifier so keys can be
+ * rotated without invalidating stored ciphertext. v1 tokens (with or without the version
+ * prefix) remain decryptable and are tried against every configured key.
  */
 export class TokenCipher {
-  constructor(private readonly key: string) {}
+  private readonly keys: Map<string, Buffer>;
+  private readonly currentKid: string;
+
+  constructor(primaryKey: string, previousKeys: string[] = []) {
+    this.keys = new Map();
+
+    for (const key of [primaryKey, ...previousKeys]) {
+      this.keys.set(keyId(key), digest(key));
+    }
+
+    this.currentKid = keyId(primaryKey);
+  }
 
   encrypt(value: string): string {
     const iv = randomBytes(12);
-    const cipher = createCipheriv("aes-256-gcm", this.digest(), iv);
+    const cipher = createCipheriv("aes-256-gcm", this.keys.get(this.currentKid) as Buffer, iv);
     const encrypted = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
-    const tag = cipher.getAuthTag();
 
     return [
-      VERSION,
+      CURRENT_VERSION,
+      this.currentKid,
       iv.toString("base64"),
-      tag.toString("base64"),
+      cipher.getAuthTag().toString("base64"),
       encrypted.toString("base64"),
     ].join(":");
   }
 
   decrypt(encoded: string): string {
     const parts = encoded.split(":");
-    const legacy = parts.length === 3;
-    const version = legacy ? VERSION : parts[0];
-    const ivPart = legacy ? parts[0] : parts[1];
-    const tagPart = legacy ? parts[1] : parts[2];
-    const dataPart = legacy ? parts[2] : parts[3];
+    let ivPart: string | undefined;
+    let tagPart: string | undefined;
+    let dataPart: string | undefined;
+    let candidates: Buffer[];
 
-    if (version !== VERSION || !ivPart || !tagPart || !dataPart) {
+    if (parts[0] === CURRENT_VERSION && parts.length === 5) {
+      const known = this.keys.get(parts[1] ?? "");
+      candidates = known ? [known] : [...this.keys.values()];
+      [, , ivPart, tagPart, dataPart] = parts;
+    } else {
+      const legacy = parts.length === 3;
+      const version = legacy ? LEGACY_VERSION : parts[0];
+
+      if (version !== LEGACY_VERSION) {
+        throw new Error("Invalid encrypted token");
+      }
+
+      ivPart = legacy ? parts[0] : parts[1];
+      tagPart = legacy ? parts[1] : parts[2];
+      dataPart = legacy ? parts[2] : parts[3];
+      candidates = [...this.keys.values()];
+    }
+
+    if (!ivPart || !tagPart || !dataPart) {
       throw new Error("Invalid encrypted token");
     }
 
-    const decipher = createDecipheriv("aes-256-gcm", this.digest(), Buffer.from(ivPart, "base64"));
-    decipher.setAuthTag(Buffer.from(tagPart, "base64"));
+    for (const key of candidates) {
+      try {
+        const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(ivPart, "base64"));
+        decipher.setAuthTag(Buffer.from(tagPart, "base64"));
 
-    return Buffer.concat([
-      decipher.update(Buffer.from(dataPart, "base64")),
-      decipher.final(),
-    ]).toString("utf8");
-  }
+        return Buffer.concat([
+          decipher.update(Buffer.from(dataPart, "base64")),
+          decipher.final(),
+        ]).toString("utf8");
+      } catch {
+        // Try the next key in the ring.
+      }
+    }
 
-  // WARNING: Ciphertext carries no key identifier, so rotating the configured key makes every
-  // previously stored token undecryptable.
-  private digest(): Buffer {
-    return createHash("sha256").update(this.key).digest();
+    throw new Error("Invalid encrypted token");
   }
 }

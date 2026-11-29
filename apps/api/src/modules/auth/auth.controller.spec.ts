@@ -6,6 +6,7 @@ import { AuthError } from "../../common/auth/auth.error";
 import type { AuthenticatedSession } from "../../common/auth/authenticated-session";
 import { AuthController } from "./auth.controller";
 import type { AuthService } from "./auth.service";
+import type { MfaService } from "./mfa/mfa.service";
 import type { OAuthTransactionService } from "./oauth-transaction.service";
 import type { SessionService } from "./session.service";
 
@@ -66,6 +67,10 @@ describe("AuthController", () => {
     completeGoogle: jest.Mock;
     loginWithPassword: jest.Mock;
     registerWithPassword: jest.Mock;
+    requestPasswordReset: jest.Mock;
+    resetPassword: jest.Mock;
+    requestEmailVerification: jest.Mock;
+    verifyEmail: jest.Mock;
   };
   let sessions: {
     revokeToken: jest.Mock;
@@ -74,6 +79,12 @@ describe("AuthController", () => {
     validateCookieHeader: jest.Mock;
   };
   let transactions: { parseIntentFromState: jest.Mock };
+  let mfa: {
+    beginEnrollment: jest.Mock;
+    confirmEnrollment: jest.Mock;
+    disable: jest.Mock;
+    isEnabled: jest.Mock;
+  };
   let controller: AuthController;
 
   beforeEach(() => {
@@ -82,6 +93,10 @@ describe("AuthController", () => {
       completeGoogle: jest.fn(),
       loginWithPassword: jest.fn(),
       registerWithPassword: jest.fn(),
+      requestPasswordReset: jest.fn().mockResolvedValue(undefined),
+      resetPassword: jest.fn().mockResolvedValue(undefined),
+      requestEmailVerification: jest.fn().mockResolvedValue(undefined),
+      verifyEmail: jest.fn().mockResolvedValue(undefined),
     };
     sessions = {
       revokeToken: jest.fn().mockResolvedValue(undefined),
@@ -90,6 +105,12 @@ describe("AuthController", () => {
       validateCookieHeader: jest.fn().mockResolvedValue(null),
     };
     transactions = { parseIntentFromState: jest.fn().mockReturnValue("login") };
+    mfa = {
+      beginEnrollment: jest.fn().mockResolvedValue({ otpauthUri: "otpauth://", secret: "SECRET" }),
+      confirmEnrollment: jest.fn().mockResolvedValue(["code1"]),
+      disable: jest.fn().mockResolvedValue(undefined),
+      isEnabled: jest.fn().mockResolvedValue(false),
+    };
     const config = {
       get: jest.fn((key: string) => (key === "NODE_ENV" ? "production" : undefined)),
       getOrThrow: jest.fn((key: string) => {
@@ -105,6 +126,7 @@ describe("AuthController", () => {
       config as never,
       sessions as unknown as SessionService,
       transactions as unknown as OAuthTransactionService,
+      mfa as unknown as MfaService,
     );
   });
 
@@ -252,6 +274,19 @@ describe("AuthController", () => {
     });
   });
 
+  it("rejects a weak password before touching the service", async () => {
+    const { response } = createResponse();
+
+    await controller.register(createRequest(), response, {
+      email: "person@example.com",
+      name: "Person",
+      password: "password123",
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(auth.registerWithPassword).not.toHaveBeenCalled();
+  });
+
   it("returns auth error codes as JSON for duplicate email registration", async () => {
     auth.registerWithPassword.mockRejectedValue(
       new AuthError("email_already_registered", "Already registered", 409),
@@ -312,5 +347,65 @@ describe("AuthController", () => {
     expect(JSON.parse((responseObject.end as jest.Mock).mock.calls[0][0])).toMatchObject({
       code: "invalid_credentials",
     });
+  });
+
+  it("always accepts a forgot-password request with the same response", async () => {
+    const { response, responseObject } = createResponse();
+
+    await controller.forgotPassword(response, { email: "PERSON@example.com" });
+
+    expect(auth.requestPasswordReset).toHaveBeenCalledWith("person@example.com");
+    expect(response.statusCode).toBe(202);
+    expect(JSON.parse((responseObject.end as jest.Mock).mock.calls[0][0])).toHaveProperty(
+      "message",
+    );
+  });
+
+  it("rejects a malformed forgot-password body", async () => {
+    const { response } = createResponse();
+
+    await controller.forgotPassword(response, { email: "not-an-email" });
+
+    expect(auth.requestPasswordReset).not.toHaveBeenCalled();
+    expect(response.statusCode).toBe(400);
+  });
+
+  it("returns reset errors with their auth error code", async () => {
+    auth.resetPassword.mockRejectedValue(
+      new AuthError("invalid_reset_token", "The reset link is invalid or has expired", 400),
+    );
+    const { response, responseObject } = createResponse();
+
+    await controller.resetPassword(response, {
+      password: "new-password-value",
+      token: "a-valid-looking-token-value",
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(JSON.parse((responseObject.end as jest.Mock).mock.calls[0][0])).toMatchObject({
+      code: "invalid_reset_token",
+    });
+  });
+
+  it("redirects to a verified status after consuming a verification link", async () => {
+    const { headers, response } = createResponse();
+
+    await controller.verifyEmail(response, "a-valid-looking-token-value");
+
+    expect(auth.verifyEmail).toHaveBeenCalledWith("a-valid-looking-token-value");
+    expect(headers.Location).toBe("https://app.example.com/verify-email?verified=1");
+  });
+
+  it("redirects verification failures back to the verification page", async () => {
+    auth.verifyEmail.mockRejectedValue(
+      new AuthError("invalid_verification_token", "Invalid link", 400),
+    );
+    const { headers, response } = createResponse();
+
+    await controller.verifyEmail(response, "expired-token-value");
+
+    expect(headers.Location).toBe(
+      "https://app.example.com/verify-email?error=invalid_verification_token",
+    );
   });
 });

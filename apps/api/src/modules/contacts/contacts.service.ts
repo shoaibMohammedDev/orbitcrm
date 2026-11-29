@@ -2,6 +2,7 @@ import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { ContactDto, CreateContactInput, UpdateContactInput } from "@orbitcrm/contracts";
 import type { Contact } from "@orbitcrm/database";
 
+import { boundedTake } from "../../common/pagination";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { scopedCreate, scopedWhere } from "../../infrastructure/database/workspace-scope";
 
@@ -12,6 +13,7 @@ export class ContactsService {
   async list(workspaceId: string): Promise<ContactDto[]> {
     const records = await this.prisma.contact.findMany({
       orderBy: { name: "asc" },
+      take: boundedTake(),
       where: scopedWhere(workspaceId),
     });
 

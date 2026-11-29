@@ -1,6 +1,7 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { CreateTeamInput, TeamDto, TeamMemberDto } from "@orbitcrm/contracts";
 import { AuditService } from "../../common/audit/audit.service";
+import { boundedTake } from "../../common/pagination";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { scopedCreate, scopedWhere } from "../../infrastructure/database/workspace-scope";
 
@@ -15,6 +16,7 @@ export class TeamsService {
     const records = await this.prisma.team.findMany({
       include: { _count: { select: { members: true } } },
       orderBy: { name: "asc" },
+      take: boundedTake(),
       where: scopedWhere(workspaceId),
     });
     return records.map((record) => ({

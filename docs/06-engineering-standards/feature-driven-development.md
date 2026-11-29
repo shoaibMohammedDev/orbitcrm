@@ -15,13 +15,13 @@ Feature-driven development (FDD) is the organizing method for delivery, adopted 
 
 The [feature blueprint](../01-product/feature-blueprint.md) is the authoritative inventory of feature IDs, purposes, and current status. The table below is a short index; it is not the delivery record. Detailed delivery state lives in [`status.md`](../11-project-tracking/status.md) and limitations in [`known-issues.md`](../11-project-tracking/known-issues.md).
 
-| ID   | Feature              | Current status                                                                                                                | Specification                                                       |
-| ---- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| F-01 | Authentication       | Implemented: password and Google sign-in with database-backed sessions; verification and password-reset delivery are missing. | [`authentication.md`](../09-features/authentication.md)             |
-| F-02 | Workspace Management | Implemented: members and invitations; no database constraint on pending invitations.                                          | [`workspace-management.md`](../09-features/workspace-management.md) |
-| F-03 | Lead Management      | CRUD and import implemented; conversion rules not implemented.                                                                | [`lead-management.md`](../09-features/lead-management.md)           |
-| F-04 | Deal Management      | CRUD and by-stage totals implemented; no stage transitions.                                                                   | [`deal-management.md`](../09-features/deal-management.md)           |
-| F-05 | Task Management      | CRUD with `completedAt` implemented; no task detail or delete UI.                                                             | [`task-management.md`](../09-features/task-management.md)           |
+| ID   | Feature              | Current status                                                                                                                                                        | Specification                                                       |
+| ---- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| F-01 | Authentication       | Implemented: password and Google sign-in, reset/verification links, account linking, TOTP MFA, session hardening, account export/deletion, and security audit events. | [`authentication.md`](../09-features/authentication.md)             |
+| F-02 | Workspace Management | Implemented: members and invitations; no database constraint on pending invitations.                                                                                  | [`workspace-management.md`](../09-features/workspace-management.md) |
+| F-03 | Lead Management      | CRUD and import implemented; conversion rules not implemented.                                                                                                        | [`lead-management.md`](../09-features/lead-management.md)           |
+| F-04 | Deal Management      | CRUD and by-stage totals implemented; no stage transitions.                                                                                                           | [`deal-management.md`](../09-features/deal-management.md)           |
+| F-05 | Task Management      | CRUD with `completedAt` implemented; no task detail or delete UI.                                                                                                     | [`task-management.md`](../09-features/task-management.md)           |
 
 ## Lifecycle
 

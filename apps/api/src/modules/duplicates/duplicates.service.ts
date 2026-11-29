@@ -2,6 +2,7 @@ import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { DuplicateCandidateDto, MergeRequestInput } from "@orbitcrm/contracts";
 
 import { AuditService } from "../../common/audit/audit.service";
+import { boundedTake } from "../../common/pagination";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { scopedWhere } from "../../infrastructure/database/workspace-scope";
 
@@ -90,15 +91,15 @@ export class DuplicatesService {
     const where = scopedWhere(workspaceId);
 
     if (entityType === "lead") {
-      const records = await this.prisma.lead.findMany({ where });
+      const records = await this.prisma.lead.findMany({ take: boundedTake(), where });
       return records.map((record) => ({ email: record.email, id: record.id, name: record.name }));
     }
     if (entityType === "company") {
-      const records = await this.prisma.company.findMany({ where });
+      const records = await this.prisma.company.findMany({ take: boundedTake(), where });
       return records.map((record) => ({ email: record.domain, id: record.id, name: record.name }));
     }
     if (entityType === "contact") {
-      const records = await this.prisma.contact.findMany({ where });
+      const records = await this.prisma.contact.findMany({ take: boundedTake(), where });
       return records.map((record) => ({ email: record.email, id: record.id, name: record.name }));
     }
     throw new NotFoundException("Unsupported entity type");

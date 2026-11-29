@@ -3,6 +3,7 @@ import type { ActivityDto, CreateActivityInput, UpdateActivityInput } from "@orb
 import type { Activity } from "@orbitcrm/database";
 
 import { AuditService } from "../../common/audit/audit.service";
+import { boundedTake } from "../../common/pagination";
 import { WorkspaceRelationChecks } from "../../common/tenancy/workspace-relation-checks";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { scopedCreate, scopedWhere } from "../../infrastructure/database/workspace-scope";
@@ -18,6 +19,7 @@ export class ActivitiesService {
   async list(workspaceId: string): Promise<ActivityDto[]> {
     const records = await this.prisma.activity.findMany({
       orderBy: { createdAt: "desc" },
+      take: boundedTake(),
       where: scopedWhere(workspaceId),
     });
     return records.map(toDto);

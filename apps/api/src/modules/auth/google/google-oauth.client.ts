@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { CodeChallengeMethod, OAuth2Client } from "google-auth-library";
 
@@ -12,8 +12,18 @@ export interface GoogleAuthorizationInput {
   state: string;
 }
 
+function oauthFailureReason(error: unknown): string {
+  if (!(error instanceof Error)) {
+    return "unknown error";
+  }
+
+  const reason = error.message.replace(/[^A-Za-z0-9 _:.,-]/g, "").slice(0, 200);
+  return reason || error.name;
+}
+
 @Injectable()
 export class GoogleOAuthClient {
+  private readonly logger = new Logger(GoogleOAuthClient.name);
   private readonly config: GoogleConfig | null;
   private readonly client: OAuth2Client | null;
 
@@ -63,8 +73,9 @@ export class GoogleOAuthClient {
         redirect_uri: this.config.callbackUrl,
       });
       idToken = response.tokens.id_token;
-    } catch {
-      // Upstream failure detail is intentionally not exposed to callers.
+    } catch (error) {
+      // Log a sanitised upstream reason for operators; never expose it to callers or log tokens.
+      this.logger.warn(`Google token exchange failed: ${oauthFailureReason(error)}`);
       throw new AuthError("oauth_failed", "Google authorization could not be completed", 502);
     }
 
@@ -108,6 +119,7 @@ export class GoogleOAuthClient {
       }
 
       // Any other verification failure is reported with one generic identity error code.
+      this.logger.warn(`Google ID token verification failed: ${oauthFailureReason(error)}`);
       throw new AuthError("invalid_google_identity", "Google identity could not be verified", 401);
     }
   }

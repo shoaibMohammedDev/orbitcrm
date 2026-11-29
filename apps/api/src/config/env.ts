@@ -11,6 +11,8 @@ const envSchema = z
     API_PORT: z.coerce.number().int().positive().max(65535).default(3001),
     COOKIE_DOMAIN: z.string().min(1).optional(),
     DATABASE_URL: z.string().min(1),
+    LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
+    TRUST_PROXY: z.coerce.number().int().nonnegative().default(1),
     REDIS_URL: z.string().min(1).optional(),
     WEB_ORIGIN: z.string().url(),
     GOOGLE_CLIENT_ID: z.string().min(1).optional(),
@@ -23,6 +25,7 @@ const envSchema = z
     SMTP_FROM: z.string().min(1).optional(),
     CONTACT_EMAIL: z.string().email().optional(),
     INTEGRATION_ENCRYPTION_KEY: z.string().min(32).optional(),
+    INTEGRATION_ENCRYPTION_KEY_PREVIOUS: z.string().optional(),
   })
   .superRefine((env, context) => {
     const provided = googleKeys.filter((key) => Boolean(env[key]));
@@ -59,6 +62,23 @@ const envSchema = z
         code: "custom",
         message: "REDIS_URL is required in production",
         path: ["REDIS_URL"],
+      });
+    }
+
+    // Account recovery and verification emails cannot work without an SMTP transport.
+    if (env.NODE_ENV === "production" && !env.SMTP_HOST) {
+      context.addIssue({
+        code: "custom",
+        message: "SMTP_HOST is required in production for account emails",
+        path: ["SMTP_HOST"],
+      });
+    }
+
+    if (env.NODE_ENV === "production" && !env.SMTP_FROM) {
+      context.addIssue({
+        code: "custom",
+        message: "SMTP_FROM is required in production for account emails",
+        path: ["SMTP_FROM"],
       });
     }
   });

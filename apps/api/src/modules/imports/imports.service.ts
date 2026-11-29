@@ -2,6 +2,7 @@ import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { ImportJobDto } from "@orbitcrm/contracts";
 import type { ImportJob } from "@orbitcrm/database";
 
+import { boundedTake } from "../../common/pagination";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { scopedWhere } from "../../infrastructure/database/workspace-scope";
 
@@ -14,6 +15,7 @@ export class ImportsService {
   async list(workspaceId: string): Promise<ImportJobDto[]> {
     const records = await this.prisma.importJob.findMany({
       orderBy: { createdAt: "desc" },
+      take: boundedTake(),
       where: scopedWhere(workspaceId),
     });
     return records.map(toDto);

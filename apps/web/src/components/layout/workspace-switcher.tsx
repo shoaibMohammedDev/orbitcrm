@@ -107,6 +107,23 @@ export function WorkspaceSwitcher({
       {open ? (
         <div
           className="absolute top-full left-0 z-50 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              setOpen(false);
+              return;
+            }
+
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault();
+              const items = Array.from(
+                event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+              );
+              const current = items.indexOf(document.activeElement as HTMLElement);
+              const offset = event.key === "ArrowDown" ? 1 : -1;
+              const next = (current + offset + items.length) % items.length;
+              items[next]?.focus();
+            }
+          }}
           role="menu"
         >
           <div className="px-3 py-2">

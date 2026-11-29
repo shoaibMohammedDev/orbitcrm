@@ -13,7 +13,7 @@ import type {
   IntegrationDto,
   WebhookDeliveryDto,
 } from "@orbitcrm/contracts";
-import { createIntegrationSchema } from "@orbitcrm/validation";
+import { createIntegrationSchema, webhookTestSchema } from "@orbitcrm/validation";
 
 import type { AuthenticatedSession } from "../../common/auth/authenticated-session";
 import { CurrentSession } from "../../common/auth/current-session.decorator";
@@ -53,10 +53,13 @@ export class IntegrationsController {
   @RequirePermissions("integrations:manage")
   test(
     @Param("id") id: string,
-    @Body() body: { event?: string } | undefined,
+    @Body() body: unknown,
     @CurrentWorkspace() ctx: ActiveWorkspaceContext,
   ): Promise<WebhookDeliveryDto> {
-    return this.integrations.test(ctx.workspace.id, id, body?.event ?? "test.event");
+    const parsed = webhookTestSchema.safeParse(body ?? {});
+    const event = parsed.success ? (parsed.data.event ?? "test.event") : "test.event";
+
+    return this.integrations.test(ctx.workspace.id, id, event);
   }
 
   @Get(":id/deliveries")

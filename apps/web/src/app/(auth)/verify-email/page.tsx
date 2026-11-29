@@ -1,46 +1,65 @@
-import { Inbox } from "lucide-react";
+import { CheckCircle2, Inbox } from "lucide-react";
 import Link from "next/link";
 
-import { Alert, Button } from "@orbitcrm/ui";
+import { Alert } from "@orbitcrm/ui";
 
+import { AuthErrorNotice } from "@/features/auth/components/auth-error-notice";
 import { AuthHeading } from "@/features/auth/components/auth-heading";
+import { ResendVerificationForm } from "@/features/auth/components/resend-verification-form";
 
-export default function VerifyEmailPage() {
+type VerifyEmailPageProps = {
+  searchParams: Promise<{
+    email?: string | string[];
+    error?: string | string[];
+    verified?: string | string[];
+  }>;
+};
+
+export default async function VerifyEmailPage({ searchParams }: VerifyEmailPageProps) {
+  const params = await searchParams;
+  const email = Array.isArray(params.email) ? params.email[0] : params.email;
+  const verified = Array.isArray(params.verified) ? params.verified[0] : params.verified;
+
   return (
     <>
       <span className="flex size-11 items-center justify-center rounded-full bg-brand-50 text-brand-700">
-        <Inbox aria-hidden="true" className="size-5" />
+        {verified === "1" ? (
+          <CheckCircle2 aria-hidden="true" className="size-5" />
+        ) : (
+          <Inbox aria-hidden="true" className="size-5" />
+        )}
       </span>
       <div className="mt-4">
         <AuthHeading
           description="Email verification confirms that the address belongs to the person creating the account."
-          title="Check your email"
+          title={verified === "1" ? "Email verified" : "Check your email"}
         />
       </div>
-      <Alert className="mt-5" title="Preview only" variant="info">
-        Verification emails are not sent in this build. Once connected, the link in the email will
-        confirm the account and allow you to continue.
-      </Alert>
 
-      <div className="mt-6 space-y-3">
-        <Button
-          className="w-full"
-          disabled
-          title="Email delivery is not connected yet"
-          type="button"
-        >
-          Resend verification email
-        </Button>
-        <p className="text-center text-sm text-slate-600">
-          Already verified?{" "}
-          <Link
-            className="font-medium text-brand-700 underline-offset-4 hover:underline"
-            href="/login"
-          >
-            Sign in
-          </Link>
-        </p>
+      <AuthErrorNotice code={params.error} title="Could not verify your email" />
+
+      {verified === "1" ? (
+        <Alert className="mt-5" title="All set" variant="success">
+          Your email address is verified. You can continue to your workspace.
+        </Alert>
+      ) : (
+        <Alert className="mt-5" title="Verify your address" variant="info">
+          Open the verification link we sent you. Need a new one? Enter your account email below.
+        </Alert>
+      )}
+
+      <div className="mt-6">
+        <ResendVerificationForm initialEmail={email ?? ""} />
       </div>
+
+      <p className="mt-6 text-center text-sm text-slate-600">
+        <Link
+          className="font-medium text-brand-700 underline-offset-4 hover:underline"
+          href={verified === "1" ? "/dashboard" : "/login"}
+        >
+          {verified === "1" ? "Go to your workspace" : "Sign in"}
+        </Link>
+      </p>
     </>
   );
 }

@@ -17,9 +17,14 @@ import { ConfigService } from "@nestjs/config";
 import { Throttle } from "@nestjs/throttler";
 import type { AuthErrorCode, AuthSession } from "@orbitcrm/contracts";
 import {
+  forgotPasswordSchema,
   loginSchema,
+  mfaCodeSchema,
+  mfaVerifySchema,
   registerSchema,
+  resetPasswordSchema,
   sanitizeRedirectPath,
+  verificationTokenSchema,
   workspaceSelectionSchema,
 } from "@orbitcrm/validation";
 
@@ -31,8 +36,10 @@ import { Public } from "../../common/auth/public.decorator";
 import { SessionAuthGuard } from "../../common/auth/session-auth.guard";
 import { SkipPermissions } from "../../common/authorization/decorators/skip-permissions.decorator";
 import { appendCookies, clearCookie, getCookie, serializeCookie } from "../../common/http/cookies";
+import { clientIp } from "../../common/http/request";
 import type { PasswordAuthResult } from "./auth.service";
 import { AuthService } from "./auth.service";
+import { MfaService } from "./mfa/mfa.service";
 import type { OAuthIntent } from "./oauth-transaction.service";
 import { OAuthTransactionService } from "./oauth-transaction.service";
 import { SessionService } from "./session.service";
@@ -47,6 +54,7 @@ export class AuthController {
     @Inject(ConfigService) private readonly config: ConfigService,
     @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(OAuthTransactionService) private readonly transactions: OAuthTransactionService,
+    @Inject(MfaService) private readonly mfa: MfaService,
   ) {}
 
   @Public()
@@ -105,7 +113,7 @@ export class AuthController {
 
     const session =
       intent === "link" ? await this.sessions.validateCookieHeader(request.headers.cookie) : null;
-    const ipAddress = request.socket.remoteAddress;
+    const ipAddress = clientIp(request);
     const userAgent = request.headers["user-agent"];
 
     try {
@@ -158,7 +166,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ auth: { limit: 10, ttl: 60_000 } })
+  @Throttle({ auth: { blockDuration: 60_000, limit: 10, ttl: 60_000 } })
   @Post("login")
   async login(
     @Req() request: IncomingMessage,
@@ -180,9 +188,197 @@ export class AuthController {
         ...parsed.data,
         ...this.requestContext(request),
       });
+
+      if ("mfaRequired" in result) {
+        this.writeJson(response, 200, result);
+        return;
+      }
+
       this.writePasswordAuthResult(response, result);
     } catch (error) {
       this.handlePasswordError(response, error);
+    }
+  }
+
+  @Public()
+  @Throttle({ auth: { blockDuration: 60_000, limit: 5, ttl: 60_000 } })
+  @Post("mfa/verify")
+  async verifyMfa(
+    @Req() request: IncomingMessage,
+    @Res() response: ServerResponse,
+    @Body() body: unknown,
+  ): Promise<void> {
+    const parsed = mfaVerifySchema.safeParse(body);
+
+    if (!parsed.success) {
+      this.writeJson(response, 400, {
+        code: "mfa_invalid_code",
+        message: "Provide a valid six-digit code or recovery code.",
+      });
+      return;
+    }
+
+    try {
+      const result = await this.auth.completeMfa({
+        ...parsed.data,
+        ...this.requestContext(request),
+      });
+      this.writePasswordAuthResult(response, result);
+    } catch (error) {
+      this.handlePasswordError(response, error);
+    }
+  }
+
+  @Get("mfa/status")
+  async mfaStatus(@CurrentSession() session: AuthenticatedSession): Promise<{ enabled: boolean }> {
+    return { enabled: await this.mfa.isEnabled(session.user.id) };
+  }
+
+  @Throttle({ auth: { limit: 5, ttl: 60_000 } })
+  @Post("mfa/enroll")
+  async enrollMfa(
+    @Res() response: ServerResponse,
+    @CurrentSession() session: AuthenticatedSession,
+  ): Promise<void> {
+    this.writeJson(
+      response,
+      200,
+      await this.mfa.beginEnrollment(session.user.id, session.user.email),
+    );
+  }
+
+  @Throttle({ auth: { limit: 5, ttl: 60_000 } })
+  @Post("mfa/confirm")
+  async confirmMfa(
+    @Res() response: ServerResponse,
+    @Body() body: unknown,
+    @CurrentSession() session: AuthenticatedSession,
+  ): Promise<void> {
+    const parsed = mfaCodeSchema.safeParse(body);
+
+    if (!parsed.success) {
+      this.writeJson(response, 400, {
+        code: "mfa_invalid_code",
+        message: "Enter the six-digit code from your authenticator app.",
+      });
+      return;
+    }
+
+    const recoveryCodes = await this.mfa.confirmEnrollment(session.user.id, parsed.data.code);
+    this.writeJson(response, 200, { recoveryCodes });
+  }
+
+  @Throttle({ auth: { limit: 5, ttl: 60_000 } })
+  @Post("mfa/disable")
+  async disableMfa(
+    @Res() response: ServerResponse,
+    @Body() body: unknown,
+    @CurrentSession() session: AuthenticatedSession,
+  ): Promise<void> {
+    const parsed = mfaCodeSchema.safeParse(body);
+
+    if (!parsed.success) {
+      this.writeJson(response, 400, {
+        code: "mfa_invalid_code",
+        message: "Enter the six-digit code from your authenticator app.",
+      });
+      return;
+    }
+
+    await this.mfa.disable(session.user.id, parsed.data.code);
+    this.writeJson(response, 200, { message: "Two-factor authentication is disabled." });
+  }
+
+  @Public()
+  @Throttle({ auth: { blockDuration: 60_000, limit: 5, ttl: 60_000 } })
+  @Post("forgot-password")
+  async forgotPassword(@Res() response: ServerResponse, @Body() body: unknown): Promise<void> {
+    const parsed = forgotPasswordSchema.safeParse(body);
+
+    if (!parsed.success) {
+      this.writeJson(response, 400, {
+        code: "invalid_registration",
+        message: "Enter a valid email address.",
+      });
+      return;
+    }
+
+    const message = "If that address has an account, a reset link is on its way.";
+
+    try {
+      await this.auth.requestPasswordReset(parsed.data.email);
+      this.writeJson(response, 202, { message });
+    } catch (error) {
+      this.handlePasswordError(response, error);
+    }
+  }
+
+  @Public()
+  @Throttle({ auth: { blockDuration: 60_000, limit: 5, ttl: 60_000 } })
+  @Post("reset-password")
+  async resetPassword(@Res() response: ServerResponse, @Body() body: unknown): Promise<void> {
+    const parsed = resetPasswordSchema.safeParse(body);
+
+    if (!parsed.success) {
+      this.writeJson(response, 400, {
+        code: "invalid_reset_token",
+        message: "This reset link is invalid. Request a new one.",
+      });
+      return;
+    }
+
+    try {
+      await this.auth.resetPassword(parsed.data.token, parsed.data.password);
+      this.writeJson(response, 200, { message: "Your password has been updated." });
+    } catch (error) {
+      this.handlePasswordError(response, error);
+    }
+  }
+
+  @Public()
+  @Throttle({ auth: { limit: 3, ttl: 60_000 } })
+  @Post("resend-verification")
+  async resendVerification(@Res() response: ServerResponse, @Body() body: unknown): Promise<void> {
+    const parsed = forgotPasswordSchema.safeParse(body);
+
+    if (!parsed.success) {
+      this.writeJson(response, 400, {
+        code: "invalid_registration",
+        message: "Enter a valid email address.",
+      });
+      return;
+    }
+
+    const message = "If verification is needed, a new link is on its way.";
+
+    try {
+      await this.auth.requestEmailVerification(parsed.data.email);
+      this.writeJson(response, 202, { message });
+    } catch (error) {
+      this.handlePasswordError(response, error);
+    }
+  }
+
+  @Public()
+  @Throttle({ auth: { limit: 10, ttl: 60_000 } })
+  @Get("verify-email")
+  async verifyEmail(
+    @Res() response: ServerResponse,
+    @Query("token") token?: unknown,
+  ): Promise<void> {
+    const parsed = verificationTokenSchema.safeParse(token);
+
+    if (!parsed.success) {
+      this.redirect(response, `${this.webOrigin()}/verify-email?error=invalid_verification_token`);
+      return;
+    }
+
+    try {
+      await this.auth.verifyEmail(parsed.data);
+      this.redirect(response, `${this.webOrigin()}/verify-email?verified=1`);
+    } catch (error) {
+      const code = error instanceof AuthError ? error.code : "invalid_verification_token";
+      this.redirect(response, `${this.webOrigin()}/verify-email?error=${code}`);
     }
   }
 
@@ -227,7 +423,7 @@ export class AuthController {
   }
 
   private requestContext(request: IncomingMessage): { ipAddress?: string; userAgent?: string } {
-    const ipAddress = request.socket.remoteAddress;
+    const ipAddress = clientIp(request);
     const userAgent = request.headers["user-agent"];
 
     return {
@@ -288,13 +484,18 @@ export class AuthController {
   }
 
   private handleAuthError(response: ServerResponse, intent: OAuthIntent, error: unknown): void {
-    if (!(error instanceof AuthError)) {
+    const code = error instanceof AuthError ? error.code : "oauth_failed";
+
+    // Only codes and categories are logged: authorization codes, ID tokens, state and
+    // cookies must never reach the logs.
+    if (error instanceof AuthError) {
+      this.logger.warn(`Google OAuth ${intent} failed: ${code}`);
+    } else {
       this.logger.error(
-        `Google OAuth failed: ${error instanceof Error ? error.name : "unknown error"}`,
+        `Google OAuth ${intent} failed: ${error instanceof Error ? error.name : "unknown error"}`,
       );
     }
 
-    const code = error instanceof AuthError ? error.code : "oauth_failed";
     this.redirectWithError(response, intent, code);
   }
 

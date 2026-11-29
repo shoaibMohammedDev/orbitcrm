@@ -7,6 +7,7 @@ import type {
 } from "@orbitcrm/contracts";
 import { DealStatus, Prisma, type Deal } from "@orbitcrm/database";
 
+import { boundedTake } from "../../common/pagination";
 import { WorkspaceRelationChecks } from "../../common/tenancy/workspace-relation-checks";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { scopedCreate, scopedWhere } from "../../infrastructure/database/workspace-scope";
@@ -23,6 +24,7 @@ export class DealsService {
   async list(workspaceId: string): Promise<DealDto[]> {
     const records = await this.prisma.deal.findMany({
       orderBy: { createdAt: "desc" },
+      take: boundedTake(),
       where: scopedWhere(workspaceId),
     });
 

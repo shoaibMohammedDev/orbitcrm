@@ -7,20 +7,20 @@
 | Last updated | 2026-11-20                                                                                                                                                                                                         |
 | Related      | [Pending decisions](../11-project-tracking/pending-decisions.md), [Infrastructure](../../infrastructure/README.md), [Secrets and environment handling](../05-security/secrets.md), [Environments](environments.md) |
 
-This document is a Draft. It records the current local-only state and proposes principles and a
-template for future backup and recovery work. No backup process, schedule, owner, or disaster
-recovery procedure exists today, and no production environment is defined. Nothing below describes
-an implemented system.
+Backup and restore scripts exist under [`infrastructure/scripts/`](../../infrastructure/scripts/README.md).
+Scheduling, retention ownership, and a tested RPO/RTO remain deployment decisions, so the target
+state below is still a draft.
 
 ## Current state
 
 - The root Docker Compose project stores PostgreSQL data in the named volume `postgres_data` and
   Redis data in the named volume `redis_data`. These volumes back local development only; service
   details are owned by [Infrastructure](../../infrastructure/README.md).
-- No backup scripts exist. The [`infrastructure/scripts/`](../../infrastructure/scripts/README.md)
-  directory is a README-only placeholder and explicitly states that no scripts exist yet.
-- No production environment, backup destination, retention policy, restore procedure, or disaster
-  recovery procedure is defined. See [Environments](environments.md).
+- `backup.sh` and `restore.sh` in [`infrastructure/scripts/`](../../infrastructure/scripts/README.md)
+  produce AES-256-encrypted compressed dumps and restore them with `psql`. Defaults retain 30 days;
+  a destination and schedule still need to be configured.
+- No production backup destination, alerting, or disaster recovery procedure is defined. See
+  [Environments](environments.md).
 - [Infrastructure](../../infrastructure/README.md) explicitly warns against
   `docker compose down -v`, because that command removes the named volumes holding local data.
   Local developers should use the documented `pnpm infra:down` command instead.

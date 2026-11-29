@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
@@ -65,6 +66,18 @@ export function ProfileForm({ user }: { user: AuthUser }) {
       <form className="mt-6 max-w-lg space-y-5" onSubmit={handleSubmit}>
         <FormField htmlFor="account-email" label="Email">
           <Input disabled id="account-email" value={user.email} />
+          <p className="mt-1 text-xs text-slate-500">
+            {user.emailVerifiedAt ? (
+              "Email verified"
+            ) : (
+              <Link
+                className="font-medium text-brand-700 underline-offset-4 hover:underline"
+                href="/verify-email"
+              >
+                Email not verified — send a new link
+              </Link>
+            )}
+          </p>
         </FormField>
         <FormField htmlFor="account-name" label="Full name" required>
           <Input

@@ -46,10 +46,34 @@ export const createTeamSchema = z.object({
   name: z.string().trim().min(1).max(120),
 });
 
+const localeSchema = z
+  .string()
+  .trim()
+  .max(16)
+  .refine((value) => Intl.DateTimeFormat.supportedLocalesOf([value]).length > 0, {
+    message: "Unsupported locale",
+  });
+
+const timezoneSchema = z
+  .string()
+  .trim()
+  .max(64)
+  .refine(
+    (value) => {
+      try {
+        new Intl.DateTimeFormat("en", { timeZone: value });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    { message: "Unsupported time zone" },
+  );
+
 export const updateUserPreferenceSchema = z.object({
   emailNotifications: z.boolean().optional(),
-  locale: z.string().trim().max(16).nullable().optional(),
-  timezone: z.string().trim().max(64).nullable().optional(),
+  locale: localeSchema.nullable().optional(),
+  timezone: timezoneSchema.nullable().optional(),
 });
 
 export const createCustomFieldSchema = z.object({
@@ -91,6 +115,19 @@ export const searchQuerySchema = z.object({
 });
 
 export type SearchQueryInput = z.infer<typeof searchQuerySchema>;
+
+export const importRequestSchema = z.object({
+  commit: z.boolean().optional(),
+  csv: z.string().min(1).max(2_000_000),
+  entityType: z.enum(["lead", "company", "contact"]),
+  fileName: z.string().trim().min(1).max(255),
+});
+
+export type ImportRequestInput = z.infer<typeof importRequestSchema>;
+
+export const webhookTestSchema = z.object({
+  event: z.string().trim().min(1).max(120).optional(),
+});
 
 export const auditQuerySchema = z.object({
   action: z.string().trim().max(120).optional(),

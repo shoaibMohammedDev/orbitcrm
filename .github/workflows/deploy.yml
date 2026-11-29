@@ -1,0 +1,53 @@
+name: CD
+
+on:
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Migrate, deploy and health-check
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Apply database migrations
+        run: pnpm --filter @orbitcrm/database exec prisma migrate deploy
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      - name: Deploy API
+        run: curl --fail --silent --show-error -X POST "${{ secrets.API_DEPLOY_HOOK }}"
+      - name: Wait for API readiness
+        run: |
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent --show-error "${{ secrets.API_HEALTH_URL }}"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
+      - name: Deploy web
+        run: curl --fail --silent --show-error -X POST "${{ secrets.WEB_DEPLOY_HOOK }}"
+      - name: Roll back on failure
+        if: failure()
+        run: |
+          if [ -n "${{ secrets.API_ROLLBACK_HOOK }}" ]; then
+            curl --fail --silent --show-error -X POST "${{ secrets.API_ROLLBACK_HOOK }}" || true
+          fi
+          if [ -n "${{ secrets.WEB_ROLLBACK_HOOK }}" ]; then
+            curl --fail --silent --show-error -X POST "${{ secrets.WEB_ROLLBACK_HOOK }}" || true
+          fi

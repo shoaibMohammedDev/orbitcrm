@@ -280,6 +280,8 @@ exactly match `GOOGLE_CALLBACK_URL`:
 https://orbitcrm-7lfr.vercel.app/api/v1/auth/google/callback
 ```
 
+Set `WEB_ORIGIN` on the API to the same web origin and use a stable `INTEGRATION_ENCRYPTION_KEY`; a per-process key invalidates in-flight OAuth state after a restart. Account recovery and verification emails require `SMTP_HOST` and `SMTP_FROM`.
+
 Full environment and deployment details are in [`docs/08-operations/environments.md`](docs/08-operations/environments.md).
 
 ## Testing and Quality
@@ -311,7 +313,7 @@ CI runs the same quality gates and applies every Prisma migration to a clean Pos
 - Deployment is configured manually in Render and Vercel; no automated promotion pipeline is committed.
 - The API allows one `WEB_ORIGIN` and one `GOOGLE_CALLBACK_URL`; each preview origin needs its own values.
 - The CSV importer handles simple comma/newline data and does not parse quoted fields.
-- Password reset and email verification screens exist, but the API does not yet implement those flows.
+- Password reset and email verification require SMTP configuration; without it those endpoints return `email_not_configured`.
 
 ## License
 

@@ -19,7 +19,11 @@ jest.mock("@nestjs/common", () => {
     HttpStatus: { TOO_MANY_REQUESTS: 429 },
     Inject: () => identityDecorator,
     Injectable: () => (target: unknown) => target,
-    Logger: class Logger {},
+    Logger: class Logger {
+      error(): void {}
+      log(): void {}
+      warn(): void {}
+    },
     Module: () => (target: unknown) => target,
     NotFoundException: class NotFoundException extends Error {},
     Param: () => identityDecorator,

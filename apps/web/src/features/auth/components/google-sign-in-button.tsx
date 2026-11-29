@@ -7,10 +7,14 @@ import { Button } from "@orbitcrm/ui";
 import { API_BASE_URL } from "@/lib/api-base-url";
 
 type GoogleSignInButtonProps = {
+  intent?: "login" | "link";
   redirectPath?: string;
 };
 
-export function GoogleSignInButton({ redirectPath = "/dashboard" }: GoogleSignInButtonProps) {
+export function GoogleSignInButton({
+  intent = "login",
+  redirectPath = intent === "link" ? "/account/security" : "/dashboard",
+}: GoogleSignInButtonProps) {
   const [pending, setPending] = useState(false);
 
   function handleClick() {
@@ -18,6 +22,10 @@ export function GoogleSignInButton({ redirectPath = "/dashboard" }: GoogleSignIn
 
     const url = new URL(`${API_BASE_URL}/auth/google`, window.location.origin);
     url.searchParams.set("redirect", redirectPath);
+
+    if (intent === "link") {
+      url.searchParams.set("intent", "link");
+    }
 
     window.location.assign(url.toString());
   }
@@ -31,7 +39,11 @@ export function GoogleSignInButton({ redirectPath = "/dashboard" }: GoogleSignIn
       variant="secondary"
     >
       <GoogleMark />
-      {pending ? "Redirecting to Google…" : "Continue with Google"}
+      {pending
+        ? "Redirecting to Google…"
+        : intent === "link"
+          ? "Link Google account"
+          : "Continue with Google"}
     </Button>
   );
 }

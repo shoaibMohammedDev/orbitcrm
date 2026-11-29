@@ -6,6 +6,7 @@ import type {
 } from "@orbitcrm/contracts";
 import type { Integration, WebhookDelivery } from "@orbitcrm/database";
 
+import { boundedTake } from "../../common/pagination";
 import { TokenCipher } from "../../common/security/token-cipher";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { scopedCreate, scopedWhere } from "../../infrastructure/database/workspace-scope";
@@ -20,6 +21,7 @@ export class IntegrationsService {
   async list(workspaceId: string): Promise<IntegrationDto[]> {
     const records = await this.prisma.integration.findMany({
       orderBy: { name: "asc" },
+      take: boundedTake(),
       where: scopedWhere(workspaceId),
     });
     return records.map(toDto);

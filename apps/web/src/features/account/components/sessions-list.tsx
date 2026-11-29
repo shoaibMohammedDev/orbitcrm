@@ -27,6 +27,7 @@ export function SessionsList() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<string | null>(null);
+  const [revokingAll, setRevokingAll] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -82,6 +83,28 @@ export function SessionsList() {
     }
   }
 
+  async function revokeAllOthers() {
+    setRevokingAll(true);
+    setError(null);
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/account/sessions`, {
+        credentials: "include",
+        method: "DELETE",
+      });
+
+      if (!response.ok) {
+        throw new Error("Could not revoke sessions");
+      }
+
+      setSessions((current) => current.filter((session) => session.current));
+    } catch {
+      setError("Could not sign out other sessions. Please try again.");
+    } finally {
+      setRevokingAll(false);
+    }
+  }
+
   return (
     <>
       <PageHeader
@@ -95,6 +118,12 @@ export function SessionsList() {
           {error}
         </Alert>
       ) : null}
+
+      <div className="mt-4">
+        <Button disabled={loading || revokingAll} onClick={revokeAllOthers} variant="secondary">
+          {revokingAll ? "Signing out…" : "Sign out all other sessions"}
+        </Button>
+      </div>
 
       <div className="mt-6 space-y-3">
         {loading ? (
@@ -120,7 +149,8 @@ export function SessionsList() {
                     {formatDate(session.createdAt)}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    Expires {formatDate(session.expiresAt)}
+                    Last used {formatDate(session.lastUsedAt)} · Expires{" "}
+                    {formatDate(session.expiresAt)}
                   </p>
                 </div>
                 {session.current ? null : (

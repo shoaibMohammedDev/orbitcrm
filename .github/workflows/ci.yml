@@ -26,7 +26,9 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
-      - name: Dependency audit (reporting until transitive findings are resolved)
+      - name: Dependency audit (critical findings block merge)
+        run: pnpm audit --audit-level=critical
+      - name: High-severity dependency report
         run: pnpm audit --audit-level=high
         continue-on-error: true
 
@@ -58,5 +60,9 @@ jobs:
       - run: pnpm --filter @orbitcrm/database exec prisma validate
       - name: Apply every migration to an empty database
         run: pnpm --filter @orbitcrm/database exec prisma migrate deploy
+        env:
+          DATABASE_URL: postgresql://orbitcrm:orbitcrm@localhost:5432/orbitcrm_test
+      - name: Verify no migrations are pending
+        run: pnpm --filter @orbitcrm/database exec prisma migrate status
         env:
           DATABASE_URL: postgresql://orbitcrm:orbitcrm@localhost:5432/orbitcrm_test

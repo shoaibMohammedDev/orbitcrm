@@ -68,39 +68,40 @@ recorded in [Migrations](../04-data-and-api/migrations.md).
 
 ## Toolchain constraints
 
-The root `package.json` pins strict engine and package-manager requirements: Node `>=26.0.0`, pnpm
-`>=12.0.0`, and `packageManager: pnpm@12.21.0`. CI uses Node 26 and pnpm 12, matching those
-constraints. Dependency installation uses `--frozen-lockfile`, so CI fails rather than silently
-updating the lockfile. The `cache: pnpm` setting on `actions/setup-node@v4` restores the pnpm store
-between runs.
+The root `package.json` requires Node `>=22.0.0` and pnpm `>=12.0.0`, and pins
+`packageManager: pnpm@12.21.0`. Development and CI use Node 26 from `.nvmrc`. Dependency
+installation uses `--frozen-lockfile`, so CI fails rather than silently updating the lockfile. The
+`cache: pnpm` setting on `actions/setup-node@v4` restores the pnpm store between runs. Critical
+dependency advisories block the quality job; high and moderate advisories are reported without
+failing the build until their transitive fixes land.
 
 ## Quality gates
 
 The commands `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` in
-the `quality` job, plus `prisma validate` and `prisma migrate deploy` in the `migrations` job, are
-the enforced gates. A failure in any of them fails its job and the run. The `pnpm audit` step is
-not a gate; it reports findings only. No deployment, smoke test, or coverage-threshold gate is
-present in the workflow. The expectations behind these commands are owned by
+the `quality` job, plus `prisma validate`, `prisma migrate deploy`, and `prisma migrate status` in
+the `migrations` job, are the enforced gates. A failure in any of them fails its job and the run.
+Critical dependency advisories block the quality job; high-severity findings are reported only. No
+coverage-threshold gate is present. The expectations behind these commands are owned by
 [Quality gates](../07-testing-and-quality/quality-gates.md).
 
 ## What CI does not do
 
-The following are explicitly absent from the current pipeline:
+The following remain absent from the current pipeline:
 
-- no deployment job and no deploy step of any kind;
-- no environment promotion between local, CI, and any later environment;
-- no artifact publishing, image publishing, or release creation;
-- no Redis service (the `migrations` job does use a PostgreSQL service container);
-- no scheduled or cron-triggered jobs.
+- automatic promotion between environments or preview deployments;
+- artifact, image, or release publishing;
+- a Redis service in CI (the `migrations` job does use a PostgreSQL service container);
+- scheduled or cron-triggered jobs.
 
-The migration job validates that migrations apply to an empty database; it does not apply them to
-any deployed environment, because no deployment exists. Production is not defined in this
-repository; see [Environments](environments.md).
+`.github/workflows/deploy.yml` runs after a successful CI run on `main`, or on manual dispatch. It
+applies migrations with a secret `DATABASE_URL`, triggers host deploy hooks, polls the API health
+endpoint, and calls rollback hooks on failure. Production URLs and hooks are supplied as GitHub
+environment secrets; no production topology is committed. See [Environments](environments.md).
 
 ## Draft: target-state release pipeline
 
-The following is a proposal for future work. It is not implemented, is not part of the current
-workflow, and must not be read as existing practice.
+The deploy workflow implements the migration, health-check, and rollback-hook items below. The
+remaining items are proposals and must not be read as existing practice.
 
 A release pipeline would need, at minimum:
 

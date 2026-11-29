@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { AuditClassification } from "@orbitcrm/contracts";
 import type { Prisma } from "@orbitcrm/database";
 
+import { currentRequestId } from "../context/request-context";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 
 const SENSITIVE_KEYS = ["password", "token", "secret", "authorization", "cookie", "apikey"];
@@ -25,7 +26,7 @@ export class AuditService {
         action: input.action,
         actorId: input.actorId,
         classification: input.classification ?? "BUSINESS",
-        correlationId: input.correlationId ?? null,
+        correlationId: input.correlationId ?? currentRequestId() ?? null,
         ...(input.metadata ? { metadata: redact(input.metadata) as Prisma.InputJsonValue } : {}),
         resourceId: input.resourceId ?? null,
         resourceType: input.resourceType,
@@ -35,18 +36,22 @@ export class AuditService {
   }
 }
 
-/*
- * Metadata is scrubbed with a substring blocklist on key names: any key containing a listed term
- * has its value replaced. This is a single-level check, so nested objects and arrays are not
- * inspected and must not be used to carry secrets in audit metadata.
- */
-function redact(value: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [
-      key,
-      SENSITIVE_KEYS.some((sensitive) => key.toLowerCase().includes(sensitive))
-        ? "[REDACTED]"
-        : item,
-    ]),
-  );
+/* Metadata is scrubbed recursively with a substring blocklist on key names. */
+function redact(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(redact);
+  }
+
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        SENSITIVE_KEYS.some((sensitive) => key.toLowerCase().includes(sensitive))
+          ? "[REDACTED]"
+          : redact(item),
+      ]),
+    );
+  }
+
+  return value;
 }

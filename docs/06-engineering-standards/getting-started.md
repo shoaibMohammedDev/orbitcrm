@@ -9,7 +9,7 @@
 
 ## Prerequisites
 
-- **Node.js 26.** Select it with `nvm use`; the version is pinned in `.nvmrc`. The root `.npmrc` sets `engine-strict=true`, so pnpm refuses to install under a different major version.
+- **Node.js 22 or newer.** Development and CI use the version pinned in `.nvmrc` (26). The root `.npmrc` sets `engine-strict=true`, so pnpm refuses to install below the declared minimum.
 - **pnpm 12.21.0.** This exact version is pinned by `packageManager` in `package.json`; `engines` requires pnpm 12 or newer. Enable it with Corepack if pnpm is not already on the path.
 - **Docker Engine with the Compose plugin.** The engine must be running before local services are started. On WSL2, either Docker Desktop integration or a Docker daemon inside the distro works; see the [infrastructure guide](../../infrastructure/README.md) for the Compose layout.
 - **Git and a POSIX-compatible shell** for the commands below.

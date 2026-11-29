@@ -1,14 +1,18 @@
+import { randomUUID } from "node:crypto";
+import type { IncomingMessage } from "node:http";
 import { resolve } from "node:path";
 
 import { Module } from "@nestjs/common";
-import { ConfigModule } from "@nestjs/config";
+import { ConfigModule, ConfigService } from "@nestjs/config";
 import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
+import { LoggerModule } from "nestjs-pino";
 
 import { PermissionsGuard } from "./common/authorization/guards/permissions.guard";
 import { SessionAuthGuard } from "./common/auth/session-auth.guard";
 import { AuthErrorFilter } from "./common/errors/auth-error.filter";
 import { PlatformModule } from "./common/platform.module";
+import { CsrfGuard } from "./common/security/csrf.guard";
 import { ThrottlerRedisStorage } from "./infrastructure/cache/throttler-redis.storage";
 import { PrismaModule } from "./infrastructure/database/prisma.module";
 import { validateEnv } from "./config/env";
@@ -49,10 +53,43 @@ import { WorkspacesModule } from "./modules/workspaces/workspaces.module";
     }),
     PlatformModule,
     PrismaModule,
+    LoggerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        pinoHttp: {
+          autoLogging: { ignore: (request) => request.url?.startsWith("/api/v1/health") ?? false },
+          genReqId: (request: IncomingMessage & { requestId?: string; id?: string }) =>
+            request.requestId ?? request.id ?? randomUUID(),
+          level: config.get<string>("LOG_LEVEL") ?? "info",
+          redact: {
+            censor: "[REDACTED]",
+            paths: [
+              "req.headers.authorization",
+              "req.headers.cookie",
+              "req.body.password",
+              "req.body.confirmPassword",
+              "req.body.token",
+              "res.headers.set-cookie",
+            ],
+          },
+        },
+      }),
+    }),
     ThrottlerModule.forRootAsync({
       inject: [ThrottlerRedisStorage],
       useFactory: (storage: ThrottlerRedisStorage) => ({
         errorMessage: "Too many requests. Please try again later.",
+        getTracker: (request: Record<string, unknown>) => {
+          const socket = request["socket"] as { remoteAddress?: string } | undefined;
+          const ip =
+            (typeof request["ip"] === "string" ? request["ip"] : socket?.remoteAddress) ??
+            "unknown";
+          const body = request["body"] as { email?: unknown } | undefined;
+          const email =
+            typeof body?.email === "string" ? body.email.trim().toLowerCase() : undefined;
+
+          return email ? `${ip}|${email}` : ip;
+        },
         storage,
         throttlers: [
           { limit: 10, name: "auth", setHeaders: true, ttl: 60_000 },
@@ -86,6 +123,7 @@ import { WorkspacesModule } from "./modules/workspaces/workspaces.module";
   providers: [
     { provide: APP_FILTER, useClass: AuthErrorFilter },
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: SessionAuthGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
   ],

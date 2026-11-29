@@ -4,7 +4,12 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { AccountSessionDto, AuthSession, AuthWorkspace } from "@orbitcrm/contracts";
 import type { Prisma } from "@orbitcrm/database";
 
-import { SESSION_COOKIE_NAME, SESSION_TTL_MS } from "../../common/auth/auth.constants";
+import {
+  SESSION_ACTIVITY_WRITE_INTERVAL_MS,
+  SESSION_COOKIE_NAME,
+  SESSION_IDLE_TTL_MS,
+  SESSION_TTL_MS,
+} from "../../common/auth/auth.constants";
 import { AuthError } from "../../common/auth/auth.error";
 import { toApplicationRole } from "../../common/authorization/roles";
 import type { AuthenticatedSession } from "../../common/auth/authenticated-session";
@@ -76,13 +81,27 @@ export class SessionService {
       return null;
     }
 
+    const now = Date.now();
     const record = await this.prisma.session.findUnique({
       where: { tokenHash: hashToken(token) },
       include: sessionInclude,
     });
 
-    if (!record || record.revokedAt || record.expiresAt.getTime() <= Date.now()) {
+    if (
+      !record ||
+      record.revokedAt ||
+      record.expiresAt.getTime() <= now ||
+      record.lastUsedAt.getTime() <= now - SESSION_IDLE_TTL_MS
+    ) {
       return null;
+    }
+
+    // Throttle the write so validation stays cheap; lastUsedAt powers idle expiry and device UX.
+    if (record.lastUsedAt.getTime() <= now - SESSION_ACTIVITY_WRITE_INTERVAL_MS) {
+      await this.prisma.session.updateMany({
+        where: { id: record.id, revokedAt: null },
+        data: { lastUsedAt: new Date(now) },
+      });
     }
 
     return toAuthenticatedSession(record);
@@ -106,6 +125,22 @@ export class SessionService {
       },
       data: { revokedAt: new Date() },
     });
+  }
+
+  async revokeAllForUser(userId: string): Promise<void> {
+    await this.prisma.session.updateMany({
+      where: { revokedAt: null, userId },
+      data: { revokedAt: new Date() },
+    });
+  }
+
+  async revokeAllExcept(userId: string, currentSessionId: string): Promise<number> {
+    const result = await this.prisma.session.updateMany({
+      where: { id: { not: currentSessionId }, revokedAt: null, userId },
+      data: { revokedAt: new Date() },
+    });
+
+    return result.count;
   }
 
   async listForUser(userId: string, currentSessionId: string): Promise<AccountSessionDto[]> {
@@ -225,6 +260,7 @@ function toAuthenticatedSession(record: SessionRecord): AuthenticatedSession {
     user: {
       avatarUrl: record.user.avatarUrl,
       email: record.user.email,
+      emailVerifiedAt: record.user.emailVerifiedAt?.toISOString() ?? null,
       id: record.user.id,
       name: record.user.name,
     },

@@ -10,8 +10,8 @@ Questions that need an answer before the related work starts. Record the answer 
   stored tokens?
 - **Production topology and deployment:** what environment, host, and deployment recipe should be
   used? The infrastructure area currently covers local development only.
-- **Email verification and password-reset delivery:** what mechanisms, token lifetimes, and
-  production gating apply?
+- **Email verification gating:** should sign-in require a verified address, and how should existing
+  unverified accounts be migrated?
 - **Record-level ownership policies:** should authorization extend beyond workspace roles to
   per-record ownership?
 - **Transport hardening:** which CSP, HSTS, and CSRF measures should be adopted?

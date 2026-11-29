@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 
+import { ConfigService } from "@nestjs/config";
 import {
   BadRequestException,
   ForbiddenException,
@@ -16,6 +17,8 @@ import {
 import { InvitationStatus, type WorkspaceRole as PrismaWorkspaceRole } from "@orbitcrm/database";
 
 import type { AuthenticatedSession } from "../../common/auth/authenticated-session";
+import { EmailService } from "../../common/email/email.service";
+import { emailTemplate } from "../../common/email/templates";
 import { toApplicationRole } from "../../common/authorization/roles";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { scopedWhere } from "../../infrastructure/database/workspace-scope";
@@ -26,7 +29,11 @@ const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class InvitationsService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(EmailService) private readonly email: EmailService,
+    @Inject(ConfigService) private readonly config: ConfigService,
+  ) {}
 
   async createInvitation(
     workspaceId: string,
@@ -108,6 +115,25 @@ export class InvitationsService {
         workspace: true,
       },
     });
+
+    if (this.email.configured) {
+      const origin = this.config.getOrThrow<string>("WEB_ORIGIN").replace(/\/+$/, "");
+      const link = `${origin}/invite/${rawToken}`;
+      const paragraphs = [
+        `${created.invitedBy.name ?? created.invitedBy.email} invited you to ${created.workspace.name} on OrbitCRM.`,
+        "This invitation expires in 7 days.",
+        "If you were not expecting it, you can ignore this email.",
+      ];
+
+      void this.email
+        .send(
+          created.email,
+          `You are invited to ${created.workspace.name}`,
+          [...paragraphs, "", `Accept the invitation: ${link}`].join("\n"),
+          emailTemplate("Workspace invitation", paragraphs, link),
+        )
+        .catch(() => undefined);
+    }
 
     return {
       inviteToken: rawToken,

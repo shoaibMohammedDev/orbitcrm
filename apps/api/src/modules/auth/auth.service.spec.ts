@@ -1,4 +1,5 @@
 import type { AuthSession, AuthWorkspace } from "@orbitcrm/contracts";
+import { AuthTokenType } from "@orbitcrm/database";
 
 import { AuthError } from "../../common/auth/auth.error";
 import type { AuthenticatedSession } from "../../common/auth/authenticated-session";
@@ -66,26 +67,48 @@ describe("AuthService", () => {
   let account: {
     ensurePersonalWorkspace: jest.Mock;
     findPasswordUser: jest.Mock;
+    findUserForVerification: jest.Mock;
     linkGoogleIdentity: jest.Mock;
+    markEmailVerified: jest.Mock;
     registerWithPassword: jest.Mock;
     resolveGoogleLogin: jest.Mock;
+    setPasswordHash: jest.Mock;
   };
+  let emails: {
+    configured: boolean;
+    sendEmailVerification: jest.Mock;
+    sendPasswordReset: jest.Mock;
+  };
+  let tokens: { consume: jest.Mock; issue: jest.Mock };
   let google: {
     createAuthorizationUrl: jest.Mock;
     exchangeCode: jest.Mock;
     isConfigured: boolean;
   };
+  let mfa: { isEnabled: jest.Mock; useRecoveryCode: jest.Mock; verify: jest.Mock };
   let passwords: { hash: jest.Mock; verify: jest.Mock };
-  let sessions: { create: jest.Mock; toContract: jest.Mock };
+  let sessions: { create: jest.Mock; revokeAllForUser: jest.Mock; toContract: jest.Mock };
   let service: AuthService;
 
   beforeEach(() => {
     account = {
       ensurePersonalWorkspace: jest.fn().mockResolvedValue(undefined),
       findPasswordUser: jest.fn().mockResolvedValue(null),
+      findUserForVerification: jest.fn().mockResolvedValue(null),
       linkGoogleIdentity: jest.fn().mockResolvedValue(undefined),
+      markEmailVerified: jest.fn().mockResolvedValue(undefined),
       registerWithPassword: jest.fn().mockResolvedValue({ userId: "user-1" }),
       resolveGoogleLogin: jest.fn().mockResolvedValue({ created: true, userId: "user-1" }),
+      setPasswordHash: jest.fn().mockResolvedValue(undefined),
+    };
+    emails = {
+      configured: false,
+      sendEmailVerification: jest.fn().mockResolvedValue(undefined),
+      sendPasswordReset: jest.fn().mockResolvedValue(undefined),
+    };
+    tokens = {
+      consume: jest.fn().mockResolvedValue(null),
+      issue: jest.fn().mockResolvedValue("raw-token"),
     };
     google = {
       createAuthorizationUrl: jest
@@ -94,17 +117,27 @@ describe("AuthService", () => {
       exchangeCode: jest.fn(),
       isConfigured: true,
     };
+    mfa = {
+      isEnabled: jest.fn().mockResolvedValue(false),
+      useRecoveryCode: jest.fn().mockResolvedValue(undefined),
+      verify: jest.fn().mockResolvedValue(undefined),
+    };
     passwords = {
       hash: jest.fn().mockResolvedValue("hashed-password"),
       verify: jest.fn().mockResolvedValue(true),
     };
     sessions = {
       create: jest.fn().mockResolvedValue(buildSession()),
+      revokeAllForUser: jest.fn().mockResolvedValue(undefined),
       toContract: jest.fn().mockReturnValue(contract),
     };
     service = new AuthService(
       account as unknown as AccountService,
+      { security: jest.fn().mockResolvedValue(undefined) } as never,
+      emails as never,
+      tokens as never,
       google as unknown as GoogleOAuthClient,
+      mfa as never,
       passwords as never,
       sessions as unknown as SessionService,
       transactions,
@@ -405,6 +438,121 @@ describe("AuthService", () => {
       password: "correct horse battery staple",
     });
 
-    expect(result.redirectPath).toBe("/select-workspace");
+    expect("redirectPath" in result && result.redirectPath).toBe("/select-workspace");
+  });
+
+  it("does not send a reset email for an unknown address", async () => {
+    emails.configured = true;
+
+    await service.requestPasswordReset("missing@example.com");
+
+    expect(tokens.issue).not.toHaveBeenCalled();
+    expect(emails.sendPasswordReset).not.toHaveBeenCalled();
+  });
+
+  it("issues and emails a single-use password reset token", async () => {
+    emails.configured = true;
+    account.findPasswordUser.mockResolvedValue({
+      email: "person@example.com",
+      id: "user-1",
+      name: "Person",
+      passwordHash: "hashed-password",
+    });
+
+    await service.requestPasswordReset("PERSON@example.com");
+
+    expect(tokens.issue).toHaveBeenCalledWith("user-1", AuthTokenType.PASSWORD_RESET, 1_800_000);
+    expect(emails.sendPasswordReset).toHaveBeenCalledWith("person@example.com", "raw-token");
+  });
+
+  it("rejects email flows when SMTP is not configured", async () => {
+    await expect(service.requestPasswordReset("person@example.com")).rejects.toMatchObject({
+      code: "email_not_configured",
+    });
+  });
+
+  it("rejects an invalid reset token before hashing a new password", async () => {
+    await expect(
+      service.resetPassword("invalid-token", "new-password-value"),
+    ).rejects.toMatchObject({ code: "invalid_reset_token" });
+
+    expect(passwords.hash).not.toHaveBeenCalled();
+  });
+
+  it("saves the new password hash and revokes existing sessions after a reset", async () => {
+    tokens.consume.mockResolvedValue("user-1");
+
+    await service.resetPassword("raw-token", "new-password-value");
+
+    expect(passwords.hash).toHaveBeenCalledWith("new-password-value");
+    expect(account.setPasswordHash).toHaveBeenCalledWith("user-1", "hashed-password");
+    expect(sessions.revokeAllForUser).toHaveBeenCalledWith("user-1");
+  });
+
+  it("marks an email verified only when the verification token is valid", async () => {
+    await expect(service.verifyEmail("invalid-token")).rejects.toMatchObject({
+      code: "invalid_verification_token",
+    });
+
+    tokens.consume.mockResolvedValue("user-1");
+    await service.verifyEmail("raw-token");
+
+    expect(account.markEmailVerified).toHaveBeenCalledWith("user-1");
+  });
+
+  it("returns an MFA challenge instead of a session when a factor is enrolled", async () => {
+    account.findPasswordUser.mockResolvedValue({
+      email: "person@example.com",
+      id: "user-1",
+      name: "Person",
+      passwordHash: "hashed-password",
+    });
+    mfa.isEnabled.mockResolvedValue(true);
+
+    const result = await service.loginWithPassword({
+      email: "person@example.com",
+      password: "correct horse battery staple",
+    });
+
+    expect(result).toEqual({ challenge: "raw-token", mfaRequired: true });
+    expect(sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("creates a session only after the MFA challenge is consumed and verified", async () => {
+    tokens.consume.mockResolvedValue("user-1");
+
+    const result = await service.completeMfa({ challenge: "raw-token", code: "123456" });
+
+    expect(mfa.verify).toHaveBeenCalledWith("user-1", "123456");
+    expect(result).toMatchObject({ redirectPath: "/dashboard", sessionToken: "session-token" });
+  });
+
+  it("rejects MFA completion with an expired challenge", async () => {
+    await expect(
+      service.completeMfa({ challenge: "expired", code: "123456" }),
+    ).rejects.toMatchObject({ code: "mfa_required" });
+    expect(sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("sends a verification email when a password account registers", async () => {
+    emails.configured = true;
+    account.findUserForVerification.mockResolvedValue({
+      email: "person@example.com",
+      emailVerifiedAt: null,
+      id: "user-1",
+    });
+
+    await service.registerWithPassword({
+      email: "person@example.com",
+      name: "Person",
+      password: "correct horse battery staple",
+    });
+
+    expect(tokens.issue).toHaveBeenCalledWith(
+      "user-1",
+      AuthTokenType.EMAIL_VERIFICATION,
+      86_400_000,
+    );
+    expect(emails.sendEmailVerification).toHaveBeenCalled();
   });
 });

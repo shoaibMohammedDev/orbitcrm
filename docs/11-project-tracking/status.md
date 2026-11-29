@@ -28,8 +28,9 @@ Current delivery state of the repository. Feature behavior is specified under
 
 ## Feature status
 
-- [F-01 Authentication](../09-features/authentication.md) — password and Google sign-in with
-  database-backed sessions; email verification and password-reset delivery are missing.
+- [F-01 Authentication](../09-features/authentication.md) — password and Google sign-in, single-use
+  reset/verification links, Google linking, TOTP MFA with recovery codes, password-strength checks,
+  session hardening, account export/deletion, and security audit events.
 - [F-02 Workspace Management](../09-features/workspace-management.md) — members, roles, and
   invitations with a role-editing UI; no database constraint on pending invitations.
 - [F-03 Lead Management](../09-features/lead-management.md) — CRUD and import; lead conversion
@@ -41,9 +42,9 @@ Current delivery state of the repository. Feature behavior is specified under
 
 ## Not implemented
 
-Email verification and password-reset delivery, lead conversion rules, deal stage transitions,
-vendor-specific integrations, an e2e runner, coverage thresholds, structured logging, and graceful
-shutdown.
+Sign-in gating on email verification, passkeys and enterprise SSO, lead conversion rules, deal
+stage transitions, vendor-specific integrations, an e2e runner, distributed tracing, and a strict
+nonce-based CSP.
 
 CI validates the schema and migrations against an empty database but has no deployment job; no
 deploy step, environment promotion, or release automation exists, so deployment readiness is not

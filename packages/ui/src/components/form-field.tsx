@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
 
 import { cn } from "../lib/utils";
 
@@ -7,8 +7,8 @@ import { Label } from "./label";
 type FormFieldProps = {
   children: ReactNode;
   className?: string;
-  error?: string;
-  hint?: string;
+  error?: string | undefined;
+  hint?: string | undefined;
   htmlFor: string;
   label: string;
   required?: boolean;
@@ -27,6 +27,13 @@ export function FormField({
   // aria-describedby. The required asterisk is decorative; sr-only text conveys "required".
   const hintId = hint ? `${htmlFor}-hint` : undefined;
   const errorId = error ? `${htmlFor}-error` : undefined;
+  const describedBy =
+    [hint && !error ? hintId : undefined, errorId].filter(Boolean).join(" ") || undefined;
+  const field = isValidElement(children)
+    ? cloneElement(children as ReactElement<Record<string, unknown>>, {
+        "aria-describedby": describedBy,
+      })
+    : children;
 
   return (
     <div className={cn("space-y-1.5", className)}>
@@ -39,7 +46,7 @@ export function FormField({
         ) : null}
         {required ? <span className="sr-only"> (required)</span> : null}
       </Label>
-      {children}
+      {field}
       {hint && !error ? (
         <p className="text-xs leading-5 text-slate-500" id={hintId}>
           {hint}

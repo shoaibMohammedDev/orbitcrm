@@ -7,8 +7,8 @@ deliberately reordered. Feature scope is in the
 
 ## Features
 
-1. **F-01 Authentication** — complete email verification and password-reset delivery on the
-   existing session flow.
+1. **F-01 Authentication** — add audit events and end-to-end coverage to the completed
+   registration, reset, verification, and Google sign-in flows.
 2. **F-02 Workspace Management** — add a database uniqueness constraint for pending invitations
    and keep role-editing UI aligned with server permissions.
 3. **F-03 Lead Management** — define and implement lead conversion rules.
