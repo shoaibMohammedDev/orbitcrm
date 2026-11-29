@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:17-alpine
+    image: pgvector/pgvector:pg17
     container_name: orbitcrm-postgres
     restart: unless-stopped
     environment:
@@ -38,6 +38,25 @@ services:
       timeout: 5s
       retries: 10
       start_period: 5s
+
+  ai-copilot:
+    build:
+      context: ./apps/ai-copilot
+    container_name: orbitcrm-ai-copilot
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?Missing OPENAI_API_KEY}
+      AI_EMBEDDING_MODEL: ${AI_EMBEDDING_MODEL:-text-embedding-3-small}
+      AI_CHAT_MODEL: ${AI_CHAT_MODEL:-gpt-4o-mini}
+      AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:?Missing AI_INTERNAL_TOKEN}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "127.0.0.1:8000:8000"
 
 volumes:
   postgres_data:

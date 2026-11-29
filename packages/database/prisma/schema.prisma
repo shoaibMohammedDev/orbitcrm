@@ -205,6 +205,7 @@ model Workspace {
   customFieldValues CustomFieldValue[]
   integrations Integration[]
   imports    ImportJob[]
+  aiKnowledgeBase AiKnowledgeBase[]
 
   @@map("workspaces")
 }
@@ -677,4 +678,19 @@ model ImportJob {
 
   @@index([workspaceId, createdAt])
   @@map("import_jobs")
+}
+
+model AiKnowledgeBase {
+  id          String                 @id @default(uuid()) @db.Uuid
+  workspaceId String                 @db.Uuid
+  content     String                 @db.Text
+  embedding   Unsupported("vector(1536)")?
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([embedding], map: "ai_knowledge_base_embedding_idx")
+  @@map("ai_knowledge_base")
 }

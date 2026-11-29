@@ -8,6 +8,7 @@ import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { LoggerModule } from "nestjs-pino";
 
+import { AiModule } from "./ai/ai.module";
 import { PermissionsGuard } from "./common/authorization/guards/permissions.guard";
 import { SessionAuthGuard } from "./common/auth/session-auth.guard";
 import { AuthErrorFilter } from "./common/errors/auth-error.filter";
@@ -119,6 +120,7 @@ import { WorkspacesModule } from "./modules/workspaces/workspaces.module";
     IntegrationsModule,
     SearchModule,
     ContactModule,
+    AiModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AuthErrorFilter },
