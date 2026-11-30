@@ -1,0 +1,16 @@
+.git
+.github
+**/node_modules
+**/dist
+**/.next
+**/coverage
+**/.turbo
+**/.env
+**/.env.*
+!.env.example
+**/__pycache__
+**/*.py[cod]
+apps/ai-copilot
+apps/web/e2e
+playwright-report
+test-results

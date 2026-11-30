@@ -1,6 +1,7 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 
 import { PrismaService } from "../../infrastructure/database/prisma.service";
+import { TenantPrisma } from "../../infrastructure/database/tenant-prisma.service";
 import { scopedWhere } from "../../infrastructure/database/workspace-scope";
 
 export type WorkspaceRelation = "company" | "contact" | "deal" | "lead" | "pipelineStage" | "user";
@@ -14,7 +15,10 @@ export type WorkspaceRelationRefs = Partial<Record<WorkspaceRelation, string | n
  */
 @Injectable()
 export class WorkspaceRelationChecks {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(TenantPrisma) private readonly tenant: TenantPrisma,
+  ) {}
 
   /**
    * Asserts that every supplied relation reference resolves inside the active workspace.
@@ -66,7 +70,7 @@ export class WorkspaceRelationChecks {
         );
       case "lead":
         return Boolean(
-          await this.prisma.lead.findFirst({
+          await this.tenant.lead.findFirst({
             where: scopedWhere(workspaceId, { id }),
             select: { id: true },
           }),

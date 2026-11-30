@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
-import { LEAD_STATUSES, type LeadDto, type LeadStatus } from "@orbitcrm/contracts";
+import { LEAD_STATUSES, type LeadStatus } from "@orbitcrm/contracts";
 import {
   Alert,
   Badge,
@@ -25,9 +25,8 @@ import {
 } from "@orbitcrm/ui";
 
 import { PaginationControls } from "@/components/shared/pagination-controls";
-import { API_BASE_URL } from "@/lib/api-base-url";
+import { useLeads } from "@/hooks/use-leads";
 import { DEFAULT_PAGE_SIZE } from "@/lib/pagination";
-import { usePaginatedList } from "@/lib/use-paginated-list";
 
 type LeadsPageProps = {
   canManage: boolean;
@@ -44,71 +43,41 @@ export function LeadsPage({
   initialSort = "",
   initialStatus = "",
 }: LeadsPageProps) {
-  const list = usePaginatedList<LeadDto>("/leads", {
-    initialPage,
-    initialQ,
-    initialSort,
-    initialStatus,
-  });
+  const leads = useLeads({ initialPage, initialQ, initialSort, initialStatus });
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [source, setSource] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
 
-  async function handleCreate(event: FormEvent<HTMLFormElement>) {
+  function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSaving(true);
 
-    try {
-      const response = await fetch(`${API_BASE_URL}/leads`, {
-        body: JSON.stringify({
-          email: email.trim(),
-          name: name.trim(),
-          phone: phone.trim() || undefined,
-          source: source.trim() || undefined,
-        }),
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        method: "POST",
-      });
-
-      if (!response.ok) {
-        throw new Error("Could not create lead");
-      }
-
-      setName("");
-      setEmail("");
-      setPhone("");
-      setSource("");
-      list.refresh();
-    } catch {
-      setFormError("Could not create the lead. Check the details and try again.");
-    } finally {
-      setSaving(false);
-    }
+    leads.createLead.mutate(
+      {
+        email: email.trim(),
+        name: name.trim(),
+        phone: phone.trim() || undefined,
+        source: source.trim() || undefined,
+      },
+      {
+        onSuccess: () => {
+          setName("");
+          setEmail("");
+          setPhone("");
+          setSource("");
+        },
+      },
+    );
   }
 
-  async function updateStatus(id: string, status: LeadStatus) {
-    const response = await fetch(`${API_BASE_URL}/leads/${id}`, {
-      body: JSON.stringify({ status }),
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      method: "PATCH",
-    });
-
-    if (response.ok) {
-      list.refresh();
-    } else {
-      setFormError("Could not update the lead status.");
-    }
+  function updateStatus(id: string, status: LeadStatus) {
+    leads.updateLeadStatus.mutate({ id, status });
   }
 
-  const term = list.q.trim().toLowerCase();
-  const visible = list.items.filter(
+  const term = leads.q.trim().toLowerCase();
+  const visible = leads.items.filter(
     (lead) =>
-      (!list.status || lead.status === list.status) &&
+      (!leads.status || lead.status === leads.status) &&
       (!term ||
         lead.name.toLowerCase().includes(term) ||
         lead.email.toLowerCase().includes(term) ||
@@ -123,14 +92,19 @@ export function LeadsPage({
         title="Leads"
       />
 
-      {list.error ? (
+      {leads.error ? (
         <Alert className="mt-6" role="alert" variant="danger">
-          {list.error}
+          {leads.error}
         </Alert>
       ) : null}
-      {formError ? (
+      {leads.createLead.error ? (
         <Alert className="mt-6" role="alert" variant="danger">
-          {formError}
+          {leads.createLead.error.message}
+        </Alert>
+      ) : null}
+      {leads.updateLeadStatus.error ? (
+        <Alert className="mt-6" role="alert" variant="danger">
+          {leads.updateLeadStatus.error.message}
         </Alert>
       ) : null}
 
@@ -166,8 +140,8 @@ export function LeadsPage({
                 />
               </FormField>
               <div className="sm:col-span-2">
-                <Button disabled={saving || !name.trim() || !email.trim()} type="submit">
-                  {saving ? "Adding…" : "Add lead"}
+                <Button disabled={leads.isCreating || !name.trim() || !email.trim()} type="submit">
+                  {leads.isCreating ? "Adding…" : "Add lead"}
                 </Button>
               </div>
             </form>
@@ -180,20 +154,20 @@ export function LeadsPage({
           aria-label="Search leads"
           className="max-w-xs"
           onChange={(event) => {
-            list.setQ(event.target.value);
-            list.setPage(1);
+            leads.setQ(event.target.value);
+            leads.setPage(1);
           }}
           placeholder="Search leads…"
           type="search"
-          value={list.q}
+          value={leads.q}
         />
         <Select
           aria-label="Filter by status"
           onChange={(event) => {
-            list.setStatus(event.target.value);
-            list.setPage(1);
+            leads.setStatus(event.target.value);
+            leads.setPage(1);
           }}
-          value={list.status}
+          value={leads.status}
         >
           <option value="">All statuses</option>
           {LEAD_STATUSES.map((status) => (
@@ -205,19 +179,24 @@ export function LeadsPage({
         <Select
           aria-label="Sort leads"
           onChange={(event) => {
-            list.setSort(event.target.value);
-            list.setPage(1);
+            leads.setSort(event.target.value);
+            leads.setPage(1);
           }}
-          value={list.sort}
+          value={leads.sort}
         >
           <option value="">Default order</option>
           <option value="name:asc">Name A–Z</option>
           <option value="updatedAt:desc">Recently updated</option>
         </Select>
+        {leads.isFetching && !leads.isLoading ? (
+          <span className="self-center text-sm text-slate-500" role="status">
+            Refreshing…
+          </span>
+        ) : null}
       </div>
 
       <div className="mt-6">
-        {list.loading ? (
+        {leads.isLoading ? (
           <Skeleton className="h-48 rounded-xl" />
         ) : visible.length === 0 ? (
           <EmptyState
@@ -229,11 +208,11 @@ export function LeadsPage({
               ) : undefined
             }
             description={
-              term || list.status
+              term || leads.status
                 ? "No leads match your filters."
                 : "Add your first lead to get started."
             }
-            title={term || list.status ? "No matching leads" : "No leads"}
+            title={term || leads.status ? "No matching leads" : "No leads"}
           />
         ) : (
           <>
@@ -261,8 +240,11 @@ export function LeadsPage({
                         {canManage ? (
                           <Select
                             aria-label={`Status for ${lead.name}`}
+                            disabled={
+                              leads.isUpdating && leads.updateLeadStatus.variables?.id === lead.id
+                            }
                             onChange={(event) =>
-                              void updateStatus(lead.id, event.target.value as LeadStatus)
+                              updateStatus(lead.id, event.target.value as LeadStatus)
                             }
                             value={lead.status}
                           >
@@ -282,10 +264,10 @@ export function LeadsPage({
               </Table>
             </Card>
             <PaginationControls
-              onPageChange={list.setPage}
-              page={list.page}
+              onPageChange={leads.setPage}
+              page={leads.page}
               pageSize={DEFAULT_PAGE_SIZE}
-              total={list.total}
+              total={leads.total}
             />
           </>
         )}

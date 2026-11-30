@@ -1,0 +1,96 @@
+services:
+  - type: web
+    name: orbitcrm-api
+    runtime: node
+    plan: starter
+    region: oregon
+    branch: main
+    autoDeploy: false
+    buildCommand: corepack enable && corepack prepare pnpm@12.21.0 --activate && pnpm install --frozen-lockfile && pnpm turbo run build --filter=@orbitcrm/api...
+    startCommand: pnpm --filter @orbitcrm/api start:prod
+    healthCheckPath: /api/v1/health/ready
+    envVars:
+      - fromGroup: orbitcrm-shared
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      - key: TRUST_PROXY
+        value: "1"
+      - key: WEB_ORIGIN
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: COOKIE_DOMAIN
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_CALLBACK_URL
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: CONTACT_EMAIL
+        sync: false
+      - key: INTEGRATION_ENCRYPTION_KEY
+        generateValue: true
+      - key: INTEGRATION_ENCRYPTION_KEY_PREVIOUS
+        sync: false
+      - key: AI_COPILOT_URL
+        sync: false
+      - key: QSTASH_TOKEN
+        sync: false
+      - key: QSTASH_CURRENT_SIGNING_KEY
+        sync: false
+      - key: QSTASH_NEXT_SIGNING_KEY
+        sync: false
+
+  - type: web
+    name: orbitcrm-ai-copilot
+    runtime: docker
+    plan: starter
+    region: oregon
+    branch: main
+    autoDeploy: false
+    dockerfilePath: ./apps/ai-copilot/Dockerfile
+    dockerContext: ./apps/ai-copilot
+    healthCheckPath: /health
+    envVars:
+      - fromGroup: orbitcrm-shared
+      - key: OPENAI_BASE_URL
+        value: https://api.openai.com/v1
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: AI_EMBEDDING_MODEL
+        value: text-embedding-3-small
+      - key: AI_CHAT_MODEL
+        value: gpt-4o-mini
+      - key: AI_MODEL_NAME
+        sync: false
+      - key: CHUNK_SIZE
+        value: "500"
+      - key: CHUNK_OVERLAP
+        value: "50"
+      - key: AI_EMBEDDING_DIMENSION
+        value: "1536"
+      - key: LOG_LEVEL
+        value: info
+
+envVarGroups:
+  - name: orbitcrm-shared
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: AI_INTERNAL_TOKEN
+        generateValue: true

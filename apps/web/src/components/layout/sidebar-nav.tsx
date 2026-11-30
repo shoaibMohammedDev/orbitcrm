@@ -8,8 +8,8 @@ import type { AuthWorkspace } from "@orbitcrm/contracts";
 import { Badge, cn } from "@orbitcrm/ui";
 
 import { Logo } from "@/components/shared/logo";
+import { useFilteredNavigation } from "@/hooks/use-filtered-navigation";
 
-import { appNavGroups } from "./navigation";
 import { WorkspaceSwitcher } from "./workspace-switcher";
 
 type SidebarNavProps = {
@@ -28,6 +28,7 @@ export function SidebarNav({
   onToggle,
 }: SidebarNavProps) {
   const pathname = usePathname();
+  const navigation = useFilteredNavigation(activeWorkspace.role);
   const navigationProps = onNavigate ? { onClick: onNavigate } : {};
 
   return (
@@ -67,7 +68,7 @@ export function SidebarNav({
       </div>
 
       <nav aria-label="Workspace" className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
-        {appNavGroups.map((group, groupIndex) => (
+        {navigation.map((group, groupIndex) => (
           <div key={group.label}>
             {groupIndex > 0 && collapsed ? (
               <div className="mx-2 my-2 border-t border-slate-200" />

@@ -4,11 +4,15 @@ import type { ReportResult } from "@orbitcrm/contracts";
 import { LeadStatus, TaskStatus } from "@orbitcrm/database";
 
 import { PrismaService } from "../../infrastructure/database/prisma.service";
+import { TenantPrisma } from "../../infrastructure/database/tenant-prisma.service";
 import { scopedWhere } from "../../infrastructure/database/workspace-scope";
 
 @Injectable()
 export class ReportsService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(TenantPrisma) private readonly tenant: TenantPrisma,
+  ) {}
 
   async listReports(): Promise<{ id: string; name: string }[]> {
     return [
@@ -28,8 +32,8 @@ export class ReportsService {
     switch (report) {
       case "leads": {
         const [total, qualified] = await Promise.all([
-          this.prisma.lead.count({ where }),
-          this.prisma.lead.count({
+          this.tenant.lead.count({ where }),
+          this.tenant.lead.count({
             where: scopedWhere(workspaceId, { status: LeadStatus.QUALIFIED }),
           }),
         ]);

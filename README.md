@@ -146,6 +146,7 @@ orbitcrm/
 | Layer            | Technology                                            |
 | ---------------- | ----------------------------------------------------- |
 | Web              | Next.js 16 (App Router), React 19, Tailwind CSS 4     |
+| Client data      | TanStack Query 5 (React Query)                        |
 | API              | NestJS 12, TypeScript 5.9                             |
 | Database         | PostgreSQL (Neon), Prisma 7 with `@prisma/adapter-pg` |
 | Cache and queues | Redis (Upstash), ioredis, BullMQ worker scaffold      |

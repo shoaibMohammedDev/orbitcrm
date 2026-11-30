@@ -10,9 +10,9 @@ import { Badge, Breadcrumb, Button } from "@orbitcrm/ui";
 
 import { SearchBox } from "@/features/search/components/search-box";
 import { API_BASE_URL } from "@/lib/api-base-url";
+import { buildBreadcrumbs } from "@/lib/navigation";
 import { normalizePaginated } from "@/lib/pagination";
 
-import { buildBreadcrumbs } from "./navigation";
 import { UserMenu } from "./user-menu";
 
 type TopbarProps = {

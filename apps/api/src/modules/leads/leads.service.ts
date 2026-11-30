@@ -26,7 +26,7 @@ import {
 import { AuditService } from "../../common/audit/audit.service";
 import { pageResponse, parseSort, resolvePagination } from "../../common/pagination";
 import { WorkspaceRelationChecks } from "../../common/tenancy/workspace-relation-checks";
-import { PrismaService } from "../../infrastructure/database/prisma.service";
+import { TenantPrisma } from "../../infrastructure/database/tenant-prisma.service";
 import { scopedCreate, scopedWhere } from "../../infrastructure/database/workspace-scope";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PipelinesService } from "../pipelines/pipelines.service";
@@ -37,7 +37,7 @@ const LEAD_SORT_FIELDS = ["name", "email", "status", "source", "createdAt", "upd
 @Injectable()
 export class LeadsService {
   constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(TenantPrisma) private readonly tenant: TenantPrisma,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(NotificationsService) private readonly notifications: NotificationsService,
     @Inject(PipelinesService) private readonly pipelines: PipelinesService,
@@ -54,15 +54,15 @@ export class LeadsService {
     const orderBy = { [sort.field]: sort.direction } as Prisma.LeadOrderByWithRelationInput;
 
     const [records, total] = await Promise.all([
-      this.prisma.lead.findMany({ orderBy, skip, take, where }),
-      this.prisma.lead.count({ where }),
+      this.tenant.lead.findMany({ orderBy, skip, take, where }),
+      this.tenant.lead.count({ where }),
     ]);
 
     return pageResponse(records.map(toLeadDto), total, page, pageSize);
   }
 
   async get(workspaceId: string, id: string): Promise<LeadDto> {
-    const record = await this.prisma.lead.findFirst({
+    const record = await this.tenant.lead.findFirst({
       where: scopedWhere(workspaceId, { id }),
     });
 
@@ -74,7 +74,7 @@ export class LeadsService {
   }
 
   async create(workspaceId: string, userId: string, input: CreateLeadInput): Promise<LeadDto> {
-    const record = await this.prisma.lead.create({
+    const record = await this.tenant.lead.create({
       data: scopedCreate(workspaceId, {
         createdById: userId,
         email: input.email,
@@ -104,7 +104,7 @@ export class LeadsService {
     userId: string,
     input: UpdateLeadInput,
   ): Promise<LeadDto> {
-    const existing = await this.prisma.lead.findFirst({
+    const existing = await this.tenant.lead.findFirst({
       where: scopedWhere(workspaceId, { id }),
       select: { id: true },
     });
@@ -113,7 +113,7 @@ export class LeadsService {
       throw new NotFoundException("Lead not found");
     }
 
-    const record = await this.prisma.lead.update({
+    const record = await this.tenant.lead.update({
       data: {
         ...(input.email != null ? { email: input.email } : {}),
         ...(input.name != null ? { name: input.name } : {}),
@@ -142,7 +142,7 @@ export class LeadsService {
     userId: string,
     ownerId: string | null,
   ): Promise<LeadDto> {
-    const existing = await this.prisma.lead.findFirst({
+    const existing = await this.tenant.lead.findFirst({
       where: scopedWhere(workspaceId, { id }),
       select: { id: true },
     });
@@ -153,7 +153,7 @@ export class LeadsService {
 
     await this.relations.assertAll(workspaceId, { user: ownerId });
 
-    const record = await this.prisma.lead.update({
+    const record = await this.tenant.lead.update({
       data: { ownerId },
       where: { id },
     });
@@ -176,7 +176,7 @@ export class LeadsService {
     userId: string,
     input: BulkActionInput,
   ): Promise<BulkActionResult> {
-    const scopedIds = await this.prisma.lead.findMany({
+    const scopedIds = await this.tenant.lead.findMany({
       select: { id: true },
       where: scopedWhere(workspaceId, { id: { in: input.ids } }),
     });
@@ -187,7 +187,7 @@ export class LeadsService {
     }
 
     if (input.action === "delete") {
-      await this.prisma.lead.deleteMany({
+      await this.tenant.lead.deleteMany({
         where: scopedWhere(workspaceId, { id: { in: ids } }),
       });
     } else {
@@ -195,7 +195,7 @@ export class LeadsService {
         input.action === "archive"
           ? { status: LeadStatus.UNQUALIFIED }
           : { ownerId: input.ownerId ?? null };
-      await this.prisma.lead.updateMany({
+      await this.tenant.lead.updateMany({
         data,
         where: scopedWhere(workspaceId, { id: { in: ids } }),
       });
@@ -224,7 +224,7 @@ export class LeadsService {
     id: string,
     input: ConvertLeadInput,
   ): Promise<LeadConversionResult> {
-    const lead = await this.prisma.lead.findFirst({
+    const lead = await this.tenant.lead.findFirst({
       where: scopedWhere(workspaceId, { id }),
     });
 
@@ -234,7 +234,7 @@ export class LeadsService {
 
     const stageId = await this.pipelines.defaultStageId(workspaceId);
 
-    const result = await this.prisma.$transaction(async (tx) => {
+    const result = await this.tenant.$transaction(async (tx) => {
       const current = await tx.lead.findFirst({
         where: scopedWhere(workspaceId, { id }),
       });
@@ -332,7 +332,7 @@ export class LeadsService {
   }
 
   async exportCsv(workspaceId: string, query: CrmListQuery): Promise<string> {
-    const records = await this.prisma.lead.findMany({
+    const records = await this.tenant.lead.findMany({
       orderBy: { createdAt: "desc" },
       where: this.whereFor(workspaceId, query),
     });

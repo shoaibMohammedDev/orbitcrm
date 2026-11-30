@@ -1,6 +1,7 @@
 import { NotFoundException } from "@nestjs/common";
 
 import type { PrismaService } from "../../infrastructure/database/prisma.service";
+import type { TenantPrisma } from "../../infrastructure/database/tenant-prisma.service";
 import { WorkspaceRelationChecks } from "./workspace-relation-checks";
 
 function createPrismaMock(found: boolean) {
@@ -19,21 +20,21 @@ function createPrismaMock(found: boolean) {
 describe("WorkspaceRelationChecks", () => {
   it("skips absent references", async () => {
     const prisma = createPrismaMock(false);
-    const checks = new WorkspaceRelationChecks(prisma);
+    const checks = new WorkspaceRelationChecks(prisma, prisma as unknown as TenantPrisma);
 
     await expect(checks.assertAll("workspace-1", { company: null })).resolves.toBeUndefined();
   });
 
   it("accepts a reference that exists in the workspace", async () => {
     const prisma = createPrismaMock(true);
-    const checks = new WorkspaceRelationChecks(prisma);
+    const checks = new WorkspaceRelationChecks(prisma, prisma as unknown as TenantPrisma);
 
     await expect(checks.assertAll("workspace-1", { company: "record-1" })).resolves.toBeUndefined();
   });
 
   it("rejects a reference that does not exist in the workspace", async () => {
     const prisma = createPrismaMock(false);
-    const checks = new WorkspaceRelationChecks(prisma);
+    const checks = new WorkspaceRelationChecks(prisma, prisma as unknown as TenantPrisma);
 
     await expect(
       checks.assertAll("workspace-1", { company: "foreign-record" }),
@@ -42,7 +43,7 @@ describe("WorkspaceRelationChecks", () => {
 
   it("scopes a pipeline stage through its pipeline", async () => {
     const prisma = createPrismaMock(false);
-    const checks = new WorkspaceRelationChecks(prisma);
+    const checks = new WorkspaceRelationChecks(prisma, prisma as unknown as TenantPrisma);
 
     await expect(
       checks.assertAll("workspace-1", { pipelineStage: "foreign-stage" }),

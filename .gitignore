@@ -15,6 +15,10 @@ packages/database/src/generated/
 playwright-report/
 test-results/
 
+# Python
+__pycache__/
+*.py[cod]
+
 # Logs
 pnpm-debug.log*
 

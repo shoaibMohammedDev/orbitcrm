@@ -24,6 +24,8 @@ RUN groupadd --system app \
 
 COPY --from=builder --chown=app:app /opt/venv /opt/venv
 COPY --chown=app:app main.py ./main.py
+COPY --chown=app:app utils ./utils
+COPY --chown=app:app providers ./providers
 
 USER app
 

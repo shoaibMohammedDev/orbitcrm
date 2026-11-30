@@ -4,13 +4,17 @@ import type { ImportJob } from "@orbitcrm/database";
 
 import { boundedTake } from "../../common/pagination";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
+import { TenantPrisma } from "../../infrastructure/database/tenant-prisma.service";
 import { scopedWhere } from "../../infrastructure/database/workspace-scope";
 
 type SupportedEntity = "lead" | "company" | "contact";
 
 @Injectable()
 export class ImportsService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(TenantPrisma) private readonly tenant: TenantPrisma,
+  ) {}
 
   async list(workspaceId: string): Promise<ImportJobDto[]> {
     const records = await this.prisma.importJob.findMany({
@@ -89,7 +93,7 @@ export class ImportsService {
     if (entityType === "lead") {
       const email = row.email?.trim();
       if (!email) throw new Error("Missing email");
-      await this.prisma.lead.create({
+      await this.tenant.lead.create({
         data: { createdById: actorId, email, name, ownerId: actorId, workspaceId },
       });
     } else if (entityType === "company") {

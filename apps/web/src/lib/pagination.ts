@@ -54,9 +54,11 @@ export function normalizePaginated<T>(
 export async function fetchList<T>(
   path: string,
   params: ListQuery = {},
+  options: { signal?: AbortSignal | undefined } = {},
 ): Promise<PaginatedResponse<T>> {
   const response = await fetch(`${API_BASE_URL}${path}${listQuery(params)}`, {
     credentials: "include",
+    signal: options.signal ?? null,
   });
 
   if (!response.ok) {

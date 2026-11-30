@@ -12,6 +12,7 @@ import {
   LeadStatus,
   NotificationType,
   PrismaClient,
+  type Lead,
   TaskPriority,
   TaskStatus,
   WorkspaceRole,
@@ -203,22 +204,28 @@ async function main(): Promise<void> {
       },
     ];
 
-    const leads = [];
+    const leads: Lead[] = [];
 
-    for (const [index, lead] of leadData.entries()) {
-      leads.push(
-        await prisma.lead.create({
-          data: {
-            ...lead,
-            createdAt: daysAgo(16 - index),
-            createdById: index % 2 === 0 ? owner.id : rep.id,
-            ownerId: index % 2 === 0 ? owner.id : rep.id,
-            phone: `+1-415-555-01${20 + index}`,
-            workspaceId: workspace.id,
-          },
-        }),
-      );
-    }
+    // Lead rows are protected by RLS; set the tenant GUC inside the transaction that
+    // inserts them. This works alongside scopedWhere as defense-in-depth.
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.current_workspace_id', ${workspace.id}, true)`;
+
+      for (const [index, lead] of leadData.entries()) {
+        leads.push(
+          await tx.lead.create({
+            data: {
+              ...lead,
+              createdAt: daysAgo(16 - index),
+              createdById: index % 2 === 0 ? owner.id : rep.id,
+              ownerId: index % 2 === 0 ? owner.id : rep.id,
+              phone: `+1-415-555-01${20 + index}`,
+              workspaceId: workspace.id,
+            },
+          }),
+        );
+      }
+    });
 
     const pipeline = await prisma.pipeline.create({
       data: {

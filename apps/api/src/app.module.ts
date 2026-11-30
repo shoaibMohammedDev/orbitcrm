@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 
 import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
-import { APP_FILTER, APP_GUARD } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { LoggerModule } from "nestjs-pino";
 
@@ -12,6 +12,7 @@ import { AiModule } from "./ai/ai.module";
 import { PermissionsGuard } from "./common/authorization/guards/permissions.guard";
 import { SessionAuthGuard } from "./common/auth/session-auth.guard";
 import { AuthErrorFilter } from "./common/errors/auth-error.filter";
+import { RlsContextInterceptor } from "./common/interceptors/rls-context.interceptor";
 import { PlatformModule } from "./common/platform.module";
 import { CsrfGuard } from "./common/security/csrf.guard";
 import { ThrottlerRedisStorage } from "./infrastructure/cache/throttler-redis.storage";
@@ -128,6 +129,8 @@ import { WorkspacesModule } from "./modules/workspaces/workspaces.module";
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: SessionAuthGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
+    // Establishes the tenant context consumed by TenantPrisma for RLS-backed queries.
+    { provide: APP_INTERCEPTOR, useClass: RlsContextInterceptor },
   ],
 })
 export class AppModule {}

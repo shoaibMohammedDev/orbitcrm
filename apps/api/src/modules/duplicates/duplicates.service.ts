@@ -4,6 +4,7 @@ import type { DuplicateCandidateDto, MergeRequestInput } from "@orbitcrm/contrac
 import { AuditService } from "../../common/audit/audit.service";
 import { boundedTake } from "../../common/pagination";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
+import { TenantPrisma } from "../../infrastructure/database/tenant-prisma.service";
 import { scopedWhere } from "../../infrastructure/database/workspace-scope";
 
 type NormalizedRecord = { email: string | null; id: string; name: string | null };
@@ -13,6 +14,7 @@ type SupportedEntity = "lead" | "company" | "contact";
 export class DuplicatesService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(TenantPrisma) private readonly tenant: TenantPrisma,
     @Inject(AuditService) private readonly audit: AuditService,
   ) {}
 
@@ -79,7 +81,7 @@ export class DuplicatesService {
     });
 
     if (entityType === "lead") {
-      await this.prisma.lead.delete({ where: { id: secondary.id } });
+      await this.tenant.lead.delete({ where: { id: secondary.id } });
     } else if (entityType === "company") {
       await this.prisma.company.delete({ where: { id: secondary.id } });
     } else {
@@ -91,7 +93,7 @@ export class DuplicatesService {
     const where = scopedWhere(workspaceId);
 
     if (entityType === "lead") {
-      const records = await this.prisma.lead.findMany({ take: boundedTake(), where });
+      const records = await this.tenant.lead.findMany({ take: boundedTake(), where });
       return records.map((record) => ({ email: record.email, id: record.id, name: record.name }));
     }
     if (entityType === "company") {

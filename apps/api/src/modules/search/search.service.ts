@@ -7,11 +7,15 @@ import {
 } from "@orbitcrm/contracts";
 
 import { PrismaService } from "../../infrastructure/database/prisma.service";
+import { TenantPrisma } from "../../infrastructure/database/tenant-prisma.service";
 import { scopedWhere } from "../../infrastructure/database/workspace-scope";
 
 @Injectable()
 export class SearchService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(TenantPrisma) private readonly tenant: TenantPrisma,
+  ) {}
 
   /**
    * Searches entities the caller may read within the caller's workspace.
@@ -26,7 +30,7 @@ export class SearchService {
     const match = { contains: query, mode: "insensitive" as const };
 
     if (hasWorkspacePermission(role, "leads:read")) {
-      const leads = await this.prisma.lead.findMany({
+      const leads = await this.tenant.lead.findMany({
         select: { email: true, id: true, name: true },
         take: 5,
         where: scopedWhere(workspaceId, {

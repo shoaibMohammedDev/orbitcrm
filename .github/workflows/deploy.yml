@@ -11,43 +11,101 @@ concurrency:
   group: deploy-production
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
     name: Migrate, deploy and health-check
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     environment: production
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out the built commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
       - uses: pnpm/action-setup@v4
+        with:
+          version: 12.21.0
+
       - uses: actions/setup-node@v4
         with:
-          node-version: 26
+          node-version: 24
           cache: pnpm
+
       - run: pnpm install --frozen-lockfile
+
       - name: Apply database migrations
-        run: pnpm --filter @orbitcrm/database exec prisma migrate deploy
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      - name: Deploy API
-        run: curl --fail --silent --show-error -X POST "${{ secrets.API_DEPLOY_HOOK }}"
+          DATABASE_URL: ${{ secrets.DATABASE_URL_UNPOOLED || secrets.DATABASE_URL }}
+        run: pnpm db:deploy
+
+      - name: Trigger Render API deploy
+        env:
+          API_DEPLOY_HOOK: ${{ secrets.API_DEPLOY_HOOK }}
+        run: >
+          curl --fail --silent --show-error
+          --retry 5 --retry-delay 5 --retry-connrefused
+          -X POST "$API_DEPLOY_HOOK"
+
       - name: Wait for API readiness
+        env:
+          API_HEALTH_URL: ${{ secrets.API_HEALTH_URL }}
         run: |
-          for attempt in $(seq 1 20); do
-            if curl --fail --silent --show-error "${{ secrets.API_HEALTH_URL }}"; then
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error --max-time 10 "$API_HEALTH_URL"; then
               exit 0
             fi
+            echo "API not ready yet (attempt ${attempt}/30)"
             sleep 10
           done
           exit 1
-      - name: Deploy web
-        run: curl --fail --silent --show-error -X POST "${{ secrets.WEB_DEPLOY_HOOK }}"
+
+      - name: Trigger Render AI copilot deploy
+        env:
+          AI_DEPLOY_HOOK: ${{ secrets.AI_DEPLOY_HOOK }}
+        run: >
+          curl --fail --silent --show-error
+          --retry 5 --retry-delay 5 --retry-connrefused
+          -X POST "$AI_DEPLOY_HOOK"
+
+      - name: Wait for AI copilot health
+        env:
+          AI_HEALTH_URL: ${{ secrets.AI_HEALTH_URL }}
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error --max-time 10 "$AI_HEALTH_URL"; then
+              exit 0
+            fi
+            echo "AI copilot not ready yet (attempt ${attempt}/30)"
+            sleep 10
+          done
+          exit 1
+
+      - name: Trigger Vercel web deploy
+        env:
+          WEB_DEPLOY_HOOK: ${{ secrets.WEB_DEPLOY_HOOK }}
+        run: >
+          curl --fail --silent --show-error
+          --retry 5 --retry-delay 5 --retry-connrefused
+          -X POST "$WEB_DEPLOY_HOOK"
+
       - name: Roll back on failure
         if: failure()
+        env:
+          API_ROLLBACK_HOOK: ${{ secrets.API_ROLLBACK_HOOK }}
+          AI_ROLLBACK_HOOK: ${{ secrets.AI_ROLLBACK_HOOK }}
+          WEB_ROLLBACK_HOOK: ${{ secrets.WEB_ROLLBACK_HOOK }}
         run: |
-          if [ -n "${{ secrets.API_ROLLBACK_HOOK }}" ]; then
-            curl --fail --silent --show-error -X POST "${{ secrets.API_ROLLBACK_HOOK }}" || true
+          if [ -n "$API_ROLLBACK_HOOK" ]; then
+            curl --fail --silent --show-error -X POST "$API_ROLLBACK_HOOK" || true
           fi
-          if [ -n "${{ secrets.WEB_ROLLBACK_HOOK }}" ]; then
-            curl --fail --silent --show-error -X POST "${{ secrets.WEB_ROLLBACK_HOOK }}" || true
+          if [ -n "$AI_ROLLBACK_HOOK" ]; then
+            curl --fail --silent --show-error -X POST "$AI_ROLLBACK_HOOK" || true
+          fi
+          if [ -n "$WEB_ROLLBACK_HOOK" ]; then
+            curl --fail --silent --show-error -X POST "$WEB_ROLLBACK_HOOK" || true
           fi
