@@ -75,6 +75,13 @@ export class NotificationsService {
       where: scopedWhere(workspaceId, { id, userId, readAt: null }),
     });
   }
+
+  async markAllRead(workspaceId: string, userId: string): Promise<void> {
+    await this.prisma.notification.updateMany({
+      data: { readAt: new Date() },
+      where: scopedWhere(workspaceId, { userId, readAt: null }),
+    });
+  }
 }
 
 function toDto(record: Notification): NotificationDto {

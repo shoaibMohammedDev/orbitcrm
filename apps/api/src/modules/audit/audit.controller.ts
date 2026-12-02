@@ -1,5 +1,5 @@
 import { Controller, Get, Inject, Query, UseGuards } from "@nestjs/common";
-import type { AuditClassification, AuditEventDto } from "@orbitcrm/contracts";
+import type { AuditClassification, AuditEventPageDto } from "@orbitcrm/contracts";
 import { auditQuerySchema } from "@orbitcrm/validation";
 
 import { SessionAuthGuard } from "../../common/auth/session-auth.guard";
@@ -21,16 +21,18 @@ export class AuditController {
   list(
     @Query() query: unknown,
     @CurrentWorkspace() ctx: ActiveWorkspaceContext,
-  ): Promise<AuditEventDto[]> {
+  ): Promise<AuditEventPageDto> {
     const parsed = auditQuerySchema.safeParse(query);
-    const data = parsed.success ? parsed.data : undefined;
+    const data = parsed.success ? parsed.data : auditQuerySchema.parse({});
 
     return this.audit.list({
-      ...(data?.action ? { action: data.action } : {}),
-      ...(data?.classification
+      ...(data.action ? { action: data.action } : {}),
+      ...(data.classification
         ? { classification: data.classification as AuditClassification }
         : {}),
-      ...(data?.resourceType ? { resourceType: data.resourceType } : {}),
+      ...(data.resourceType ? { resourceType: data.resourceType } : {}),
+      page: data.page,
+      pageSize: data.pageSize,
       workspaceId: ctx.workspace.id,
     });
   }

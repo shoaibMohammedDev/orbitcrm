@@ -26,6 +26,15 @@ export class NotificationsController {
     return this.notifications.list(ctx.workspace.id, session.user.id);
   }
 
+  @Patch("read-all")
+  @RequirePermissions("notifications:manage")
+  async markAllRead(
+    @CurrentWorkspace() ctx: ActiveWorkspaceContext,
+    @CurrentSession() session: AuthenticatedSession,
+  ): Promise<void> {
+    await this.notifications.markAllRead(ctx.workspace.id, session.user.id);
+  }
+
   @Patch(":id/read")
   @RequirePermissions("notifications:manage")
   async markRead(

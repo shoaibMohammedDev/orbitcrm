@@ -1,4 +1,4 @@
-import type { IncomingMessage } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 
 import {
   Inject,
@@ -9,7 +9,9 @@ import {
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 
+import { clearCookie } from "../http/cookies";
 import { SessionService } from "../../modules/auth/session.service";
+import { SESSION_COOKIE_NAME } from "./auth.constants";
 import type { AuthenticatedSession } from "./authenticated-session";
 import { IS_PUBLIC_KEY } from "./public.decorator";
 
@@ -42,6 +44,18 @@ export class SessionAuthGuard implements CanActivate {
     const session = await this.sessions.validateCookieHeader(request.headers.cookie);
 
     if (!session) {
+      // The cookie may outlive the server-side session (absolute vs idle expiry). Clear it so
+      // the browser stops replaying a credential that can never authenticate again.
+      const response = context.switchToHttp().getResponse<ServerResponse>();
+      response.setHeader(
+        "Set-Cookie",
+        clearCookie(
+          SESSION_COOKIE_NAME,
+          "/",
+          process.env.NODE_ENV === "production",
+          process.env.COOKIE_DOMAIN,
+        ),
+      );
       throw new UnauthorizedException("Authentication required");
     }
 

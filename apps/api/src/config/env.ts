@@ -28,6 +28,7 @@ const envSchema = z
     CONTACT_EMAIL: z.string().email().optional(),
     AI_COPILOT_URL: z.string().url().optional(),
     AI_INTERNAL_TOKEN: z.string().min(1).optional(),
+    METRICS_TOKEN: z.string().min(1).optional(),
     INTEGRATION_ENCRYPTION_KEY: z.string().min(32).optional(),
     INTEGRATION_ENCRYPTION_KEY_PREVIOUS: z.string().optional(),
   })
@@ -40,6 +41,30 @@ const envSchema = z
         message:
           "Google authentication requires GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_CALLBACK_URL together",
         path: ["GOOGLE_CLIENT_ID"],
+      });
+    }
+
+    // The Copilot URL and internal token are a single trust configuration. A half-configured
+    // proxy silently fails at request time, so reject it at startup instead.
+    const aiConfigured = [env.AI_COPILOT_URL, env.AI_INTERNAL_TOKEN].filter(Boolean).length;
+    if (aiConfigured === 1) {
+      context.addIssue({
+        code: "custom",
+        message: "AI_COPILOT_URL and AI_INTERNAL_TOKEN must be configured together",
+        path: ["AI_COPILOT_URL"],
+      });
+    }
+
+    // The Python service rejects short tokens; catch it before the API starts forwarding traffic.
+    if (
+      env.NODE_ENV === "production" &&
+      env.AI_INTERNAL_TOKEN &&
+      env.AI_INTERNAL_TOKEN.length < 32
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: "AI_INTERNAL_TOKEN must be at least 32 characters in production",
+        path: ["AI_INTERNAL_TOKEN"],
       });
     }
 

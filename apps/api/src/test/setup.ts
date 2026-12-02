@@ -21,6 +21,7 @@ jest.mock("@nestjs/common", () => {
     Delete: methodDecorator,
     Get: methodDecorator,
     Global: () => (target: unknown) => target,
+    Headers: () => identityDecorator,
     HttpException: class HttpException extends Error {},
     HttpStatus: { TOO_MANY_REQUESTS: 429 },
     Inject: () => identityDecorator,

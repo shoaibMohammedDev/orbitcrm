@@ -410,6 +410,7 @@ export class DealsService {
             OR: [
               { title: { contains: q, mode: "insensitive" as const } },
               { currency: { contains: q, mode: "insensitive" as const } },
+              { company: { name: { contains: q, mode: "insensitive" as const } } },
             ],
           }
         : {}),

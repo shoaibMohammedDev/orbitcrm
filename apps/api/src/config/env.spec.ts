@@ -34,6 +34,24 @@ describe("validateEnv", () => {
     expect(env.AI_INTERNAL_TOKEN).toBe("internal-token");
   });
 
+  it("rejects a partial AI copilot configuration", () => {
+    expect(() => validateEnv(baseEnv({ AI_COPILOT_URL: "http://127.0.0.1:8000" }))).toThrow(
+      "AI_COPILOT_URL",
+    );
+  });
+
+  it("rejects a weak AI copilot token in production", () => {
+    expect(() =>
+      validateEnv(
+        baseEnv({
+          AI_COPILOT_URL: "http://127.0.0.1:8000",
+          AI_INTERNAL_TOKEN: "too-short",
+          NODE_ENV: "production",
+        }),
+      ),
+    ).toThrow("AI_INTERNAL_TOKEN");
+  });
+
   it("accepts a complete Google configuration", () => {
     const env = validateEnv(
       baseEnv({

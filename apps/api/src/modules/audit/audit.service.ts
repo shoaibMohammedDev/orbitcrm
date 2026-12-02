@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { AuditClassification, AuditEventDto } from "@orbitcrm/contracts";
+import type { AuditClassification, AuditEventDto, AuditEventPageDto } from "@orbitcrm/contracts";
 import type { AuditEvent } from "@orbitcrm/database";
 
 import { PrismaService } from "../../infrastructure/database/prisma.service";
@@ -12,19 +12,33 @@ export class AuditServiceQueries {
   async list(input: {
     action?: string;
     classification?: AuditClassification;
+    page: number;
+    pageSize: number;
     resourceType?: string;
     workspaceId: string;
-  }): Promise<AuditEventDto[]> {
-    const records = await this.prisma.auditEvent.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 200,
-      where: scopedWhere(input.workspaceId, {
-        ...(input.action ? { action: input.action } : {}),
-        ...(input.classification ? { classification: input.classification } : {}),
-        ...(input.resourceType ? { resourceType: input.resourceType } : {}),
-      }),
+  }): Promise<AuditEventPageDto> {
+    const where = scopedWhere(input.workspaceId, {
+      ...(input.action ? { action: input.action } : {}),
+      ...(input.classification ? { classification: input.classification } : {}),
+      ...(input.resourceType ? { resourceType: input.resourceType } : {}),
     });
-    return records.map(toDto);
+
+    const [records, total] = await Promise.all([
+      this.prisma.auditEvent.findMany({
+        orderBy: { createdAt: "desc" },
+        skip: (input.page - 1) * input.pageSize,
+        take: input.pageSize,
+        where,
+      }),
+      this.prisma.auditEvent.count({ where }),
+    ]);
+
+    return {
+      items: records.map(toDto),
+      page: input.page,
+      pageSize: input.pageSize,
+      total,
+    };
   }
 }
 

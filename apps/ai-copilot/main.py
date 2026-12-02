@@ -250,7 +250,16 @@ async def lifespan(_application: FastAPI) -> AsyncIterator[None]:
         service.close()
 
 
-app = FastAPI(lifespan=lifespan, title="OrbitCRM AI Copilot")
+_docs_enabled = os.environ.get("NODE_ENV", "development") != "production"
+
+# Interactive schema/docs are useful locally but must not be exposed on the internal service.
+app = FastAPI(
+    lifespan=lifespan,
+    title="OrbitCRM AI Copilot",
+    docs_url="/docs" if _docs_enabled else None,
+    redoc_url=None,
+    openapi_url="/openapi.json" if _docs_enabled else None,
+)
 
 
 def get_rag() -> RagService:

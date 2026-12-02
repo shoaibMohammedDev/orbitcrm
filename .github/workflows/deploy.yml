@@ -27,6 +27,16 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
+      # Deploy hooks select the branch tip, not our checked-out SHA. Refuse to proceed when
+      # main has advanced, otherwise the schema/code under test may differ from what ships.
+      - name: Ensure the tested commit is still the main tip
+        run: |
+          git fetch origin main --depth=1
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+            echo "main moved after CI; refusing to deploy a different commit" >&2
+            exit 1
+          fi
+
       - uses: pnpm/action-setup@v4
         with:
           version: 12.21.0
@@ -64,6 +74,33 @@ jobs:
           done
           exit 1
 
+      - name: Verify the deployed API version
+        env:
+          API_VERSION_URL: ${{ secrets.API_VERSION_URL }}
+          EXPECTED_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          if [ -z "$API_VERSION_URL" ]; then
+            echo "API_VERSION_URL is not configured; skipping version assertion"
+            exit 0
+          fi
+          for attempt in $(seq 1 30); do
+            commit=$(curl --fail --silent --show-error --max-time 10 "$API_VERSION_URL" | jq -r '.commit // empty')
+            if [ "$commit" = "$EXPECTED_SHA" ]; then
+              exit 0
+            fi
+            echo "API version is '$commit', expected '$EXPECTED_SHA' (attempt ${attempt}/30)"
+            sleep 10
+          done
+          exit 1
+
+      - name: Trigger Render worker deploy
+        env:
+          WORKER_DEPLOY_HOOK: ${{ secrets.WORKER_DEPLOY_HOOK }}
+        run: >
+          curl --fail --silent --show-error
+          --retry 5 --retry-delay 5 --retry-connrefused
+          -X POST "$WORKER_DEPLOY_HOOK"
+
       - name: Trigger Render AI copilot deploy
         env:
           AI_DEPLOY_HOOK: ${{ secrets.AI_DEPLOY_HOOK }}
@@ -93,15 +130,36 @@ jobs:
           --retry 5 --retry-delay 5 --retry-connrefused
           -X POST "$WEB_DEPLOY_HOOK"
 
+      - name: Wait for web health
+        env:
+          WEB_HEALTH_URL: ${{ secrets.WEB_HEALTH_URL }}
+        run: |
+          if [ -z "$WEB_HEALTH_URL" ]; then
+            echo "WEB_HEALTH_URL is not configured; skipping web health check"
+            exit 0
+          fi
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error --max-time 10 "$WEB_HEALTH_URL"; then
+              exit 0
+            fi
+            echo "Web not ready yet (attempt ${attempt}/30)"
+            sleep 10
+          done
+          exit 1
+
       - name: Roll back on failure
         if: failure()
         env:
           API_ROLLBACK_HOOK: ${{ secrets.API_ROLLBACK_HOOK }}
+          WORKER_ROLLBACK_HOOK: ${{ secrets.WORKER_ROLLBACK_HOOK }}
           AI_ROLLBACK_HOOK: ${{ secrets.AI_ROLLBACK_HOOK }}
           WEB_ROLLBACK_HOOK: ${{ secrets.WEB_ROLLBACK_HOOK }}
         run: |
           if [ -n "$API_ROLLBACK_HOOK" ]; then
             curl --fail --silent --show-error -X POST "$API_ROLLBACK_HOOK" || true
+          fi
+          if [ -n "$WORKER_ROLLBACK_HOOK" ]; then
+            curl --fail --silent --show-error -X POST "$WORKER_ROLLBACK_HOOK" || true
           fi
           if [ -n "$AI_ROLLBACK_HOOK" ]; then
             curl --fail --silent --show-error -X POST "$AI_ROLLBACK_HOOK" || true

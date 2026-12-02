@@ -4,7 +4,12 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { AccountSessionDto, AuthSession, AuthWorkspace } from "@orbitcrm/contracts";
 import type { Prisma } from "@orbitcrm/database";
 
-import { SESSION_COOKIE_NAME, SESSION_TTL_MS } from "../../common/auth/auth.constants";
+import {
+  SESSION_ACTIVITY_WRITE_INTERVAL_MS,
+  SESSION_COOKIE_NAME,
+  SESSION_IDLE_TTL_MS,
+  SESSION_TTL_MS,
+} from "../../common/auth/auth.constants";
 import { AuthError } from "../../common/auth/auth.error";
 import { toApplicationRole } from "../../common/authorization/roles";
 import type { AuthenticatedSession } from "../../common/auth/authenticated-session";
@@ -126,10 +131,27 @@ export class SessionService {
       include: sessionInclude,
     });
 
-    // Reconcile a stale Redis entry against the audit log (revoked/expired in DB).
-    if (!record || record.revokedAt || record.expiresAt.getTime() <= Date.now()) {
+    const now = Date.now();
+
+    // Reconcile the Redis entry against the audit log: revocation, absolute expiry, and idle
+    // expiry are all enforced here so a stolen idle cookie cannot be replayed indefinitely.
+    if (
+      !record ||
+      record.revokedAt ||
+      record.expiresAt.getTime() <= now ||
+      record.lastUsedAt.getTime() <= now - SESSION_IDLE_TTL_MS
+    ) {
       await this.redis.deleteSession(tokenHash);
       return null;
+    }
+
+    // Throttle the activity write so validation stays cheap; lastUsedAt powers both idle
+    // expiry and the device list shown in account settings.
+    if (record.lastUsedAt.getTime() <= now - SESSION_ACTIVITY_WRITE_INTERVAL_MS) {
+      await this.prisma.session.updateMany({
+        where: { id: record.id, revokedAt: null },
+        data: { lastUsedAt: new Date(now) },
+      });
     }
 
     return toAuthenticatedSession(record);
@@ -203,7 +225,13 @@ export class SessionService {
     // Served from the audit log; the device list needs IP/user-agent/last-used, which are PII and
     // therefore never stored in Redis.
     const records = await this.prisma.session.findMany({
-      where: { userId, revokedAt: null, expiresAt: { gt: new Date() } },
+      where: {
+        userId,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+        // Idle-expired rows remain in the audit log, but must not appear as active devices.
+        lastUsedAt: { gt: new Date(Date.now() - SESSION_IDLE_TTL_MS) },
+      },
       orderBy: { createdAt: "desc" },
       select: {
         createdAt: true,
@@ -269,10 +297,15 @@ export class SessionService {
     // sessionId is the Postgres session id; the Redis entry is keyed by tokenHash.
     const record = await this.prisma.session.findUnique({
       where: { id: sessionId },
-      select: { tokenHash: true },
+      select: { expiresAt: true, lastUsedAt: true, revokedAt: true, tokenHash: true },
     });
 
-    if (!record) {
+    if (
+      !record ||
+      record.revokedAt ||
+      record.expiresAt.getTime() <= Date.now() ||
+      record.lastUsedAt.getTime() <= Date.now() - SESSION_IDLE_TTL_MS
+    ) {
       throw new AuthError("session_expired", "Your session has expired", 401);
     }
 
@@ -281,7 +314,13 @@ export class SessionService {
       throw new AuthError("session_expired", "Your session has expired", 401);
     }
 
-    await this.redis.setSession(record.tokenHash, { ...payload, workspaceId }, SESSION_TTL_SECONDS);
+    // Keep the cache entry alive only for the remaining absolute lifetime; never extend the
+    // server-side session past its audit-log expiry just because the workspace changed.
+    const remainingTtlSeconds = Math.max(
+      1,
+      Math.floor((record.expiresAt.getTime() - Date.now()) / 1000),
+    );
+    await this.redis.setSession(record.tokenHash, { ...payload, workspaceId }, remainingTtlSeconds);
 
     const updated = await this.prisma.session.updateMany({
       where: {

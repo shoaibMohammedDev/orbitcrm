@@ -102,6 +102,13 @@ export interface NotificationDto {
   workspaceId: string;
 }
 
+export interface AuditEventPageDto {
+  items: AuditEventDto[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
 export interface AuditEventDto {
   action: string;
   actorId: string;

@@ -6,6 +6,8 @@ import {
 } from "@orbitcrm/contracts";
 import { z } from "zod";
 
+import { paginationSchema } from "./common";
+
 const uuid = z.string().uuid();
 const subject = z.string().trim().min(1).max(200);
 
@@ -129,7 +131,7 @@ export const webhookTestSchema = z.object({
   event: z.string().trim().min(1).max(120).optional(),
 });
 
-export const auditQuerySchema = z.object({
+export const auditQuerySchema = paginationSchema.extend({
   action: z.string().trim().max(120).optional(),
   classification: z.string().trim().max(32).optional(),
   resourceType: z.string().trim().max(64).optional(),

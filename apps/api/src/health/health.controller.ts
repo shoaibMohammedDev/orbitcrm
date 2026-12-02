@@ -11,7 +11,7 @@ type CheckResult = "ok" | "error";
 
 type ReadinessPayload = {
   status: "ok" | "degraded";
-  checks: { database: CheckResult; redis: CheckResult };
+  checks: { database: CheckResult; redis: CheckResult; upstash: CheckResult };
 };
 
 @SkipPermissions()
@@ -30,11 +30,25 @@ export class HealthController {
 
   @Get("ready")
   async readiness(@Res({ passthrough: true }) response: ServerResponse): Promise<ReadinessPayload> {
-    const [database, redis] = await Promise.all([this.checkDatabase(), this.redisHealth.check()]);
-    const status: "ok" | "degraded" = database === "ok" && redis === "ok" ? "ok" : "degraded";
+    const [database, redisChecks] = await Promise.all([
+      this.checkDatabase(),
+      this.redisHealth.check(),
+    ]);
+    const status: "ok" | "degraded" =
+      database === "ok" && redisChecks.redis === "ok" && redisChecks.upstash === "ok"
+        ? "ok"
+        : "degraded";
 
     response.statusCode = status === "ok" ? 200 : 503;
-    return { status, checks: { database, redis } };
+    return {
+      status,
+      checks: { database, redis: redisChecks.redis, upstash: redisChecks.upstash },
+    };
+  }
+
+  @Get("version")
+  version(): { commit: string | null } {
+    return { commit: process.env.RENDER_GIT_COMMIT ?? process.env.GIT_SHA ?? null };
   }
 
   private async checkDatabase(): Promise<CheckResult> {

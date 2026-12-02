@@ -33,6 +33,11 @@ export class RedisService {
     return this.redis;
   }
 
+  // Used by readiness probes: proves the REST endpoint and credentials work without writing.
+  async ping(): Promise<void> {
+    await this.redis.get("orbitcrm:health:probe");
+  }
+
   async setSession<T>(sessionId: string, data: T, ttlSeconds: number): Promise<void> {
     await this.redis.set(this.sessionKey(sessionId), data, { ex: ttlSeconds });
   }

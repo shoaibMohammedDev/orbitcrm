@@ -31,6 +31,9 @@ export class ActivitiesService {
     const { page, pageSize, skip, take } = resolvePagination(query);
     const q = query.q?.trim();
     const where: Prisma.ActivityWhereInput = scopedWhere(workspaceId, {
+      ...(query.status
+        ? { type: query.status as NonNullable<Prisma.ActivityWhereInput["type"]> }
+        : {}),
       ...(q
         ? {
             OR: [

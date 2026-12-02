@@ -35,6 +35,7 @@ export class ContactsService {
               { name: { contains: q, mode: "insensitive" as const } },
               { email: { contains: q, mode: "insensitive" as const } },
               { phone: { contains: q, mode: "insensitive" as const } },
+              { company: { name: { contains: q, mode: "insensitive" as const } } },
             ],
           }
         : {}),
