@@ -33,6 +33,7 @@ type FieldErrors = {
  */
 const WAKE_UP_RETRY_ATTEMPTS = 3;
 const WAKE_UP_RETRY_DELAY_MS = 25000;
+const WAKE_UP_REQUEST_TIMEOUT_MS = 30000;
 const WAKE_UP_STATUS_CODES = new Set([408, 502, 503, 504]);
 
 function sleep(ms: number): Promise<void> {
@@ -114,6 +115,7 @@ export function CredentialsForm({ mode }: CredentialsFormProps) {
             credentials: "include",
             headers: { "Content-Type": "application/json" },
             method: "POST",
+            signal: AbortSignal.timeout(WAKE_UP_REQUEST_TIMEOUT_MS),
           });
           data = await response.json().catch(() => null);
         } catch {
