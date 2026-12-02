@@ -1,0 +1,28 @@
+name: Keep warm
+
+on:
+  schedule:
+    # Render free instances spin down after 15 minutes without traffic; pinging the
+    # health endpoint every 10 minutes keeps the single container warm for demos.
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    name: Ping Render health endpoint
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    continue-on-error: true
+    steps:
+      - name: Wake the API
+        env:
+          API_HEALTH_URL: ${{ secrets.API_HEALTH_URL }}
+        run: |
+          if [ -z "$API_HEALTH_URL" ]; then
+            echo "API_HEALTH_URL is not configured; skipping"
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 90 "$API_HEALTH_URL"

@@ -25,6 +25,26 @@ type FieldErrors = {
   password?: string;
 };
 
+/*
+ * A Render free instance spins down after 15 idle minutes and takes about a minute to boot.
+ * The first request of a session can therefore be answered by the proxy or platform with a
+ * 5xx and no JSON body (or by a network error). Those look identical to real failures on the
+ * client, so retry a few times before surfacing an error.
+ */
+const WAKE_UP_RETRY_ATTEMPTS = 3;
+const WAKE_UP_RETRY_DELAY_MS = 25000;
+const WAKE_UP_STATUS_CODES = new Set([408, 502, 503, 504]);
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+function isWakeUpResponse(response: Response, data: unknown): boolean {
+  return !response.ok && (WAKE_UP_STATUS_CODES.has(response.status) || data === null);
+}
+
 export function CredentialsForm({ mode }: CredentialsFormProps) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -83,15 +103,45 @@ export function CredentialsForm({ mode }: CredentialsFormProps) {
     setError(null);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/auth/${mode}`, {
-        body: JSON.stringify(parsed.data),
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        method: "POST",
-      });
-      const data: unknown = await response.json().catch(() => null);
+      const payload = JSON.stringify(parsed.data);
+      let response: Response | null = null;
+      let data: unknown = null;
+
+      for (let attempt = 1; attempt <= WAKE_UP_RETRY_ATTEMPTS; attempt += 1) {
+        try {
+          response = await fetch(`${API_BASE_URL}/auth/${mode}`, {
+            body: payload,
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            method: "POST",
+          });
+          data = await response.json().catch(() => null);
+        } catch {
+          response = null;
+          data = null;
+        }
+
+        if (response && !isWakeUpResponse(response, data)) {
+          break;
+        }
+
+        if (attempt < WAKE_UP_RETRY_ATTEMPTS) {
+          setError("The server is waking up from idle; retrying automatically…");
+          await sleep(WAKE_UP_RETRY_DELAY_MS);
+        }
+      }
+
+      if (!response) {
+        setError("Could not reach the server. Check your connection and try again.");
+        return;
+      }
 
       if (!response.ok) {
+        if (isWakeUpResponse(response, data)) {
+          setError("The server is still waking up. Please try again in a minute.");
+          return;
+        }
+
         setError(
           (data as PasswordAuthFailure | null)?.message ??
             "Something went wrong. Please try again.",

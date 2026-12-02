@@ -330,6 +330,9 @@ Authenticated requests use the `orbitcrm_session` cookie. Browser clients must s
   `/api/v1/health/ready` targets the API.
 - Migrations: the CD workflow runs `pnpm db:deploy` before triggering the deploy hook
 - Health check: `/api/v1/health/ready`
+- Keep-warm: the `Keep warm` workflow pings the health endpoint every 10 minutes so the
+  free instance does not spin down; the auth forms also retry when a request arrives
+  during a cold start.
 
 Both `REDIS_URL` and the Upstash REST variables are required in production: the API uses
 Upstash for sessions/rate limiting and `REDIS_URL` for readiness checks and the worker queue.
