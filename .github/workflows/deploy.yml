@@ -93,35 +93,6 @@ jobs:
           done
           exit 1
 
-      - name: Trigger Render worker deploy
-        env:
-          WORKER_DEPLOY_HOOK: ${{ secrets.WORKER_DEPLOY_HOOK }}
-        run: >
-          curl --fail --silent --show-error
-          --retry 5 --retry-delay 5 --retry-connrefused
-          -X POST "$WORKER_DEPLOY_HOOK"
-
-      - name: Trigger Render AI copilot deploy
-        env:
-          AI_DEPLOY_HOOK: ${{ secrets.AI_DEPLOY_HOOK }}
-        run: >
-          curl --fail --silent --show-error
-          --retry 5 --retry-delay 5 --retry-connrefused
-          -X POST "$AI_DEPLOY_HOOK"
-
-      - name: Wait for AI copilot health
-        env:
-          AI_HEALTH_URL: ${{ secrets.AI_HEALTH_URL }}
-        run: |
-          for attempt in $(seq 1 30); do
-            if curl --fail --silent --show-error --max-time 10 "$AI_HEALTH_URL"; then
-              exit 0
-            fi
-            echo "AI copilot not ready yet (attempt ${attempt}/30)"
-            sleep 10
-          done
-          exit 1
-
       - name: Trigger Vercel web deploy
         env:
           WEB_DEPLOY_HOOK: ${{ secrets.WEB_DEPLOY_HOOK }}
@@ -151,18 +122,10 @@ jobs:
         if: failure()
         env:
           API_ROLLBACK_HOOK: ${{ secrets.API_ROLLBACK_HOOK }}
-          WORKER_ROLLBACK_HOOK: ${{ secrets.WORKER_ROLLBACK_HOOK }}
-          AI_ROLLBACK_HOOK: ${{ secrets.AI_ROLLBACK_HOOK }}
           WEB_ROLLBACK_HOOK: ${{ secrets.WEB_ROLLBACK_HOOK }}
         run: |
           if [ -n "$API_ROLLBACK_HOOK" ]; then
             curl --fail --silent --show-error -X POST "$API_ROLLBACK_HOOK" || true
-          fi
-          if [ -n "$WORKER_ROLLBACK_HOOK" ]; then
-            curl --fail --silent --show-error -X POST "$WORKER_ROLLBACK_HOOK" || true
-          fi
-          if [ -n "$AI_ROLLBACK_HOOK" ]; then
-            curl --fail --silent --show-error -X POST "$AI_ROLLBACK_HOOK" || true
           fi
           if [ -n "$WEB_ROLLBACK_HOOK" ]; then
             curl --fail --silent --show-error -X POST "$WEB_ROLLBACK_HOOK" || true

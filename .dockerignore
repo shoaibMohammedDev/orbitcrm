@@ -10,7 +10,6 @@
 !.env.example
 **/__pycache__
 **/*.py[cod]
-apps/ai-copilot
 apps/web/e2e
 playwright-report
 test-results

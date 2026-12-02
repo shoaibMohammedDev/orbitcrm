@@ -66,7 +66,7 @@ The project demonstrates:
 - documented architecture decisions, security trade-offs, and operational constraints.
 
 > [!NOTE]
-> The API runs on Render's free tier. The first request after inactivity may take up to a minute while the service cold-starts.
+> The API, worker, and AI copilot run together on Render's free tier. The first request after inactivity may take up to a minute while the service cold-starts.
 
 ## Live Demo
 
@@ -114,13 +114,15 @@ Run `pnpm db:seed` locally to recreate the same demo workspace at any time.
 ```mermaid
 flowchart LR
   B[Browser] -->|HTTPS| V[Vercel<br/>Next.js]
-  V -->|server-side session fetch| R[Render<br/>NestJS API]
+  V -->|server-side session fetch| R[Render<br/>NestJS API + worker + AI copilot]
   R -->|Prisma 7 + pg| N[(Neon<br/>PostgreSQL)]
   R -->|ioredis| U[(Upstash<br/>Redis)]
-  W[Render Worker<br/>BullMQ jobs] -.->|BullMQ| U
 ```
 
-The web application is deployed on Vercel, the NestJS API on Render, PostgreSQL on Neon, and Redis on Upstash. Session reads happen on the server so the authenticated shell is rendered before the page reaches the browser.
+The web application is deployed on Vercel; the NestJS API, BullMQ worker, and AI copilot
+run inside a single container on Render; PostgreSQL runs on Neon and Redis on Upstash.
+Session reads happen on the server so the authenticated shell is rendered before the
+page reaches the browser.
 
 ### Monorepo layout
 
@@ -213,7 +215,7 @@ pnpm infra:down
 | `CONTACT_EMAIL`                     | Optional    | API          | Contact-form inbox                                                |
 | `METRICS_TOKEN`                     | Optional    | API          | Bearer token for `/api/v1/metrics`; 404 when unset in production  |
 | `NEXT_PUBLIC_SHOW_DEMO_CREDENTIALS` | Optional    | Web          | Shows seeded demo credentials on the login page when `true`       |
-| `AI_COPILOT_URL`                    | AI          | API          | Internal copilot URL, e.g. `http://127.0.0.1:8000`                |
+| `AI_COPILOT_URL`                    | AI          | API          | Internal copilot URL; `http://127.0.0.1:8000` in the shared container |
 | `AI_INTERNAL_TOKEN`                 | AI          | API, copilot | Shared secret (32+ characters in production)                      |
 | `AI_PROVIDER`                       | Optional    | ai-copilot   | `gemini` (default when `GEMINI_API_KEY` is set) or `openai`       |
 | `GEMINI_API_KEY`                    | AI          | ai-copilot   | Google AI Studio key for Gemini embeddings and chat               |
@@ -253,11 +255,11 @@ one Google AI Studio key covers both embeddings and generation.
 requests `AI_EMBEDDING_DIMENSION=768` to match the `vector(768)` column. Switching to
 an embedding model with a different output size requires a matching migration.
 
-The copilot is an internal service: keep it on `127.0.0.1` locally or a Render private
-service (`type: pserv`) in production, and use an `AI_INTERNAL_TOKEN` of at least 32
-characters. `GET /health/ready` checks PostgreSQL availability and is the Render health
-check. The API also runs a background worker (`orbitcrm-worker`) that consumes webhook
-delivery jobs; without it, deliveries stay pending.
+The copilot is an internal service: keep it on `127.0.0.1` locally. In production it runs
+in the same container as the API (started by `scripts/start-all.sh` on port 8000) and is
+reachable only by the API. Use an `AI_INTERNAL_TOKEN` of at least 32 characters.
+`GET /health/ready` checks PostgreSQL availability. The API also runs a background worker
+that consumes webhook delivery jobs; without it, deliveries stay pending.
 
 ## Available Scripts
 
@@ -315,14 +317,17 @@ Authenticated requests use the `orbitcrm_session` cookie. Browser clients must s
 | Platform | Role                                                                 |
 | -------- | -------------------------------------------------------------------- |
 | Vercel   | Next.js web application                                              |
-| Render   | NestJS API web service                                               |
+| Render   | NestJS API + BullMQ worker + AI copilot (one container)              |
 | Neon     | PostgreSQL database                                                  |
 | Upstash  | Redis for rate limiting, health checks, and the worker queue backend |
 
 ### Render
 
-- Build: `corepack enable && corepack prepare pnpm@12.21.0 --activate && pnpm install --frozen-lockfile && pnpm turbo run build --filter=@orbitcrm/api...`
-- Start: `pnpm --filter @orbitcrm/api start:prod`
+- One web service (`runtime: docker`) built from the root `Dockerfile` runs the API in the
+  foreground, the BullMQ worker, and the AI copilot (uvicorn on `127.0.0.1:8000`), supervised
+  by `scripts/start-all.sh`.
+- Docker ignores the render.yaml build/start commands; the health check
+  `/api/v1/health/ready` targets the API.
 - Migrations: the CD workflow runs `pnpm db:deploy` before triggering the deploy hook
 - Health check: `/api/v1/health/ready`
 
@@ -373,6 +378,7 @@ The API has 36 Jest suites with 226 passing tests and an enforced coverage floor
 - Tenant isolation is application-level for most tables; leads use PostgreSQL RLS. `ai_knowledge_base` has no RLS.
 - The AI copilot has no embedding-model versioning, chunk deduplication, or similarity threshold; CRM knowledge is a snapshot, not live tool-calling.
 - The deploy workflow runs on `main` or manual dispatch; preview environments and automated promotion are not configured.
+- Render's free tier spins the single container down after 15 minutes without traffic (~1 minute cold start on the next request) and blocks outbound SMTP ports, so account emails do not send from the free deployment; Google OAuth and demo credentials still work.
 - The API allows one `WEB_ORIGIN` and one `GOOGLE_CALLBACK_URL`; each preview origin needs its own values.
 - The CSV importer handles simple comma/newline data and does not parse quoted fields; exports are RFC-style quoted.
 - Password reset and email verification require SMTP configuration; without it those endpoints return `email_not_configured`.

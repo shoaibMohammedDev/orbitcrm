@@ -1,13 +1,17 @@
 services:
+  # API, BullMQ worker and AI copilot share one container so the whole backend fits
+  # on a single free web service (worker/pserv types require a paid plan). The API
+  # runs in the foreground and is the health-check target; start-all.sh supervises
+  # the worker and the copilot on 127.0.0.1:8000.
   - type: web
     name: orbitcrm-api
-    runtime: node
-    plan: starter
+    runtime: docker
+    plan: free
     region: oregon
     branch: main
     autoDeploy: false
-    buildCommand: corepack enable && corepack prepare pnpm@12.21.0 --activate && pnpm install --frozen-lockfile && pnpm turbo run build --filter=@orbitcrm/api...
-    startCommand: pnpm --filter @orbitcrm/api start:prod
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     healthCheckPath: /api/v1/health/ready
     envVars:
       - fromGroup: orbitcrm-shared
@@ -51,27 +55,9 @@ services:
         generateValue: true
       - key: INTEGRATION_ENCRYPTION_KEY_PREVIOUS
         sync: false
-      # Render private-service DNS; no public ingress is exposed.
+      # Copilot listens on loopback inside the shared container, no external ingress.
       - key: AI_COPILOT_URL
-        value: http://orbitcrm-ai-copilot:8000
-      - key: METRICS_TOKEN
-        sync: false
-
-  # Private service: no public ingress. The API reaches it over Render's internal network.
-  - type: pserv
-    name: orbitcrm-ai-copilot
-    runtime: docker
-    plan: starter
-    region: oregon
-    branch: main
-    autoDeploy: false
-    dockerfilePath: ./apps/ai-copilot/Dockerfile
-    dockerContext: ./apps/ai-copilot
-    healthCheckPath: /health/ready
-    envVars:
-      - fromGroup: orbitcrm-shared
-      - key: NODE_ENV
-        value: production
+        value: http://127.0.0.1:8000
       - key: AI_PROVIDER
         value: gemini
       - key: GEMINI_API_KEY
@@ -88,24 +74,7 @@ services:
         value: "500"
       - key: CHUNK_OVERLAP
         value: "50"
-      - key: LOG_LEVEL
-        value: info
-
-  # BullMQ consumer for webhook deliveries. Without this service, queued deliveries stay pending.
-  - type: worker
-    name: orbitcrm-worker
-    runtime: node
-    plan: starter
-    region: oregon
-    branch: main
-    autoDeploy: false
-    buildCommand: corepack enable && corepack prepare pnpm@12.21.0 --activate && pnpm install --frozen-lockfile && pnpm turbo run build --filter=@orbitcrm/worker...
-    startCommand: pnpm --filter @orbitcrm/worker start:prod
-    envVars:
-      - fromGroup: orbitcrm-shared
-      - key: NODE_ENV
-        value: production
-      - key: REDIS_URL
+      - key: METRICS_TOKEN
         sync: false
 
 envVarGroups:
