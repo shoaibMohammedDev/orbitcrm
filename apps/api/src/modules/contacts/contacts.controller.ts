@@ -31,6 +31,7 @@ import {
   CurrentWorkspace,
   type ActiveWorkspaceContext,
 } from "../../common/tenancy/workspace-context";
+import { parseUuidParam } from "../../common/validation/parse";
 import { ContactsService } from "./contacts.service";
 
 @Controller("contacts")
@@ -57,7 +58,7 @@ export class ContactsController {
     @Param("id") id: string,
     @CurrentWorkspace() ctx: ActiveWorkspaceContext,
   ): Promise<ContactDto> {
-    return this.contacts.get(ctx.workspace.id, id);
+    return this.contacts.get(ctx.workspace.id, parseUuidParam(id, "contact id"));
   }
 
   @Post()
@@ -86,6 +87,11 @@ export class ContactsController {
     if (!parsed.success) {
       throw new BadRequestException("Invalid contact data");
     }
-    return this.contacts.update(ctx.workspace.id, id, session.user.id, parsed.data);
+    return this.contacts.update(
+      ctx.workspace.id,
+      parseUuidParam(id, "contact id"),
+      session.user.id,
+      parsed.data,
+    );
   }
 }

@@ -14,7 +14,7 @@ import type {
   InvitationPreviewDto,
   WorkspaceInvitationDto,
 } from "@orbitcrm/contracts";
-import { inviteMemberSchema } from "@orbitcrm/validation";
+import { inviteMemberSchema, invitationTokenSchema } from "@orbitcrm/validation";
 
 import { CurrentSession } from "../../common/auth/current-session.decorator";
 import { SessionAuthGuard } from "../../common/auth/session-auth.guard";
@@ -26,6 +26,7 @@ import {
 import { RequirePermissions } from "../../common/authorization/decorators/require-permissions.decorator";
 import { SkipPermissions } from "../../common/authorization/decorators/skip-permissions.decorator";
 import { PermissionsGuard } from "../../common/authorization/guards/permissions.guard";
+import { parseOrBadRequest, parseUuidParam } from "../../common/validation/parse";
 import { InvitationsService } from "./invitations.service";
 
 @Controller()
@@ -65,14 +66,20 @@ export class InvitationsController {
     @CurrentWorkspace() ctx: ActiveWorkspaceContext,
     @CurrentSession() session: AuthenticatedSession,
   ): Promise<void> {
-    return this.invitations.cancelInvitation(ctx.workspace.id, id, session);
+    return this.invitations.cancelInvitation(
+      ctx.workspace.id,
+      parseUuidParam(id, "invitation id"),
+      session,
+    );
   }
 
   @Get("invitations/:token")
   @SkipPermissions()
   @UseGuards(SessionAuthGuard)
   async previewInvitation(@Param("token") token: string): Promise<InvitationPreviewDto> {
-    return this.invitations.previewInvitation(token);
+    return this.invitations.previewInvitation(
+      parseOrBadRequest(invitationTokenSchema, token, "Invalid invitation token"),
+    );
   }
 
   @Post("invitations/:token/accept")
@@ -82,6 +89,9 @@ export class InvitationsController {
     @Param("token") token: string,
     @CurrentSession() session: AuthenticatedSession,
   ): Promise<{ workspaceId: string; workspaceName: string }> {
-    return this.invitations.acceptInvitation(token, session);
+    return this.invitations.acceptInvitation(
+      parseOrBadRequest(invitationTokenSchema, token, "Invalid invitation token"),
+      session,
+    );
   }
 }

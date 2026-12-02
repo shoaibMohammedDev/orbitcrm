@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Inject,
   Injectable,
+  Logger,
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { z } from "zod";
@@ -30,9 +31,13 @@ const INGEST_TIMEOUT_MS = 60_000;
 const SYNC_TIMEOUT_MS = 180_000;
 const CRM_SNAPSHOT_PREFIX = "CRM snapshot";
 const CRM_RECORD_LIMIT = 50;
+const AI_INGEST_TEXT_MAX = 50_000;
+const AI_SYNC_TEXT_MAX = 200_000;
 
 @Injectable()
 export class AiService {
+  private readonly logger = new Logger(AiService.name);
+
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   async query(workspaceId: string, question: string): Promise<AiQueryResponse> {
@@ -50,6 +55,10 @@ export class AiService {
       });
 
       if (!response.ok) {
+        const detail = await response.text().catch(() => "");
+        this.logger.error(
+          `AI copilot query responded with status ${response.status}: ${detail.slice(0, 300)}`,
+        );
         throw new Error(`AI copilot responded with status ${response.status}`);
       }
 
@@ -60,13 +69,16 @@ export class AiService {
       }
 
       return parsed.data;
-    } catch {
+    } catch (error) {
+      this.logger.error(
+        `AI copilot query failed: ${error instanceof Error ? error.message : "unknown error"}`,
+      );
       throw new ServiceUnavailableException("AI copilot is unavailable");
     }
   }
 
   async ingest(workspaceId: string, text: string, source: string): Promise<AiIngestResponse> {
-    return this.ingestText(workspaceId, text, source, INGEST_TIMEOUT_MS);
+    return this.ingestText(workspaceId, text, source, INGEST_TIMEOUT_MS, AI_INGEST_TEXT_MAX);
   }
 
   async syncCrm(workspaceId: string): Promise<AiSyncResponse> {
@@ -154,8 +166,19 @@ export class AiService {
         : ["- None"]),
     ];
 
+    const text = lines.join("\n");
+    if (text.length > AI_SYNC_TEXT_MAX) {
+      throw new BadRequestException("CRM snapshot is too large to sync");
+    }
+
     const source = `${CRM_SNAPSHOT_PREFIX} ${new Date().toISOString()}`;
-    const result = await this.ingestText(workspaceId, lines.join("\n"), source, SYNC_TIMEOUT_MS);
+    const result = await this.ingestText(
+      workspaceId,
+      text,
+      source,
+      SYNC_TIMEOUT_MS,
+      AI_SYNC_TEXT_MAX,
+    );
 
     await this.prisma.aiKnowledgeBase.deleteMany({
       where: {
@@ -172,7 +195,12 @@ export class AiService {
     text: string,
     source: string,
     timeoutMs: number,
+    maxTextLength: number,
   ): Promise<AiIngestResponse> {
+    if (text.length > maxTextLength) {
+      throw new BadRequestException("Knowledge text is too large");
+    }
+
     const { baseUrl, token } = this.connection();
 
     try {
@@ -187,6 +215,10 @@ export class AiService {
       });
 
       if (!response.ok) {
+        const detail = await response.text().catch(() => "");
+        this.logger.error(
+          `AI copilot ingest responded with status ${response.status}: ${detail.slice(0, 300)}`,
+        );
         throw new Error(`AI copilot responded with status ${response.status}`);
       }
 
@@ -197,7 +229,10 @@ export class AiService {
       }
 
       return parsed.data;
-    } catch {
+    } catch (error) {
+      this.logger.error(
+        `AI copilot ingest failed: ${error instanceof Error ? error.message : "unknown error"}`,
+      );
       throw new ServiceUnavailableException("AI copilot could not store the knowledge");
     }
   }

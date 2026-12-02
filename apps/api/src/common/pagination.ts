@@ -1,7 +1,7 @@
 import type { PaginatedResponse } from "@orbitcrm/contracts";
+import { DEFAULT_PAGE_SIZE, MAX_PAGE, MAX_PAGE_SIZE } from "@orbitcrm/validation";
 
-export const DEFAULT_PAGE_SIZE = 100;
-export const MAX_PAGE_SIZE = 500;
+export { DEFAULT_PAGE_SIZE, MAX_PAGE, MAX_PAGE_SIZE };
 
 export function boundedTake(take?: number): number {
   if (typeof take !== "number" || !Number.isFinite(take)) {
@@ -22,7 +22,7 @@ export function resolvePagination(
 ): ResolvedPagination {
   const page =
     typeof query.page === "number" && Number.isInteger(query.page) && query.page >= 1
-      ? query.page
+      ? Math.min(query.page, MAX_PAGE)
       : 1;
   const pageSize = boundedTake(query.pageSize);
   return { page, pageSize, skip: (page - 1) * pageSize, take: pageSize };

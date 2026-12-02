@@ -32,6 +32,7 @@ import {
   CurrentWorkspace,
   type ActiveWorkspaceContext,
 } from "../../common/tenancy/workspace-context";
+import { parseUuidParam } from "../../common/validation/parse";
 import { WorkspacesService } from "./workspaces.service";
 
 @Controller("workspaces")
@@ -102,7 +103,12 @@ export class WorkspacesController {
     if (!parsed.success) {
       throw new BadRequestException("Invalid role data");
     }
-    return this.workspaces.updateMemberRole(ctx.workspace.id, userId, session, parsed.data.role);
+    return this.workspaces.updateMemberRole(
+      ctx.workspace.id,
+      parseUuidParam(userId, "user id"),
+      session,
+      parsed.data.role,
+    );
   }
 
   @Delete("current/members/:userId")
@@ -112,7 +118,11 @@ export class WorkspacesController {
     @CurrentWorkspace() ctx: ActiveWorkspaceContext,
     @CurrentSession() session: AuthenticatedSession,
   ): Promise<void> {
-    return this.workspaces.removeMember(ctx.workspace.id, userId, session);
+    return this.workspaces.removeMember(
+      ctx.workspace.id,
+      parseUuidParam(userId, "user id"),
+      session,
+    );
   }
 
   @Delete("current")

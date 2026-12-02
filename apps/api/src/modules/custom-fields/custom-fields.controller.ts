@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
@@ -17,7 +16,14 @@ import type {
   UpdateCustomFieldInput,
   UpsertCustomFieldValueInput,
 } from "@orbitcrm/contracts";
-import { createCustomFieldSchema, updateCustomFieldSchema } from "@orbitcrm/validation";
+import {
+  createCustomFieldSchema,
+  customFieldListQuerySchema,
+  customFieldUpsertParamsSchema,
+  customFieldValueParamsSchema,
+  updateCustomFieldSchema,
+  upsertCustomFieldValueSchema,
+} from "@orbitcrm/validation";
 
 import type { AuthenticatedSession } from "../../common/auth/authenticated-session";
 import { CurrentSession } from "../../common/auth/current-session.decorator";
@@ -28,6 +34,7 @@ import {
   CurrentWorkspace,
   type ActiveWorkspaceContext,
 } from "../../common/tenancy/workspace-context";
+import { parseOrBadRequest, parseUuidParam } from "../../common/validation/parse";
 import { CustomFieldsService } from "./custom-fields.service";
 
 @Controller("custom-fields")
@@ -38,10 +45,16 @@ export class CustomFieldsController {
   @Get()
   @RequirePermissions("custom_fields:read")
   list(
-    @Query("entityType") entityType: string | undefined,
+    @Query() query: unknown,
     @CurrentWorkspace() ctx: ActiveWorkspaceContext,
   ): Promise<CustomFieldDefinitionDto[]> {
-    return this.fields.listDefinitions(ctx.workspace.id, entityType);
+    const parsed = parseOrBadRequest(
+      customFieldListQuerySchema,
+      query,
+      "Invalid custom field query",
+    );
+
+    return this.fields.listDefinitions(ctx.workspace.id, parsed.entityType);
   }
 
   @Post()
@@ -51,9 +64,8 @@ export class CustomFieldsController {
     @CurrentWorkspace() ctx: ActiveWorkspaceContext,
     @CurrentSession() session: AuthenticatedSession,
   ): Promise<CustomFieldDefinitionDto> {
-    const parsed = createCustomFieldSchema.safeParse(body);
-    if (!parsed.success) throw new BadRequestException("Invalid custom field data");
-    return this.fields.createDefinition(ctx.workspace.id, session.user.id, parsed.data);
+    const parsed = parseOrBadRequest(createCustomFieldSchema, body, "Invalid custom field data");
+    return this.fields.createDefinition(ctx.workspace.id, session.user.id, parsed);
   }
 
   @Patch(":id")
@@ -64,9 +76,13 @@ export class CustomFieldsController {
     @CurrentWorkspace() ctx: ActiveWorkspaceContext,
     @CurrentSession() session: AuthenticatedSession,
   ): Promise<CustomFieldDefinitionDto> {
-    const parsed = updateCustomFieldSchema.safeParse(body);
-    if (!parsed.success) throw new BadRequestException("Invalid custom field data");
-    return this.fields.updateDefinition(ctx.workspace.id, id, session.user.id, parsed.data);
+    const parsed = parseOrBadRequest(updateCustomFieldSchema, body, "Invalid custom field data");
+    return this.fields.updateDefinition(
+      ctx.workspace.id,
+      parseUuidParam(id, "custom field id"),
+      session.user.id,
+      parsed,
+    );
   }
 
   @Get("values/:entityType/:entityId")
@@ -76,7 +92,13 @@ export class CustomFieldsController {
     @Param("entityId") entityId: string,
     @CurrentWorkspace() ctx: ActiveWorkspaceContext,
   ): Promise<CustomFieldValueDto[]> {
-    return this.fields.listValues(ctx.workspace.id, entityType, entityId);
+    const params = parseOrBadRequest(
+      customFieldValueParamsSchema,
+      { entityId, entityType },
+      "Invalid custom field value parameters",
+    );
+
+    return this.fields.listValues(ctx.workspace.id, params.entityType, params.entityId);
   }
 
   @Post("values/:definitionId/:entityType/:entityId")
@@ -88,12 +110,23 @@ export class CustomFieldsController {
     @Body() body: UpsertCustomFieldValueInput,
     @CurrentWorkspace() ctx: ActiveWorkspaceContext,
   ): Promise<CustomFieldValueDto> {
+    const params = parseOrBadRequest(
+      customFieldUpsertParamsSchema,
+      { definitionId, entityId, entityType },
+      "Invalid custom field value parameters",
+    );
+    const parsed = parseOrBadRequest(
+      upsertCustomFieldValueSchema,
+      body,
+      "Invalid custom field value",
+    );
+
     return this.fields.upsertValue(
       ctx.workspace.id,
-      definitionId,
-      entityType,
-      entityId,
-      body ?? { value: null },
+      params.definitionId,
+      params.entityType,
+      params.entityId,
+      parsed,
     );
   }
 }

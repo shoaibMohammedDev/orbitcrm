@@ -31,6 +31,7 @@ import {
   CurrentWorkspace,
   type ActiveWorkspaceContext,
 } from "../../common/tenancy/workspace-context";
+import { parseUuidParam } from "../../common/validation/parse";
 import { CompaniesService } from "./companies.service";
 
 @Controller("companies")
@@ -57,7 +58,7 @@ export class CompaniesController {
     @Param("id") id: string,
     @CurrentWorkspace() ctx: ActiveWorkspaceContext,
   ): Promise<CompanyDto> {
-    return this.companies.get(ctx.workspace.id, id);
+    return this.companies.get(ctx.workspace.id, parseUuidParam(id, "company id"));
   }
 
   @Post()
@@ -86,6 +87,11 @@ export class CompaniesController {
     if (!parsed.success) {
       throw new BadRequestException("Invalid company data");
     }
-    return this.companies.update(ctx.workspace.id, id, session.user.id, parsed.data);
+    return this.companies.update(
+      ctx.workspace.id,
+      parseUuidParam(id, "company id"),
+      session.user.id,
+      parsed.data,
+    );
   }
 }

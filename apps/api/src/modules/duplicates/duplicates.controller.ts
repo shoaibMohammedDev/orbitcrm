@@ -9,7 +9,7 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import type { DuplicateCandidateDto, MergeRequestInput } from "@orbitcrm/contracts";
-import { mergeRequestSchema } from "@orbitcrm/validation";
+import { duplicateCandidatesQuerySchema, mergeRequestSchema } from "@orbitcrm/validation";
 
 import type { AuthenticatedSession } from "../../common/auth/authenticated-session";
 import { CurrentSession } from "../../common/auth/current-session.decorator";
@@ -20,6 +20,7 @@ import {
   CurrentWorkspace,
   type ActiveWorkspaceContext,
 } from "../../common/tenancy/workspace-context";
+import { parseOrBadRequest } from "../../common/validation/parse";
 import { DuplicatesService } from "./duplicates.service";
 
 @Controller("duplicates")
@@ -30,10 +31,16 @@ export class DuplicatesController {
   @Get()
   @RequirePermissions("duplicates:read")
   candidates(
-    @Query("entityType") entityType: string,
+    @Query() query: unknown,
     @CurrentWorkspace() ctx: ActiveWorkspaceContext,
   ): Promise<DuplicateCandidateDto[]> {
-    return this.duplicates.candidates(ctx.workspace.id, entityType ?? "lead");
+    const parsed = parseOrBadRequest(
+      duplicateCandidatesQuerySchema,
+      query,
+      "Invalid duplicate query",
+    );
+
+    return this.duplicates.candidates(ctx.workspace.id, parsed.entityType);
   }
 
   @Post("merge")

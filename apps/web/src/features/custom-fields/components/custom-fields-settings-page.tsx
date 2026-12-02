@@ -92,6 +92,7 @@ export function CustomFieldsSettingsPage({ canManage }: { canManage: boolean }) 
               <FormField htmlFor="field-key" label="Key" required>
                 <Input
                   id="field-key"
+                  maxLength={64}
                   onChange={(e) => setKey(e.target.value)}
                   required
                   value={key}
@@ -100,6 +101,7 @@ export function CustomFieldsSettingsPage({ canManage }: { canManage: boolean }) 
               <FormField htmlFor="field-label" label="Label" required>
                 <Input
                   id="field-label"
+                  maxLength={120}
                   onChange={(e) => setLabel(e.target.value)}
                   required
                   value={label}

@@ -133,7 +133,7 @@ export function ImportsPage({ canManage }: { canManage: boolean }) {
                 </Select>
               </FormField>
               <FormField
-                hint="Upload a CSV file or paste its contents below. Quoted fields are not supported."
+                hint="Upload a CSV file or paste its contents below. Quoted fields, embedded commas, and newlines are supported."
                 htmlFor="import-file"
                 label="CSV file"
               >
@@ -152,6 +152,7 @@ export function ImportsPage({ canManage }: { canManage: boolean }) {
               >
                 <Textarea
                   id="import-csv"
+                  maxLength={2_000_000}
                   onChange={(e) => setCsv(e.target.value)}
                   required
                   rows={6}

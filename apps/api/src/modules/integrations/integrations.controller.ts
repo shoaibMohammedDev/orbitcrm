@@ -24,6 +24,7 @@ import {
   CurrentWorkspace,
   type ActiveWorkspaceContext,
 } from "../../common/tenancy/workspace-context";
+import { parseOrBadRequest, parseUuidParam } from "../../common/validation/parse";
 import { IntegrationsService } from "./integrations.service";
 
 @Controller("integrations")
@@ -56,10 +57,10 @@ export class IntegrationsController {
     @Body() body: unknown,
     @CurrentWorkspace() ctx: ActiveWorkspaceContext,
   ): Promise<WebhookDeliveryDto> {
-    const parsed = webhookTestSchema.safeParse(body ?? {});
-    const event = parsed.success ? (parsed.data.event ?? "test.event") : "test.event";
+    const parsed = parseOrBadRequest(webhookTestSchema, body ?? {}, "Invalid webhook test data");
+    const event = parsed.event ?? "test.event";
 
-    return this.integrations.test(ctx.workspace.id, id, event);
+    return this.integrations.test(ctx.workspace.id, parseUuidParam(id, "integration id"), event);
   }
 
   @Get(":id/deliveries")
@@ -68,6 +69,6 @@ export class IntegrationsController {
     @Param("id") id: string,
     @CurrentWorkspace() ctx: ActiveWorkspaceContext,
   ): Promise<WebhookDeliveryDto[]> {
-    return this.integrations.deliveries(ctx.workspace.id, id);
+    return this.integrations.deliveries(ctx.workspace.id, parseUuidParam(id, "integration id"));
   }
 }

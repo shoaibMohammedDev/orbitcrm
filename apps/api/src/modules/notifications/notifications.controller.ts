@@ -10,6 +10,7 @@ import {
   CurrentWorkspace,
   type ActiveWorkspaceContext,
 } from "../../common/tenancy/workspace-context";
+import { parseUuidParam } from "../../common/validation/parse";
 import { NotificationsService } from "./notifications.service";
 
 @Controller("notifications")
@@ -42,6 +43,10 @@ export class NotificationsController {
     @CurrentWorkspace() ctx: ActiveWorkspaceContext,
     @CurrentSession() session: AuthenticatedSession,
   ): Promise<void> {
-    await this.notifications.markRead(ctx.workspace.id, session.user.id, id);
+    await this.notifications.markRead(
+      ctx.workspace.id,
+      session.user.id,
+      parseUuidParam(id, "notification id"),
+    );
   }
 }

@@ -1,11 +1,13 @@
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { ImportJobDto } from "@orbitcrm/contracts";
 import type { ImportJob } from "@orbitcrm/database";
+import { createCompanySchema, createContactSchema, createLeadSchema } from "@orbitcrm/validation";
 
 import { boundedTake } from "../../common/pagination";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { TenantPrisma } from "../../infrastructure/database/tenant-prisma.service";
 import { scopedWhere } from "../../infrastructure/database/workspace-scope";
+import { CsvParseError, MAX_IMPORT_CELL_LENGTH, parseImportCsv } from "./csv-parser";
 
 type SupportedEntity = "lead" | "company" | "contact";
 
@@ -37,7 +39,25 @@ export class ImportsService {
       throw new NotFoundException("Unsupported entity type");
     }
 
-    const rows = parseCsv(csv);
+    let parsedCsv;
+    try {
+      parsedCsv = parseImportCsv(csv);
+    } catch (error) {
+      throw new BadRequestException(error instanceof CsvParseError ? error.message : "Invalid CSV");
+    }
+
+    const { headers, rows } = parsedCsv;
+    if (headers.length === 0 || rows.length === 0) {
+      throw new BadRequestException("CSV must include a header and at least one data row");
+    }
+
+    const normalizedHeaders = headers.map((header) => header.trim().toLowerCase());
+    if (new Set(normalizedHeaders).size !== normalizedHeaders.length) {
+      throw new BadRequestException("CSV headers must be unique");
+    }
+
+    const previewRows = rows.slice(0, 5).map((values) => recordFromRow(headers, values));
+
     const job = await this.prisma.importJob.create({
       data: {
         createdById: actorId,
@@ -50,21 +70,33 @@ export class ImportsService {
     });
 
     if (!commit) {
-      return { job: toDto(job), rows: rows.slice(0, 5) };
+      return { job: toDto(job), rows: previewRows };
     }
 
     let processed = 0;
     const errors: { row: number; message: string }[] = [];
 
-    for (const [index, row] of rows.entries()) {
+    for (const [index, values] of rows.entries()) {
+      const rowNumber = index + 2;
+
       try {
+        if (values.length > headers.length) {
+          throw new Error("Row has more columns than the header");
+        }
+
+        const row = recordFromRow(normalizedHeaders, values);
+        for (const [column, value] of Object.entries(row)) {
+          if (value.length > MAX_IMPORT_CELL_LENGTH) {
+            throw new Error(`Column "${column}" is too long`);
+          }
+        }
+
         await this.insertRow(workspaceId, actorId, entityType as SupportedEntity, row);
         processed += 1;
       } catch (error) {
         errors.push({
           message: error instanceof Error ? error.message : "Invalid row",
-          // Line 1 is the header, so row numbers are 1-based from index + 2.
-          row: index + 2,
+          row: rowNumber,
         });
       }
     }
@@ -78,7 +110,7 @@ export class ImportsService {
       where: { id: job.id },
     });
 
-    return { job: toDto(updated), rows: rows.slice(0, 5) };
+    return { job: toDto(updated), rows: previewRows };
   }
 
   private async insertRow(
@@ -87,42 +119,76 @@ export class ImportsService {
     entityType: SupportedEntity,
     row: Record<string, string>,
   ) {
-    const name = row.name?.trim();
-    if (!name) throw new Error("Missing name");
+    const name = row.name ?? "";
 
     if (entityType === "lead") {
-      const email = row.email?.trim();
-      if (!email) throw new Error("Missing email");
+      const parsed = createLeadSchema.safeParse({
+        email: row.email ?? "",
+        name,
+        ...(row.phone ? { phone: row.phone } : {}),
+        ...(row.source ? { source: row.source } : {}),
+      });
+      if (!parsed.success) throw new Error(validationMessage(parsed.error));
+
       await this.tenant.lead.create({
-        data: { createdById: actorId, email, name, ownerId: actorId, workspaceId },
+        data: {
+          createdById: actorId,
+          email: parsed.data.email,
+          name: parsed.data.name,
+          ownerId: actorId,
+          ...(parsed.data.phone ? { phone: parsed.data.phone } : {}),
+          ...(parsed.data.source ? { source: parsed.data.source } : {}),
+          workspaceId,
+        },
       });
     } else if (entityType === "company") {
-      await this.prisma.company.create({ data: { createdById: actorId, name, workspaceId } });
+      const parsed = createCompanySchema.safeParse({
+        name,
+        ...(row.domain ? { domain: row.domain } : {}),
+        ...(row.phone ? { phone: row.phone } : {}),
+      });
+      if (!parsed.success) throw new Error(validationMessage(parsed.error));
+
+      await this.prisma.company.create({
+        data: {
+          createdById: actorId,
+          name: parsed.data.name,
+          ...(parsed.data.domain ? { domain: parsed.data.domain } : {}),
+          ...(parsed.data.phone ? { phone: parsed.data.phone } : {}),
+          workspaceId,
+        },
+      });
     } else {
-      const email = row.email?.trim();
-      if (!email) throw new Error("Missing email");
+      const parsed = createContactSchema.safeParse({
+        email: row.email ?? "",
+        name,
+        ...(row.phone ? { phone: row.phone } : {}),
+      });
+      if (!parsed.success) throw new Error(validationMessage(parsed.error));
+
       await this.prisma.contact.create({
-        data: { createdById: actorId, email, name, workspaceId },
+        data: {
+          createdById: actorId,
+          email: parsed.data.email,
+          name: parsed.data.name,
+          ...(parsed.data.phone ? { phone: parsed.data.phone } : {}),
+          workspaceId,
+        },
       });
     }
   }
 }
 
-/*
- * This parser splits only on commas and newlines. Quoted fields, embedded commas, and escaping are
- * not supported, so such input is misparsed rather than rejected.
- */
-function parseCsv(csv: string): Record<string, string>[] {
-  const lines = csv.split(/\r?\n/).filter((line) => line.trim().length > 0);
-  if (lines.length < 2) return [];
-  const headers = (lines[0] ?? "").split(",").map((header) => header.trim());
-  return lines
-    .slice(1)
-    .map((line) =>
-      Object.fromEntries(
-        line.split(",").map((value, index) => [headers[index] ?? `column${index}`, value.trim()]),
-      ),
-    );
+function recordFromRow(headers: string[], values: string[]): Record<string, string> {
+  return Object.fromEntries(headers.map((header, index) => [header, (values[index] ?? "").trim()]));
+}
+
+function validationMessage(error: { issues: { message: string; path: PropertyKey[] }[] }): string {
+  const issue = error.issues[0];
+  if (!issue) return "Invalid row";
+
+  const field = issue.path.join(".");
+  return field ? `${field}: ${issue.message}` : issue.message;
 }
 
 function toDto(record: ImportJob): ImportJobDto {

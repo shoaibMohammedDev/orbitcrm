@@ -39,6 +39,7 @@ import {
   CurrentWorkspace,
   type ActiveWorkspaceContext,
 } from "../../common/tenancy/workspace-context";
+import { parseUuidParam } from "../../common/validation/parse";
 import { DealsService } from "./deals.service";
 
 interface CsvResponse {
@@ -90,7 +91,7 @@ export class DealsController {
   @Get(":id")
   @RequirePermissions("deals:read")
   get(@Param("id") id: string, @CurrentWorkspace() ctx: ActiveWorkspaceContext): Promise<DealDto> {
-    return this.deals.get(ctx.workspace.id, id);
+    return this.deals.get(ctx.workspace.id, parseUuidParam(id, "deal id"));
   }
 
   @Post("bulk")
@@ -119,7 +120,12 @@ export class DealsController {
     if (!parsed.success) {
       throw new BadRequestException("Invalid stage move");
     }
-    return this.deals.moveStage(ctx.workspace.id, id, session.user.id, parsed.data.stageId);
+    return this.deals.moveStage(
+      ctx.workspace.id,
+      parseUuidParam(id, "deal id"),
+      session.user.id,
+      parsed.data.stageId,
+    );
   }
 
   @Post()
@@ -148,7 +154,12 @@ export class DealsController {
     if (!parsed.success) {
       throw new BadRequestException("Invalid owner assignment");
     }
-    return this.deals.assignOwner(ctx.workspace.id, id, session.user.id, parsed.data.ownerId);
+    return this.deals.assignOwner(
+      ctx.workspace.id,
+      parseUuidParam(id, "deal id"),
+      session.user.id,
+      parsed.data.ownerId,
+    );
   }
 
   @Patch(":id")
@@ -163,6 +174,11 @@ export class DealsController {
     if (!parsed.success) {
       throw new BadRequestException("Invalid deal data");
     }
-    return this.deals.update(ctx.workspace.id, id, session.user.id, parsed.data);
+    return this.deals.update(
+      ctx.workspace.id,
+      parseUuidParam(id, "deal id"),
+      session.user.id,
+      parsed.data,
+    );
   }
 }

@@ -23,8 +23,10 @@ import type {
 } from "@orbitcrm/contracts";
 import {
   changePasswordSchema,
+  deleteAccountQuerySchema,
   deleteAccountSchema,
   updateProfileSchema,
+  updateUserPreferenceSchema,
 } from "@orbitcrm/validation";
 import { ConfigService } from "@nestjs/config";
 
@@ -35,6 +37,7 @@ import { SessionAuthGuard } from "../../common/auth/session-auth.guard";
 import { SkipPermissions } from "../../common/authorization/decorators/skip-permissions.decorator";
 import { RateLimit } from "../../common/decorators/rate-limit.decorator";
 import { appendCookies, clearCookie } from "../../common/http/cookies";
+import { parseOrBadRequest, parseUuidParam } from "../../common/validation/parse";
 import { SessionService } from "../auth/session.service";
 import { AccountService } from "./account.service";
 
@@ -88,7 +91,9 @@ export class AccountController {
     @Body() body: UpdateUserPreferenceInput,
     @CurrentSession() session: AuthenticatedSession,
   ): Promise<UserPreferenceDto> {
-    return this.account.updatePreferences(session.user.id, body);
+    const parsed = parseOrBadRequest(updateUserPreferenceSchema, body, "Invalid preference data");
+
+    return this.account.updatePreferences(session.user.id, parsed);
   }
 
   @UseGuards(SessionAuthGuard)
@@ -107,12 +112,17 @@ export class AccountController {
     @CurrentSession() session: AuthenticatedSession,
   ): Promise<void> {
     const parsed = deleteAccountSchema.safeParse(body ?? {});
+    const query = deleteAccountQuerySchema.safeParse({ confirm });
 
-    if (!parsed.success) {
+    if (!parsed.success || !query.success) {
       throw new BadRequestException("Invalid deletion request");
     }
 
-    await this.account.deleteAccount(session.user.id, parsed.data.password, confirm === "true");
+    await this.account.deleteAccount(
+      session.user.id,
+      parsed.data.password,
+      query.data.confirm === "true",
+    );
 
     appendCookies(
       response,
@@ -164,7 +174,8 @@ export class AccountController {
     @Param("id") id: string,
     @CurrentSession() session: AuthenticatedSession,
   ): Promise<void> {
-    const revoked = await this.sessions.revokeById(id, session.user.id);
+    const sessionId = parseUuidParam(id, "session id");
+    const revoked = await this.sessions.revokeById(sessionId, session.user.id);
 
     if (!revoked) {
       throw new NotFoundException("Session not found");

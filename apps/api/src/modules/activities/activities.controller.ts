@@ -31,6 +31,7 @@ import {
   CurrentWorkspace,
   type ActiveWorkspaceContext,
 } from "../../common/tenancy/workspace-context";
+import { parseUuidParam } from "../../common/validation/parse";
 import { ActivitiesService } from "./activities.service";
 
 @Controller("activities")
@@ -73,6 +74,7 @@ export class ActivitiesController {
   ): Promise<ActivityDto> {
     const parsed = updateActivitySchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException("Invalid activity data");
-    return this.activities.update(ctx.workspace.id, id, session.user.id, parsed.data);
+    const activityId = parseUuidParam(id, "activity id");
+    return this.activities.update(ctx.workspace.id, activityId, session.user.id, parsed.data);
   }
 }

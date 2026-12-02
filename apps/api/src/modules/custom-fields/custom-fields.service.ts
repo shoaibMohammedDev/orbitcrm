@@ -1,12 +1,18 @@
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type {
   CreateCustomFieldInput,
   CustomFieldDefinitionDto,
+  CustomFieldType,
   CustomFieldValueDto,
   UpdateCustomFieldInput,
   UpsertCustomFieldValueInput,
 } from "@orbitcrm/contracts";
 import type { CustomFieldDefinition, Prisma } from "@orbitcrm/database";
+import {
+  customFieldOptionsSchema,
+  isSelectableCustomFieldType,
+  parseCustomFieldValue,
+} from "@orbitcrm/validation";
 
 import { AuditService } from "../../common/audit/audit.service";
 import {
@@ -71,9 +77,20 @@ export class CustomFieldsService {
   ): Promise<CustomFieldDefinitionDto> {
     const existing = await this.prisma.customFieldDefinition.findFirst({
       where: scopedWhere(workspaceId, { id }),
-      select: { id: true },
+      select: { id: true, type: true },
     });
     if (!existing) throw new NotFoundException("Custom field not found");
+
+    if (input.options !== undefined && input.options !== null) {
+      if (!isSelectableCustomFieldType(existing.type)) {
+        throw new BadRequestException("Options are only supported for select field types");
+      }
+
+      const options = customFieldOptionsSchema.safeParse(input.options);
+      if (!options.success) {
+        throw new BadRequestException("Invalid custom field options");
+      }
+    }
 
     const record = await this.prisma.customFieldDefinition.update({
       data: {
@@ -123,9 +140,18 @@ export class CustomFieldsService {
   ): Promise<CustomFieldValueDto> {
     const definition = await this.prisma.customFieldDefinition.findFirst({
       where: scopedWhere(workspaceId, { id: definitionId, entityType }),
-      select: { id: true },
+      select: { id: true, options: true, type: true },
     });
     if (!definition) throw new NotFoundException("Custom field definition not found");
+
+    const parsedValue = parseCustomFieldValue(
+      definition.type as CustomFieldType,
+      definition.options,
+      input.value,
+    );
+    if (!parsedValue.success) {
+      throw new BadRequestException("Invalid custom field value");
+    }
 
     const relation = entityType as WorkspaceRelation;
 
@@ -142,7 +168,7 @@ export class CustomFieldsService {
 
     const record = existing
       ? await this.prisma.customFieldValue.update({
-          data: { value: (input.value ?? null) as Prisma.InputJsonValue },
+          data: { value: (parsedValue.data ?? null) as Prisma.InputJsonValue },
           where: { id: existing.id },
         })
       : await this.prisma.customFieldValue.create({
@@ -150,7 +176,7 @@ export class CustomFieldsService {
             definitionId,
             entityId,
             entityType,
-            value: (input.value ?? null) as Prisma.InputJsonValue,
+            value: (parsedValue.data ?? null) as Prisma.InputJsonValue,
           }),
         });
 

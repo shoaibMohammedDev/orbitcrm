@@ -61,14 +61,22 @@ describe("AccountController", () => {
   });
 
   it("revokes a session owned by the authenticated user", async () => {
-    await expect(controller.revokeSession("session-2", session)).resolves.toBeUndefined();
-    expect(sessions.revokeById).toHaveBeenCalledWith("session-2", "user-1");
+    const sessionId = "22222222-2222-4222-8222-222222222222";
+    await expect(controller.revokeSession(sessionId, session)).resolves.toBeUndefined();
+    expect(sessions.revokeById).toHaveBeenCalledWith(sessionId, "user-1");
   });
 
   it("rejects revocation of a session that is not revocable", async () => {
     sessions.revokeById.mockResolvedValue(false);
+    await expect(
+      controller.revokeSession("22222222-2222-4222-8222-222222222222", session),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it("rejects malformed session ids", async () => {
     await expect(controller.revokeSession("session-2", session)).rejects.toBeInstanceOf(
-      NotFoundException,
+      BadRequestException,
     );
+    expect(sessions.revokeById).not.toHaveBeenCalled();
   });
 });

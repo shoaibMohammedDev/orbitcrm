@@ -40,6 +40,7 @@ import {
   CurrentWorkspace,
   type ActiveWorkspaceContext,
 } from "../../common/tenancy/workspace-context";
+import { parseUuidParam } from "../../common/validation/parse";
 import { LeadsService } from "./leads.service";
 
 interface CsvResponse {
@@ -85,7 +86,7 @@ export class LeadsController {
   @Get(":id")
   @RequirePermissions("leads:read")
   get(@Param("id") id: string, @CurrentWorkspace() ctx: ActiveWorkspaceContext): Promise<LeadDto> {
-    return this.leads.get(ctx.workspace.id, id);
+    return this.leads.get(ctx.workspace.id, parseUuidParam(id, "lead id"));
   }
 
   @Post("bulk")
@@ -114,7 +115,12 @@ export class LeadsController {
     if (!parsed.success) {
       throw new BadRequestException("Invalid conversion data");
     }
-    return this.leads.convert(ctx.workspace.id, session.user.id, id, parsed.data);
+    return this.leads.convert(
+      ctx.workspace.id,
+      session.user.id,
+      parseUuidParam(id, "lead id"),
+      parsed.data,
+    );
   }
 
   @Post()
@@ -143,7 +149,12 @@ export class LeadsController {
     if (!parsed.success) {
       throw new BadRequestException("Invalid owner assignment");
     }
-    return this.leads.assignOwner(ctx.workspace.id, id, session.user.id, parsed.data.ownerId);
+    return this.leads.assignOwner(
+      ctx.workspace.id,
+      parseUuidParam(id, "lead id"),
+      session.user.id,
+      parsed.data.ownerId,
+    );
   }
 
   @Patch(":id")
@@ -158,6 +169,11 @@ export class LeadsController {
     if (!parsed.success) {
       throw new BadRequestException("Invalid lead data");
     }
-    return this.leads.update(ctx.workspace.id, id, session.user.id, parsed.data);
+    return this.leads.update(
+      ctx.workspace.id,
+      parseUuidParam(id, "lead id"),
+      session.user.id,
+      parsed.data,
+    );
   }
 }

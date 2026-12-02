@@ -27,6 +27,7 @@ import {
   CurrentWorkspace,
   type ActiveWorkspaceContext,
 } from "../../common/tenancy/workspace-context";
+import { parseUuidParam } from "../../common/validation/parse";
 import { TasksService } from "./tasks.service";
 
 @Controller("tasks")
@@ -69,6 +70,11 @@ export class TasksController {
   ): Promise<TaskDto> {
     const parsed = updateTaskSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException("Invalid task data");
-    return this.tasks.update(ctx.workspace.id, id, session.user.id, parsed.data);
+    return this.tasks.update(
+      ctx.workspace.id,
+      parseUuidParam(id, "task id"),
+      session.user.id,
+      parsed.data,
+    );
   }
 }

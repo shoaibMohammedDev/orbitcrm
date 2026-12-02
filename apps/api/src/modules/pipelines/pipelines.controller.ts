@@ -19,6 +19,7 @@ import {
   CurrentWorkspace,
   type ActiveWorkspaceContext,
 } from "../../common/tenancy/workspace-context";
+import { parseUuidParam } from "../../common/validation/parse";
 import { PipelinesService } from "./pipelines.service";
 
 @Controller("pipelines")
@@ -60,6 +61,6 @@ export class PipelinesController {
       throw new BadRequestException("Invalid stage order");
     }
 
-    return this.pipelines.reorder(ctx.workspace.id, id, parsed.data);
+    return this.pipelines.reorder(ctx.workspace.id, parseUuidParam(id, "pipeline id"), parsed.data);
   }
 }

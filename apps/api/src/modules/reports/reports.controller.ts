@@ -1,5 +1,6 @@
 import { Controller, Get, Inject, Param, UseGuards } from "@nestjs/common";
 import type { ReportResult } from "@orbitcrm/contracts";
+import { reportIdSchema } from "@orbitcrm/validation";
 
 import { SessionAuthGuard } from "../../common/auth/session-auth.guard";
 import { RequirePermissions } from "../../common/authorization/decorators/require-permissions.decorator";
@@ -8,6 +9,7 @@ import {
   CurrentWorkspace,
   type ActiveWorkspaceContext,
 } from "../../common/tenancy/workspace-context";
+import { parseOrBadRequest } from "../../common/validation/parse";
 import { ReportsService } from "./reports.service";
 
 @Controller("reports")
@@ -27,6 +29,7 @@ export class ReportsController {
     @Param("report") report: string,
     @CurrentWorkspace() ctx: ActiveWorkspaceContext,
   ): Promise<ReportResult> {
-    return this.reports.get(ctx.workspace.id, report);
+    const reportId = parseOrBadRequest(reportIdSchema, report, "Unknown report");
+    return this.reports.get(ctx.workspace.id, reportId);
   }
 }

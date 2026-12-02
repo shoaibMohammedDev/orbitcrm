@@ -21,6 +21,7 @@ import {
   CurrentWorkspace,
   type ActiveWorkspaceContext,
 } from "../../common/tenancy/workspace-context";
+import { parseUuidParam } from "../../common/validation/parse";
 import { TeamsService } from "./teams.service";
 
 @Controller("teams")
@@ -40,7 +41,7 @@ export class TeamsController {
     @Param("id") id: string,
     @CurrentWorkspace() ctx: ActiveWorkspaceContext,
   ): Promise<TeamMemberDto[]> {
-    return this.teams.members(ctx.workspace.id, id);
+    return this.teams.members(ctx.workspace.id, parseUuidParam(id, "team id"));
   }
 
   @Post()
@@ -63,7 +64,13 @@ export class TeamsController {
     @CurrentWorkspace() ctx: ActiveWorkspaceContext,
     @CurrentSession() session: AuthenticatedSession,
   ): Promise<void> {
-    await this.teams.addMember(ctx.workspace.id, id, session.user.id, userId, false);
+    await this.teams.addMember(
+      ctx.workspace.id,
+      parseUuidParam(id, "team id"),
+      session.user.id,
+      parseUuidParam(userId, "user id"),
+      false,
+    );
   }
 
   @Delete(":id/members/:userId")
@@ -74,6 +81,11 @@ export class TeamsController {
     @CurrentWorkspace() ctx: ActiveWorkspaceContext,
     @CurrentSession() session: AuthenticatedSession,
   ): Promise<void> {
-    await this.teams.removeMember(ctx.workspace.id, id, session.user.id, userId);
+    await this.teams.removeMember(
+      ctx.workspace.id,
+      parseUuidParam(id, "team id"),
+      session.user.id,
+      parseUuidParam(userId, "user id"),
+    );
   }
 }

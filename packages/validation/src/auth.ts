@@ -96,6 +96,10 @@ export const deleteAccountSchema = z.object({
   password: z.string().max(PASSWORD_MAX_LENGTH).optional(),
 });
 
+export const deleteAccountQuerySchema = z.object({
+  confirm: z.enum(["true", "false"]).optional(),
+});
+
 export const forgotPasswordSchema = z.object({
   email: emailSchema,
 });

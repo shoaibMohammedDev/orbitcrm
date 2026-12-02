@@ -166,6 +166,32 @@ describe("AiService", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("rejects manual ingest text above the API limit", async () => {
+    const { service } = buildService();
+
+    await expect(service.ingest("workspace-1", "x".repeat(50_001), "note")).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects a CRM snapshot above the sync limit", async () => {
+    const { prisma, service } = buildService();
+    prisma.lead.findMany.mockResolvedValue(
+      Array.from({ length: 50 }, () => ({
+        email: "a@example.com",
+        name: "x".repeat(5_000),
+        owner: null,
+        phone: null,
+        source: null,
+        status: "NEW",
+      })),
+    );
+
+    await expect(service.syncCrm("workspace-1")).rejects.toBeInstanceOf(BadRequestException);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("does not call the Python service when the AI configuration is missing", async () => {
     delete process.env.AI_COPILOT_URL;
     const { service } = buildService();

@@ -9,8 +9,18 @@ describe("csvCell", () => {
 
   it("renders numbers and empty values", () => {
     expect(csvCell(12.5)).toBe('"12.5"');
+    expect(csvCell(-12.5)).toBe('"-12.5"');
     expect(csvCell(null)).toBe('""');
     expect(csvCell(undefined)).toBe('""');
+  });
+
+  it("neutralizes spreadsheet formulas in text cells", () => {
+    expect(csvCell("=SUM(A1:A2)")).toBe('"\'=SUM(A1:A2)"');
+    expect(csvCell("+cmd")).toBe('"\'+cmd"');
+    expect(csvCell("-cmd")).toBe('"\'-cmd"');
+    expect(csvCell("@cmd")).toBe('"\'@cmd"');
+    expect(csvCell("\tcmd")).toBe('"\'\tcmd"');
+    expect(csvCell("\rcmd")).toBe('"\'\rcmd"');
   });
 });
 

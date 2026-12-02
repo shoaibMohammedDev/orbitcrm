@@ -1,9 +1,16 @@
-import { boundedTake, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from "./pagination";
-import { pageResponse, parseSort, resolvePagination } from "./pagination";
+import {
+  boundedTake,
+  DEFAULT_PAGE_SIZE,
+  MAX_PAGE,
+  MAX_PAGE_SIZE,
+  pageResponse,
+  parseSort,
+  resolvePagination,
+} from "./pagination";
 
 describe("boundedTake", () => {
   it("defaults to DEFAULT_PAGE_SIZE for missing or invalid values", () => {
-    expect(DEFAULT_PAGE_SIZE).toBe(100);
+    expect(DEFAULT_PAGE_SIZE).toBe(20);
     expect(boundedTake()).toBe(DEFAULT_PAGE_SIZE);
     expect(boundedTake(undefined)).toBe(DEFAULT_PAGE_SIZE);
     expect(boundedTake(Number.NaN)).toBe(DEFAULT_PAGE_SIZE);
@@ -12,7 +19,7 @@ describe("boundedTake", () => {
   });
 
   it("clamps values into [1, MAX_PAGE_SIZE]", () => {
-    expect(MAX_PAGE_SIZE).toBe(500);
+    expect(MAX_PAGE_SIZE).toBe(100);
     expect(boundedTake(0)).toBe(1);
     expect(boundedTake(-10)).toBe(1);
     expect(boundedTake(1)).toBe(1);
@@ -29,12 +36,21 @@ describe("boundedTake", () => {
 
 describe("resolvePagination", () => {
   it("defaults to the first page and clamps page size", () => {
-    expect(resolvePagination()).toEqual({ page: 1, pageSize: 100, skip: 0, take: 100 });
+    expect(resolvePagination()).toEqual({ page: 1, pageSize: 20, skip: 0, take: 20 });
     expect(resolvePagination({ page: 0, pageSize: 1000 })).toEqual({
       page: 1,
-      pageSize: 500,
+      pageSize: 100,
       skip: 0,
-      take: 500,
+      take: 100,
+    });
+  });
+
+  it("caps the page number to bound the database offset", () => {
+    expect(resolvePagination({ page: MAX_PAGE + 1, pageSize: 100 })).toEqual({
+      page: MAX_PAGE,
+      pageSize: 100,
+      skip: (MAX_PAGE - 1) * 100,
+      take: 100,
     });
   });
 

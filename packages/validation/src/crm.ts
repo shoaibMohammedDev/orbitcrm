@@ -1,12 +1,11 @@
 import { DEAL_STATUSES, LEAD_STATUSES, TASK_STATUSES } from "@orbitcrm/contracts";
 import { z } from "zod";
 
-import { listQuerySchema } from "./common";
+import { listQuerySchema, uuidSchema } from "./common";
 
 const nameSchema = z.string().trim().min(1).max(200);
 const emailSchema = z.string().trim().toLowerCase().email().max(320);
 const phoneSchema = z.string().trim().max(50);
-const uuidSchema = z.string().uuid();
 // Kept as a string to preserve Decimal(18,2) precision: up to 16 integer and 2 fractional digits.
 const amountSchema = z.string().regex(/^\d{1,16}(\.\d{1,2})?$/);
 // Normalized to uppercase so the stored Varchar(3) code follows ISO 4217 casing.
