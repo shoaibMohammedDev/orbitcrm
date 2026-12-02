@@ -14,11 +14,11 @@ export function EmptyState({ action, className, description, icon, title }: Empt
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center",
+        "flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-surface px-6 py-12 text-center",
         className,
       )}
     >
-      <span className="flex size-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+      <span className="flex size-11 items-center justify-center rounded-full bg-surface-muted text-muted-foreground">
         {icon ?? (
           <svg
             aria-hidden="true"
@@ -33,9 +33,9 @@ export function EmptyState({ action, className, description, icon, title }: Empt
           </svg>
         )}
       </span>
-      <h2 className="mt-4 text-base font-semibold text-slate-900">{title}</h2>
+      <h2 className="mt-4 text-base font-semibold text-foreground">{title}</h2>
       {description ? (
-        <p className="mt-1.5 max-w-md text-sm leading-6 text-slate-600">{description}</p>
+        <p className="mt-1.5 max-w-md text-sm leading-6 text-muted-foreground">{description}</p>
       ) : null}
       {action ? <div className="mt-5">{action}</div> : null}
     </div>

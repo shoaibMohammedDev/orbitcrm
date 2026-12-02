@@ -115,7 +115,7 @@ export function CompanyDetail({ canManage, id }: { canManage: boolean; id: strin
             {error}
           </Alert>
         ) : null}
-        <Link className="mt-6 inline-block text-brand-700 hover:underline" href="/companies">
+        <Link className="mt-6 inline-block text-primary hover:underline" href="/companies">
           Back to companies
         </Link>
       </>
@@ -179,7 +179,7 @@ export function CompanyDetail({ canManage, id }: { canManage: boolean; id: strin
         entityLabel={company.name}
         linkField="companyId"
       />
-      <Link className="mt-6 inline-block text-brand-700 hover:underline" href="/companies">
+      <Link className="mt-6 inline-block text-primary hover:underline" href="/companies">
         Back to companies
       </Link>
     </>

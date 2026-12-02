@@ -7,12 +7,12 @@ export function FeatureGrid() {
     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {marketingFeatures.map((feature) => (
         <li key={feature.title}>
-          <Card className="h-full p-6 transition-colors hover:border-brand-200">
-            <span className="flex size-10 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+          <Card className="h-full p-6 transition-colors hover:border-primary/30 hover:shadow-card-hover">
+            <span className="flex size-10 items-center justify-center rounded-lg bg-brand-soft text-primary">
               {feature.icon}
             </span>
-            <h3 className="mt-4 text-base font-semibold text-slate-900">{feature.title}</h3>
-            <p className="mt-2 text-sm leading-6 text-slate-600">{feature.description}</p>
+            <h3 className="mt-4 text-base font-semibold text-foreground">{feature.title}</h3>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">{feature.description}</p>
           </Card>
         </li>
       ))}

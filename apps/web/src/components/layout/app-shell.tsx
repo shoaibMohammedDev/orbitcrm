@@ -23,11 +23,17 @@ export function AppShell({ children, session }: AppShellProps) {
   const workspace = session.activeWorkspace;
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-background">
+      <a
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground"
+        href="#main-content"
+      >
+        Skip to content
+      </a>
       <div className="flex">
         <aside
           className={cn(
-            "sticky top-0 hidden h-screen shrink-0 border-r border-slate-200 bg-white transition-[width] duration-200 lg:block",
+            "sticky top-0 hidden h-screen shrink-0 border-r border-border bg-surface transition-[width] duration-200 motion-reduce:transition-none lg:block",
             collapsed ? "w-24" : "w-64",
           )}
         >
@@ -45,7 +51,11 @@ export function AppShell({ children, session }: AppShellProps) {
             onOpenSearch={() => setPaletteOpen(true)}
             user={session.user}
           />
-          <main className="flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+          <main
+            className="flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8"
+            id="main-content"
+            tabIndex={-1}
+          >
             <div className="mx-auto w-full max-w-7xl">{children}</div>
           </main>
         </div>

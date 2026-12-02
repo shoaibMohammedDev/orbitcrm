@@ -55,7 +55,7 @@ export function PipelineSettingsPage({ canManage }: { canManage: boolean }) {
   return (
     <>
       <PageHeader
-        description="Configure pipelines and their stages."
+        description="Pipelines and their default stages. Stage editing and reordering are not available in the UI yet."
         eyebrow="Workspace"
         title="Pipeline settings"
       />
@@ -90,10 +90,10 @@ export function PipelineSettingsPage({ canManage }: { canManage: boolean }) {
           items.map((pipeline) => (
             <Card key={pipeline.id}>
               <CardContent className="p-5">
-                <p className="font-semibold text-slate-900">{pipeline.name}</p>
+                <p className="font-semibold text-foreground">{pipeline.name}</p>
                 <ol className="mt-3 grid gap-2 sm:grid-cols-5">
                   {pipeline.stages.map((stage) => (
-                    <li className="rounded-lg border border-slate-200 p-2 text-sm" key={stage.id}>
+                    <li className="rounded-lg border border-border p-2 text-sm" key={stage.id}>
                       {stage.position}. {stage.name}
                     </li>
                   ))}

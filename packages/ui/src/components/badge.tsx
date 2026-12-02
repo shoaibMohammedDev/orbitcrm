@@ -8,13 +8,14 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        neutral: "bg-slate-100 text-slate-700",
-        brand: "bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-100",
-        success: "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-100",
-        warning: "bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-100",
-        danger: "bg-red-50 text-red-800 ring-1 ring-inset ring-red-100",
-        info: "bg-sky-50 text-sky-800 ring-1 ring-inset ring-sky-100",
-        outline: "border border-slate-300 text-slate-600",
+        neutral: "bg-surface-muted text-foreground",
+        brand:
+          "bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-100 dark:bg-brand-950 dark:text-brand-200 dark:ring-brand-900",
+        success: "bg-success-soft text-success ring-1 ring-inset ring-success/20",
+        warning: "bg-warning-soft text-warning ring-1 ring-inset ring-warning/20",
+        danger: "bg-danger-soft text-danger ring-1 ring-inset ring-danger/20",
+        info: "bg-info-soft text-info ring-1 ring-inset ring-info/20",
+        outline: "border border-border text-muted-foreground",
       },
     },
     defaultVariants: {

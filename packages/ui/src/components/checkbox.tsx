@@ -6,7 +6,7 @@ export function Checkbox({ className, ...props }: InputHTMLAttributes<HTMLInputE
   return (
     <input
       className={cn(
-        "size-4 rounded border-slate-300 accent-brand-700 disabled:cursor-not-allowed",
+        "size-4 rounded border-border accent-brand-700 disabled:cursor-not-allowed",
         className,
       )}
       type="checkbox"

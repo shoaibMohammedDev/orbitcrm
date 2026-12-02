@@ -76,7 +76,7 @@ export function WorkspaceSwitcher({
         aria-haspopup="menu"
         aria-label={collapsed ? `Workspace: ${activeWorkspace.name}` : undefined}
         className={cn(
-          "flex items-center rounded-xl border border-slate-200 bg-white text-left transition-colors hover:border-slate-300",
+          "flex items-center rounded-xl border border-border bg-surface text-left transition-colors hover:border-primary/40",
           collapsed ? "size-10 justify-center" : "w-full gap-2.5 px-2.5 py-2",
         )}
         onClick={() => setOpen((value) => !value)}
@@ -88,15 +88,15 @@ export function WorkspaceSwitcher({
         {!collapsed ? (
           <>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-xs text-slate-500">Workspace</span>
-              <span className="block truncate text-sm font-medium text-slate-900">
+              <span className="block truncate text-xs text-muted-foreground">Workspace</span>
+              <span className="block truncate text-sm font-medium text-foreground">
                 {activeWorkspace.name}
               </span>
             </span>
             <ChevronDown
               aria-hidden="true"
               className={cn(
-                "size-4 shrink-0 text-slate-400 transition-transform",
+                "size-4 shrink-0 text-subtle-foreground transition-transform",
                 open && "rotate-180",
               )}
             />
@@ -106,7 +106,7 @@ export function WorkspaceSwitcher({
 
       {open ? (
         <div
-          className="absolute top-full left-0 z-50 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"
+          className="absolute top-full left-0 z-50 mt-2 w-64 rounded-xl border border-border bg-surface p-1.5 shadow-lg"
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               setOpen(false);
@@ -127,15 +127,15 @@ export function WorkspaceSwitcher({
           role="menu"
         >
           <div className="px-3 py-2">
-            <p className="text-xs font-medium text-slate-500">Current workspace</p>
-            <p className="mt-0.5 text-sm font-semibold text-slate-900">{activeWorkspace.name}</p>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="text-xs font-medium text-muted-foreground">Current workspace</p>
+            <p className="mt-0.5 text-sm font-semibold text-foreground">{activeWorkspace.name}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
               Your role: {activeWorkspace.role.toLowerCase()}
             </p>
           </div>
           <Separator className="my-1" />
           <Link
-            className="flex items-center justify-between rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+            className="flex items-center justify-between rounded-lg px-3 py-2 text-sm text-foreground hover:bg-surface-muted"
             href="/dashboard"
             onClick={() => setOpen(false)}
             role="menuitem"
@@ -143,7 +143,7 @@ export function WorkspaceSwitcher({
             Go to dashboard
           </Link>
           <Link
-            className="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+            className="block rounded-lg px-3 py-2 text-sm text-foreground hover:bg-surface-muted"
             href="/settings/workspace"
             onClick={() => setOpen(false)}
             role="menuitem"
@@ -151,7 +151,7 @@ export function WorkspaceSwitcher({
             Workspace settings
           </Link>
           <Link
-            className="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+            className="block rounded-lg px-3 py-2 text-sm text-foreground hover:bg-surface-muted"
             href="/settings/members"
             onClick={() => setOpen(false)}
             role="menuitem"
@@ -160,7 +160,7 @@ export function WorkspaceSwitcher({
           </Link>
           {memberships.length > 1 ? (
             <Link
-              className="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+              className="block rounded-lg px-3 py-2 text-sm text-foreground hover:bg-surface-muted"
               href="/select-workspace"
               onClick={() => setOpen(false)}
               role="menuitem"
@@ -171,7 +171,7 @@ export function WorkspaceSwitcher({
           <Separator className="my-1" />
           <button
             aria-expanded={showCreateForm}
-            className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+            className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm text-foreground hover:bg-surface-muted"
             onClick={() => setShowCreateForm((value) => !value)}
             role="menuitem"
             type="button"
@@ -206,7 +206,7 @@ export function WorkspaceSwitcher({
             </form>
           ) : null}
           {error ? (
-            <p className="px-3 py-2 text-xs leading-5 text-red-700" role="alert">
+            <p className="px-3 py-2 text-xs leading-5 text-danger" role="alert">
               {error}
             </p>
           ) : null}

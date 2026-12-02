@@ -165,7 +165,7 @@ export function CopilotPage() {
             <CardContent className="p-5">
               <form className="space-y-3" onSubmit={handleSubmit}>
                 <label
-                  className="block text-sm font-medium text-slate-900"
+                  className="block text-sm font-medium text-foreground"
                   htmlFor="copilot-question"
                 >
                   Question
@@ -179,7 +179,7 @@ export function CopilotPage() {
                   value={question}
                 />
                 <div className="flex items-center justify-between gap-3">
-                  <p className="text-xs text-slate-500">{question.length}/4000</p>
+                  <p className="text-xs text-muted-foreground">{question.length}/4000</p>
                   <Button disabled={loading || !question.trim()} type="submit">
                     <Send aria-hidden="true" className="size-4" />
                     {loading ? "Thinking..." : "Ask copilot"}
@@ -201,21 +201,21 @@ export function CopilotPage() {
                 <CardTitle>Answer</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 pt-2">
-                <p className="text-sm leading-6 whitespace-pre-wrap text-slate-700">
+                <p className="text-sm leading-6 whitespace-pre-wrap text-foreground">
                   {answer.answer}
                 </p>
                 {answer.sources.length > 0 ? (
                   <div>
-                    <h3 className="text-xs font-semibold tracking-[0.16em] text-slate-400 uppercase">
+                    <h3 className="text-xs font-semibold tracking-[0.16em] text-subtle-foreground uppercase">
                       Sources
                     </h3>
                     <ol className="mt-2 space-y-2">
                       {answer.sources.map((source, index) => (
                         <li
-                          className="rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-600"
+                          className="rounded-lg bg-surface-muted p-3 text-xs leading-5 text-muted-foreground"
                           key={`${index}-${source}`}
                         >
-                          <span className="font-semibold text-slate-700">[{index + 1}]</span>{" "}
+                          <span className="font-semibold text-foreground">[{index + 1}]</span>{" "}
                           {source}
                         </li>
                       ))}
@@ -226,7 +226,7 @@ export function CopilotPage() {
             </Card>
           ) : loading ? (
             <Card>
-              <CardContent className="p-5 text-sm text-slate-600">
+              <CardContent className="p-5 text-sm text-muted-foreground">
                 Thinking about your question...
               </CardContent>
             </Card>
@@ -246,7 +246,7 @@ export function CopilotPage() {
           <CardContent className="space-y-2 pt-2">
             {SUGGESTIONS.map((suggestion) => (
               <button
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-left text-sm text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-50"
+                className="w-full rounded-lg border border-border px-3 py-2 text-left text-sm text-foreground transition-colors hover:border-border hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-50"
                 disabled={loading}
                 key={suggestion}
                 onClick={() => {
@@ -298,7 +298,7 @@ export function CopilotPage() {
         <CardContent className="pt-2">
           <form className="space-y-3" onSubmit={handleIngest}>
             <div>
-              <label className="block text-sm font-medium text-slate-900" htmlFor="copilot-source">
+              <label className="block text-sm font-medium text-foreground" htmlFor="copilot-source">
                 Source
               </label>
               <Input
@@ -311,7 +311,7 @@ export function CopilotPage() {
             </div>
             <div>
               <label
-                className="block text-sm font-medium text-slate-900"
+                className="block text-sm font-medium text-foreground"
                 htmlFor="copilot-knowledge"
               >
                 Content
@@ -327,7 +327,7 @@ export function CopilotPage() {
               />
             </div>
             <div className="flex items-center justify-between gap-3">
-              <p className="text-xs text-slate-500">{knowledgeText.length}/50000</p>
+              <p className="text-xs text-muted-foreground">{knowledgeText.length}/50000</p>
               <Button
                 disabled={ingesting || knowledgeText.trim().length < 10 || !knowledgeSource.trim()}
                 type="submit"

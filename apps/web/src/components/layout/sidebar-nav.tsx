@@ -32,10 +32,10 @@ export function SidebarNav({
   const navigationProps = onNavigate ? { onClick: onNavigate } : {};
 
   return (
-    <div className="flex h-full flex-col bg-white">
+    <div className="flex h-full flex-col bg-surface">
       <div
         className={cn(
-          "flex h-16 shrink-0 items-center border-b border-slate-200",
+          "flex h-16 shrink-0 items-center border-b border-border",
           collapsed ? "gap-1 px-2" : "justify-between px-4",
         )}
       >
@@ -45,7 +45,7 @@ export function SidebarNav({
         {onToggle ? (
           <button
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="flex size-10 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
             onClick={onToggle}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             type="button"
@@ -71,12 +71,12 @@ export function SidebarNav({
         {navigation.map((group, groupIndex) => (
           <div key={group.label}>
             {groupIndex > 0 && collapsed ? (
-              <div className="mx-2 my-2 border-t border-slate-200" />
+              <div className="mx-2 my-2 border-t border-border" />
             ) : null}
             <p
               className={cn(
                 "px-2 pt-4 pb-1 text-[10px] font-semibold tracking-[0.16em] uppercase",
-                collapsed ? "sr-only" : "text-slate-400",
+                collapsed ? "sr-only" : "text-subtle-foreground",
               )}
             >
               {group.label}
@@ -88,17 +88,23 @@ export function SidebarNav({
                   (pathname === item.href || pathname.startsWith(`${item.href}/`));
                 const Icon = item.icon;
                 const itemClassName = cn(
-                  "flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium",
+                  "relative flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
                   collapsed && "justify-center px-0",
                   active
-                    ? "bg-brand-50 text-brand-800"
+                    ? "bg-brand-soft font-semibold text-primary"
                     : item.available
-                      ? "text-slate-700 hover:bg-slate-100"
-                      : "text-slate-500",
+                      ? "text-foreground hover:bg-surface-muted"
+                      : "text-subtle-foreground",
                 );
 
                 const content = (
                   <>
+                    {active && !collapsed ? (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-1/2 left-0 h-5 w-1 -translate-y-1/2 rounded-r-full bg-primary"
+                      />
+                    ) : null}
                     <Icon aria-hidden="true" className="size-4 shrink-0" />
                     {collapsed ? (
                       <span className="sr-only">{item.label}</span>

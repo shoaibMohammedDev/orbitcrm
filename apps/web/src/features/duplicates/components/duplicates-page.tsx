@@ -55,14 +55,15 @@ export function DuplicatesPage({ canManage }: { canManage: boolean }) {
     setSelected(candidate);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/${entityType}s`, { credentials: "include" });
+      const segment = entityType === "company" ? "companies" : `${entityType}s`;
+      const response = await fetch(`${API_BASE_URL}/${segment}?page=1&pageSize=100`, {
+        credentials: "include",
+      });
       if (!response.ok) throw new Error("load failed");
-      const records = (await response.json()) as {
-        id: string;
-        name?: string;
-        email?: string;
-        title?: string;
-      }[];
+      const body = (await response.json()) as
+        | { id: string; name?: string; email?: string; title?: string }[]
+        | { items?: { id: string; name?: string; email?: string; title?: string }[] };
+      const records = Array.isArray(body) ? body : (body.items ?? []);
       const available = records
         .filter((record) => record.id !== candidate.recordId)
         .map((record) => ({
@@ -151,8 +152,8 @@ export function DuplicatesPage({ canManage }: { canManage: boolean }) {
             <Card key={item.recordId}>
               <CardContent className="flex items-center justify-between gap-4 p-5">
                 <div>
-                  <p className="text-sm font-semibold text-slate-900">{item.summary}</p>
-                  <p className="mt-1 text-xs text-slate-500">Matched on {item.matchedOn}</p>
+                  <p className="text-sm font-semibold text-foreground">{item.summary}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Matched on {item.matchedOn}</p>
                 </div>
                 {canManage ? (
                   <Button onClick={() => review(item)} variant="secondary">
@@ -169,7 +170,7 @@ export function DuplicatesPage({ canManage }: { canManage: boolean }) {
         <Card className="mt-6 border-amber-300">
           <CardContent className="space-y-4 p-5">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">Merge duplicate</h2>
+              <h2 className="text-base font-semibold text-foreground">Merge duplicate</h2>
               <Alert className="mt-3" variant="warning">
                 The secondary record (&ldquo;{selected.summary}&rdquo;) will be permanently deleted.
                 Its details are stored in the audit snapshot. This action cannot be undone.

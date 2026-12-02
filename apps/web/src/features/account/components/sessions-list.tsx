@@ -139,16 +139,16 @@ export function SessionsList() {
               <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <p className="text-sm font-semibold text-slate-900">
+                    <p className="text-sm font-semibold text-foreground">
                       {session.userAgent ?? "Unknown device"}
                     </p>
                     {session.current ? <Badge variant="success">This session</Badge> : null}
                   </div>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     {session.ipAddress ?? "Unknown address"} · Started{" "}
                     {formatDate(session.createdAt)}
                   </p>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <p className="mt-0.5 text-xs text-muted-foreground">
                     Last used {formatDate(session.lastUsedAt)} · Expires{" "}
                     {formatDate(session.expiresAt)}
                   </p>

@@ -5,7 +5,7 @@ export default function Loading() {
     <div aria-busy="true" className="mt-6 space-y-6" role="status">
       <div className="flex items-center gap-3">
         <Spinner />
-        <span className="text-sm text-slate-600">Loading workspace…</span>
+        <span className="text-sm text-muted-foreground">Loading workspace…</span>
       </div>
       <Card>
         <CardContent className="space-y-4 p-5">

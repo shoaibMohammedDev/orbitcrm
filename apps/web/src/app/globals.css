@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @source "../../../../packages/ui/src";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-brand-50: #eff6ff;
   --color-brand-100: #dbeafe;
@@ -13,11 +15,97 @@
   --color-brand-800: #1e40af;
   --color-brand-900: #1e3a8a;
   --color-brand-950: #172554;
+
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
   --radius-card: 1rem;
 }
 
+/* Semantic surface/text tokens. Components should use these instead of raw slate/white. */
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-brand-soft: var(--brand-soft);
+  --color-overlay: var(--overlay);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-ring: var(--ring);
+  --shadow-card: var(--card-shadow);
+  --shadow-card-hover: var(--card-shadow-hover);
+  --shadow-popover: var(--popover-shadow);
+}
+
 :root {
+  --background: #f8fafc;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9;
+  --border: #e2e8f0;
+  --foreground: #0f172a;
+  --muted-foreground: #475569;
+  --subtle-foreground: #64748b;
+  --primary: #1d4ed8;
+  --primary-foreground: #ffffff;
+  --primary-hover: #1e40af;
+  --brand-soft: #eff6ff;
+  --overlay: rgb(15 23 42 / 0.5);
+  --card-shadow: 0 1px 2px 0 rgb(15 23 42 / 0.05), 0 1px 3px 0 rgb(15 23 42 / 0.08);
+  --card-shadow-hover: 0 6px 16px -4px rgb(15 23 42 / 0.12), 0 2px 6px -2px rgb(15 23 42 / 0.08);
+  --popover-shadow: 0 12px 32px -8px rgb(15 23 42 / 0.25);
+  --success: #047857;
+  --success-soft: #ecfdf5;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+  --danger: #b91c1c;
+  --danger-soft: #fef2f2;
+  --info: #0369a1;
+  --info-soft: #f0f9ff;
+  --ring: #2563eb;
   color-scheme: light;
+}
+
+.dark {
+  --background: #020617;
+  --surface: #0f172a;
+  --surface-muted: #1e293b;
+  --border: #334155;
+  --foreground: #f8fafc;
+  --muted-foreground: #cbd5e1;
+  --subtle-foreground: #94a3b8;
+  --primary: #60a5fa;
+  --primary-foreground: #0b1220;
+  --primary-hover: #93c5fd;
+  --brand-soft: #172554;
+  --overlay: rgb(2 6 23 / 0.72);
+  --card-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.4), 0 1px 3px 0 rgb(0 0 0 / 0.3);
+  --card-shadow-hover: 0 8px 20px -6px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.4);
+  --popover-shadow: 0 14px 36px -8px rgb(0 0 0 / 0.65);
+  --success: #34d399;
+  --success-soft: #052e21;
+  --warning: #fbbf24;
+  --warning-soft: #2a1c05;
+  --danger: #f87171;
+  --danger-soft: #2b0b0b;
+  --info: #38bdf8;
+  --info-soft: #06283a;
+  --ring: #93c5fd;
+  color-scheme: dark;
 }
 
 html {
@@ -31,18 +119,27 @@ html {
 }
 
 body {
-  background-color: #ffffff;
-  color: #0f172a;
+  background-color: var(--background);
+  color: var(--foreground);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-brand-600);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
+dialog::backdrop {
+  background: rgb(2 6 23 / 0.55);
+}
+
 ::selection {
-  background-color: #dbeafe;
+  background-color: var(--color-brand-200);
   color: #0f172a;
+}
+
+.dark ::selection {
+  background-color: var(--color-brand-800);
+  color: #f8fafc;
 }

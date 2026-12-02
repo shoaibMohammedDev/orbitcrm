@@ -64,23 +64,23 @@ export default function ProductPage() {
         <div className="grid gap-4 md:grid-cols-3">
           {pillars.map((pillar) => (
             <Card className="h-full p-6" key={pillar.title}>
-              <h2 className="text-base font-semibold text-slate-900">{pillar.title}</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-600">{pillar.description}</p>
+              <h2 className="text-base font-semibold text-foreground">{pillar.title}</h2>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">{pillar.description}</p>
             </Card>
           ))}
         </div>
       </section>
 
-      <section className="border-y border-slate-200 bg-slate-50">
+      <section className="border-y border-border bg-surface-muted">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-2 lg:px-8">
           <div>
-            <p className="text-xs font-semibold tracking-[0.2em] text-brand-700 uppercase">
+            <p className="text-xs font-semibold tracking-[0.2em] text-primary uppercase">
               Who it serves
             </p>
-            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
               Built for teams that have outgrown informal systems
             </h2>
-            <p className="mt-3 text-sm leading-6 text-slate-600 sm:text-base">
+            <p className="mt-3 text-sm leading-6 text-muted-foreground sm:text-base">
               OrbitCRM is built for {product.audience}. When customer knowledge is spread across
               inboxes, spreadsheets, and chat, the team spends more time reconstructing context than
               acting on it.
@@ -88,7 +88,7 @@ export default function ProductPage() {
             <ul className="mt-6 space-y-3">
               {audience.map((item) => (
                 <li
-                  className="flex items-start gap-2.5 text-sm leading-6 text-slate-700"
+                  className="flex items-start gap-2.5 text-sm leading-6 text-foreground"
                   key={item}
                 >
                   <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand-600" />
@@ -98,8 +98,8 @@ export default function ProductPage() {
             </ul>
           </div>
           <Card className="p-6">
-            <h2 className="text-base font-semibold text-slate-900">Available in a workspace</h2>
-            <ul className="mt-4 grid gap-2.5 text-sm text-slate-700">
+            <h2 className="text-base font-semibold text-foreground">Available in a workspace</h2>
+            <ul className="mt-4 grid gap-2.5 text-sm text-foreground">
               {availableCapabilities.map((item) => (
                 <li className="flex items-start gap-2.5" key={item}>
                   <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand-600" />
@@ -107,7 +107,7 @@ export default function ProductPage() {
                 </li>
               ))}
             </ul>
-            <p className="mt-5 border-t border-slate-100 pt-4 text-xs leading-5 text-slate-500">
+            <p className="mt-5 border-t border-border pt-4 text-xs leading-5 text-muted-foreground">
               Still in progress: {inProgressCapabilities.join(", ").toLowerCase()}.
             </p>
           </Card>

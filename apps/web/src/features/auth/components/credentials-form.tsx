@@ -186,7 +186,7 @@ export function CredentialsForm({ mode }: CredentialsFormProps) {
           />
           <button
             aria-label={showPassword ? "Hide password" : "Show password"}
-            className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-slate-500 hover:text-slate-700"
+            className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground"
             onClick={() => setShowPassword((visible) => !visible)}
             type="button"
           >

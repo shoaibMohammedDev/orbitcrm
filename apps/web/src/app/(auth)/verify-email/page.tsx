@@ -22,7 +22,7 @@ export default async function VerifyEmailPage({ searchParams }: VerifyEmailPageP
 
   return (
     <>
-      <span className="flex size-11 items-center justify-center rounded-full bg-brand-50 text-brand-700">
+      <span className="flex size-11 items-center justify-center rounded-full bg-brand-soft text-primary">
         {verified === "1" ? (
           <CheckCircle2 aria-hidden="true" className="size-5" />
         ) : (
@@ -52,9 +52,9 @@ export default async function VerifyEmailPage({ searchParams }: VerifyEmailPageP
         <ResendVerificationForm initialEmail={email ?? ""} />
       </div>
 
-      <p className="mt-6 text-center text-sm text-slate-600">
+      <p className="mt-6 text-center text-sm text-muted-foreground">
         <Link
-          className="font-medium text-brand-700 underline-offset-4 hover:underline"
+          className="font-medium text-primary underline-offset-4 hover:underline"
           href={verified === "1" ? "/dashboard" : "/login"}
         >
           {verified === "1" ? "Go to your workspace" : "Sign in"}

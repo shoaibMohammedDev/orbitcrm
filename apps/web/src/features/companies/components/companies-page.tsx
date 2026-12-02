@@ -84,14 +84,7 @@ export function CompaniesPage({
     }
   }
 
-  const term = list.q.trim().toLowerCase();
-  const visible = list.items.filter(
-    (company) =>
-      !term ||
-      company.name.toLowerCase().includes(term) ||
-      (company.domain ?? "").toLowerCase().includes(term) ||
-      (company.phone ?? "").toLowerCase().includes(term),
-  );
+  const hasSearch = Boolean(list.q.trim());
 
   return (
     <>
@@ -177,19 +170,21 @@ export function CompaniesPage({
       <div className="mt-6">
         {list.loading ? (
           <Skeleton className="h-48 rounded-xl" />
-        ) : visible.length === 0 ? (
+        ) : list.items.length === 0 ? (
           <EmptyState
             action={
-              canManage && !term ? (
+              canManage && !hasSearch ? (
                 <Button onClick={() => document.getElementById("company-name")?.focus()}>
                   Create your first company
                 </Button>
               ) : undefined
             }
             description={
-              term ? "No companies match your search." : "Add your first company to get started."
+              hasSearch
+                ? "No companies match your search."
+                : "Add your first company to get started."
             }
-            title={term ? "No matching companies" : "No companies"}
+            title={hasSearch ? "No matching companies" : "No companies"}
           />
         ) : (
           <>
@@ -203,11 +198,11 @@ export function CompaniesPage({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {visible.map((company) => (
+                  {list.items.map((company) => (
                     <TableRow key={company.id}>
                       <TableCell>
                         <Link
-                          className="font-medium text-brand-700 hover:underline"
+                          className="font-medium text-primary hover:underline"
                           href={`/companies/${company.id}`}
                         >
                           {company.name}

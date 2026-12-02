@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { AuthUser, NotificationDto } from "@orbitcrm/contracts";
 import { Badge, Breadcrumb, Button } from "@orbitcrm/ui";
 
+import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { SearchBox } from "@/features/search/components/search-box";
 import { API_BASE_URL } from "@/lib/api-base-url";
 import { buildBreadcrumbs } from "@/lib/navigation";
@@ -55,7 +56,7 @@ export function Topbar({ onOpenMobileNav, onOpenSearch, user }: TopbarProps) {
   }, [loadUnreadCount]);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur">
       <div className="flex h-16 items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
         <Button
           aria-label="Open navigation"
@@ -82,7 +83,7 @@ export function Topbar({ onOpenMobileNav, onOpenSearch, user }: TopbarProps) {
           variant="secondary"
         >
           <Search aria-hidden="true" className="size-4" />
-          <span className="text-xs text-slate-500">⌘K</span>
+          <span className="text-xs text-muted-foreground">⌘K</span>
         </Button>
 
         <Button
@@ -96,9 +97,11 @@ export function Topbar({ onOpenMobileNav, onOpenSearch, user }: TopbarProps) {
           <Search aria-hidden="true" className="size-5" />
         </Button>
 
+        <ThemeToggle />
+
         <Link
           aria-label="Notifications"
-          className="relative flex size-10 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+          className="relative flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
           href="/notifications"
         >
           <Bell aria-hidden="true" className="size-5" />
@@ -116,7 +119,7 @@ export function Topbar({ onOpenMobileNav, onOpenSearch, user }: TopbarProps) {
       </div>
 
       {mobileSearchOpen ? (
-        <div className="border-t border-slate-200 px-4 py-3 sm:px-6 md:hidden">
+        <div className="border-t border-border px-4 py-3 sm:px-6 md:hidden">
           <SearchBox autoFocus />
         </div>
       ) : null}

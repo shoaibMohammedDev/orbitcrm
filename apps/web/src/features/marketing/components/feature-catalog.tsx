@@ -13,16 +13,16 @@ export function FeatureCatalog() {
           key={category.title}
         >
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-slate-900">{category.title}</h2>
+            <h2 className="text-base font-semibold text-foreground">{category.title}</h2>
             <Badge variant={category.status === "Available" ? "success" : "warning"}>
               {category.status}
             </Badge>
           </div>
-          <p className="mt-2 text-sm leading-6 text-slate-600">{category.summary}</p>
-          <ul className="mt-4 grid gap-2 text-sm text-slate-700 sm:grid-cols-2">
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">{category.summary}</p>
+          <ul className="mt-4 grid gap-2 text-sm text-foreground sm:grid-cols-2">
             {category.items.map((item) => (
               <li className="flex items-start gap-2" key={item}>
-                <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand-600" />
+                <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
                 <span>{item}</span>
               </li>
             ))}

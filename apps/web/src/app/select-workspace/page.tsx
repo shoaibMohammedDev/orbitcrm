@@ -19,22 +19,22 @@ export default async function SelectWorkspacePage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
+    <div className="flex min-h-screen flex-col bg-surface-muted">
+      <header className="border-b border-border bg-surface">
         <div className="mx-auto flex h-16 max-w-3xl items-center justify-between px-4 sm:px-6">
           <Link className="rounded-md" href="/">
             <Logo />
           </Link>
-          <span className="truncate text-sm text-slate-500">{session.user.email}</span>
+          <span className="truncate text-sm text-muted-foreground">{session.user.email}</span>
         </div>
       </header>
 
       <main className="flex flex-1 items-center justify-center px-4 py-12">
         <div className="w-full max-w-lg">
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             Choose a workspace
           </h1>
-          <p className="mt-2 text-sm leading-6 text-slate-600">
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
             Your account belongs to more than one workspace. Pick the one you want to use for this
             session. You can switch again from the workspace menu.
           </p>

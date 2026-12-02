@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { ToastProvider } from "@orbitcrm/ui";
+
 import { QueryProvider } from "@/providers/query-provider";
+import { ThemeProvider, ThemeScript } from "@/providers/theme-provider";
 
 import "./globals.css";
 
@@ -39,9 +42,14 @@ type RootLayoutProps = Readonly<{
 
 export default function RootLayout({ children }: RootLayoutProps) {
   return (
-    <html lang="en">
-      <body className="bg-white font-sans text-slate-900 antialiased">
-        <QueryProvider>{children}</QueryProvider>
+    <html lang="en" suppressHydrationWarning>
+      <body className="bg-background font-sans text-foreground antialiased">
+        <ThemeScript />
+        <ThemeProvider>
+          <ToastProvider>
+            <QueryProvider>{children}</QueryProvider>
+          </ToastProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

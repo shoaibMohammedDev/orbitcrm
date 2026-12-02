@@ -94,8 +94,8 @@ export function MfaSettings() {
   return (
     <Card className="mt-6 max-w-lg">
       <CardContent className="p-5">
-        <h2 className="text-base font-semibold text-slate-900">Two-factor authentication</h2>
-        <p className="mt-1 text-sm text-slate-600">
+        <h2 className="text-base font-semibold text-foreground">Two-factor authentication</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
           {enabled
             ? "Your account is protected with an authenticator app."
             : "Add an authenticator app for a second sign-in factor."}

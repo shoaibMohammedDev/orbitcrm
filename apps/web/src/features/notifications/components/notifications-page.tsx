@@ -13,13 +13,15 @@ import {
   EmptyState,
   PageHeader,
   Skeleton,
+  useToast,
 } from "@orbitcrm/ui";
 
 import { recordHref } from "@/features/crm/lib/record-links";
 import { API_BASE_URL } from "@/lib/api-base-url";
 import { normalizePaginated } from "@/lib/pagination";
 
-export function NotificationsPage() {
+export function NotificationsPage({ canManage }: { canManage: boolean }) {
+  const { toast } = useToast();
   const [items, setItems] = useState<NotificationDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -54,21 +56,34 @@ export function NotificationsPage() {
       window.dispatchEvent(new Event("orbitcrm:notifications-changed"));
     } else {
       setError("Could not mark the notification as read.");
+      toast("Could not mark the notification as read.", "error");
     }
   }
 
-  function markAllRead() {
+  async function markAllRead() {
+    const response = await fetch(`${API_BASE_URL}/notifications/read-all`, {
+      credentials: "include",
+      method: "PATCH",
+    });
+
+    if (!response.ok) {
+      setError("Could not mark all notifications as read.");
+      toast("Could not mark all notifications as read.", "error");
+      return;
+    }
+
     const readAt = new Date().toISOString();
     setItems((current) => current.map((item) => ({ ...item, readAt: item.readAt ?? readAt })));
     window.dispatchEvent(new Event("orbitcrm:notifications-changed"));
+    toast("All notifications marked as read.", "success");
   }
 
   return (
     <>
       <PageHeader
         actions={
-          unreadCount > 0 ? (
-            <Button onClick={markAllRead} variant="secondary">
+          canManage && unreadCount > 0 ? (
+            <Button onClick={() => void markAllRead()} variant="secondary">
               Mark all read
             </Button>
           ) : undefined
@@ -98,26 +113,28 @@ export function NotificationsPage() {
                     <div className="flex items-center gap-2">
                       {href ? (
                         <Link
-                          className="text-sm font-semibold text-slate-900 hover:text-brand-700 hover:underline"
+                          className="text-sm font-semibold text-foreground hover:text-primary hover:underline"
                           href={href}
                         >
                           {item.title}
                         </Link>
                       ) : (
-                        <p className="text-sm font-semibold text-slate-900">{item.title}</p>
+                        <p className="text-sm font-semibold text-foreground">{item.title}</p>
                       )}
                       {item.readAt ? null : <Badge variant="brand">New</Badge>}
                     </div>
-                    {item.body ? <p className="mt-1 text-sm text-slate-600">{item.body}</p> : null}
-                    <p className="mt-1 text-xs text-slate-500">
+                    {item.body ? (
+                      <p className="mt-1 text-sm text-muted-foreground">{item.body}</p>
+                    ) : null}
+                    <p className="mt-1 text-xs text-muted-foreground">
                       {new Date(item.createdAt).toLocaleString()}
                     </p>
                   </div>
-                  {item.readAt ? null : (
+                  {canManage && !item.readAt ? (
                     <Button onClick={() => void markRead(item.id)} variant="secondary">
                       Mark read
                     </Button>
-                  )}
+                  ) : null}
                 </CardContent>
               </Card>
             );

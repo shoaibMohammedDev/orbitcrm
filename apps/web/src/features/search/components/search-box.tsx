@@ -82,11 +82,14 @@ export function SearchBox({ autoFocus = false }: { autoFocus?: boolean }) {
     <div className="relative w-full" ref={containerRef}>
       <Search
         aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
+        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-subtle-foreground"
       />
       <input
+        aria-autocomplete="list"
+        aria-controls="crm-search-results"
+        aria-expanded={open && query.trim().length >= 2}
         aria-label="Search CRM records"
-        className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none"
+        className="h-9 w-full rounded-lg border border-border bg-surface-muted pr-3 pl-9 text-sm text-foreground placeholder:text-subtle-foreground focus:border-primary focus:outline-none"
         onChange={(event) => setQuery(event.target.value)}
         onFocus={() => {
           if (results) {
@@ -97,10 +100,23 @@ export function SearchBox({ autoFocus = false }: { autoFocus?: boolean }) {
           if (event.key === "Escape") {
             setOpen(false);
             event.currentTarget.blur();
+            return;
+          }
+
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            const container = event.currentTarget.parentElement;
+            const options = Array.from(
+              container?.querySelectorAll<HTMLElement>('[role="option"]') ?? [],
+            );
+            if (options.length > 0) {
+              options[0]?.focus();
+            }
           }
         }}
         placeholder="Search leads, companies, deals…"
         ref={inputRef}
+        role="combobox"
         type="search"
         value={query}
       />
@@ -108,7 +124,8 @@ export function SearchBox({ autoFocus = false }: { autoFocus?: boolean }) {
       {open && query.trim().length >= 2 ? (
         <div
           aria-label="Search results"
-          className="absolute top-full right-0 left-0 z-50 mt-2 max-h-96 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"
+          className="absolute top-full right-0 left-0 z-50 mt-2 max-h-96 overflow-y-auto rounded-xl border border-border bg-surface p-1.5 shadow-lg"
+          id="crm-search-results"
           role="listbox"
         >
           {searching && !results ? (
@@ -136,26 +153,35 @@ export function SearchBox({ autoFocus = false }: { autoFocus?: boolean }) {
               return (
                 <div key={`${result.entityType}-${result.id}`}>
                   {section ? (
-                    <p className="px-2 pt-2 pb-1 text-[10px] font-semibold tracking-wide text-slate-400 uppercase">
+                    <p className="px-2 pt-2 pb-1 text-[10px] font-semibold tracking-wide text-subtle-foreground uppercase">
                       {section}s
                     </p>
                   ) : null}
                   <Link
-                    className="block rounded-lg px-2 py-2 hover:bg-slate-50"
-                    href={`/${path}?q=${encodeURIComponent(query.trim())}`}
+                    className="block rounded-lg px-2 py-2 hover:bg-surface-muted focus:bg-surface-muted"
+                    href={`/${path}/${result.id}`}
                     onClick={() => setOpen(false)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape") {
+                        setOpen(false);
+                        inputRef.current?.focus();
+                      }
+                    }}
                     role="option"
+                    tabIndex={-1}
                   >
-                    <span className="block truncate text-sm font-medium text-slate-900">
+                    <span className="block truncate text-sm font-medium text-foreground">
                       {result.title}
                     </span>
-                    <span className="block truncate text-xs text-slate-500">{result.subtitle}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {result.subtitle}
+                    </span>
                   </Link>
                 </div>
               );
             })
           ) : (
-            <p className="px-2 py-3 text-sm text-slate-500">No matching records.</p>
+            <p className="px-2 py-3 text-sm text-muted-foreground">No matching records.</p>
           )}
         </div>
       ) : null}

@@ -94,7 +94,7 @@ export function PrivacySettings() {
           {busy === "export" ? "Preparing…" : "Download my data"}
         </Button>
 
-        <form className="mt-6 space-y-3 border-t border-slate-100 pt-5" onSubmit={deleteAccount}>
+        <form className="mt-6 space-y-3 border-t border-border pt-5" onSubmit={deleteAccount}>
           <FormField
             hint="Leave blank if you signed up with Google."
             htmlFor="delete-password"
@@ -108,7 +108,7 @@ export function PrivacySettings() {
               value={password}
             />
           </FormField>
-          <label className="flex items-center gap-2 text-sm text-slate-700">
+          <label className="flex items-center gap-2 text-sm text-foreground">
             <input
               checked={confirmed}
               className="size-4"

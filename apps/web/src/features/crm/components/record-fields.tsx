@@ -29,10 +29,10 @@ export function RecordFields({
         <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
           {fields.map((field) => (
             <div key={field.label}>
-              <dt className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+              <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                 {field.label}
               </dt>
-              <dd className="mt-1 text-sm text-slate-900">{field.value || "—"}</dd>
+              <dd className="mt-1 text-sm text-foreground">{field.value || "—"}</dd>
             </div>
           ))}
         </dl>
@@ -55,13 +55,13 @@ export function RelatedRecords({
       </CardHeader>
       <CardContent>
         {links.length === 0 ? (
-          <p className="text-sm text-slate-500">No linked records yet.</p>
+          <p className="text-sm text-muted-foreground">No linked records yet.</p>
         ) : (
           <ul className="flex flex-wrap gap-2">
             {links.map((link) => (
               <li key={`${link.href}-${link.label}`}>
                 <Link
-                  className="inline-flex rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-brand-700 hover:bg-slate-50 hover:underline"
+                  className="inline-flex rounded-lg border border-border px-3 py-1.5 text-sm text-primary hover:bg-surface-muted hover:underline"
                   href={link.href}
                 >
                   {link.label}

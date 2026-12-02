@@ -40,7 +40,7 @@ export function FormField({
       <Label htmlFor={htmlFor}>
         {label}
         {required ? (
-          <span aria-hidden="true" className="ml-0.5 text-red-600">
+          <span aria-hidden="true" className="ml-0.5 text-danger">
             *
           </span>
         ) : null}
@@ -48,12 +48,12 @@ export function FormField({
       </Label>
       {field}
       {hint && !error ? (
-        <p className="text-xs leading-5 text-slate-500" id={hintId}>
+        <p className="text-xs leading-5 text-muted-foreground" id={hintId}>
           {hint}
         </p>
       ) : null}
       {error ? (
-        <p className="text-xs leading-5 font-medium text-red-600" id={errorId} role="alert">
+        <p className="text-xs leading-5 font-medium text-danger" id={errorId} role="alert">
           {error}
         </p>
       ) : null}

@@ -67,6 +67,20 @@ export function usePaginatedList<T>(path: string, options: UsePaginatedListOptio
     syncListParams({ page, pageSize, q: term, sort, status });
   }, [page, pageSize, sort, status, term]);
 
+  // Browser back/forward restores the URL, but replaceState does not update React state for us.
+  useEffect(() => {
+    function onPopState() {
+      const params = new URLSearchParams(window.location.search);
+      setPage(Number(params.get("page") ?? "1") || 1);
+      setQ(params.get("q") ?? "");
+      setSort(params.get("sort") ?? "");
+      setStatus(params.get("status") ?? "");
+    }
+
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
   return {
     data,
     error,
@@ -75,6 +89,7 @@ export function usePaginatedList<T>(path: string, options: UsePaginatedListOptio
     page,
     q,
     refresh: () => setRevision((value) => value + 1),
+    retry: () => setRevision((value) => value + 1),
     setPage,
     setQ,
     setSort,

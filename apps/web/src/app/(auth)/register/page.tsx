@@ -29,12 +29,9 @@ export default async function RegisterPage({ searchParams }: RegisterPageProps) 
 
       <CredentialsForm mode="register" />
 
-      <p className="mt-6 border-t border-slate-100 pt-5 text-sm text-slate-600">
+      <p className="mt-6 border-t border-border pt-5 text-sm text-muted-foreground">
         Already have an account?{" "}
-        <Link
-          className="font-medium text-brand-700 underline-offset-4 hover:underline"
-          href="/login"
-        >
+        <Link className="font-medium text-primary underline-offset-4 hover:underline" href="/login">
           Sign in
         </Link>
       </p>

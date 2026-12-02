@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { buttonVariants } from "@orbitcrm/ui";
 
 import { Logo } from "@/components/shared/logo";
+import { ThemeToggle } from "@/components/shared/theme-toggle";
 
 const links = [
   { href: "/product", label: "Product" },
@@ -37,7 +38,7 @@ export function SiteHeader() {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-border bg-surface/80 backdrop-blur">
       <nav
         aria-label="Primary"
         className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8"
@@ -50,7 +51,7 @@ export function SiteHeader() {
           {links.map((link) => (
             <li key={link.href}>
               <Link
-                className="rounded-sm text-sm font-medium text-slate-600 transition-colors hover:text-slate-900"
+                className="rounded-sm text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
                 href={link.href}
               >
                 {link.label}
@@ -60,8 +61,9 @@ export function SiteHeader() {
         </ul>
 
         <div className="hidden items-center gap-2 md:flex">
+          <ThemeToggle />
           <Link
-            className="rounded-md px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:text-slate-900"
+            className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
             href="/login"
           >
             Sign in
@@ -71,12 +73,13 @@ export function SiteHeader() {
           </Link>
         </div>
 
-        <div className="relative md:hidden" ref={containerRef}>
+        <div className="relative flex items-center gap-1 md:hidden" ref={containerRef}>
+          <ThemeToggle />
           <button
             aria-controls="mobile-navigation"
             aria-expanded={open}
             aria-label={open ? "Close navigation menu" : "Open navigation menu"}
-            className="flex size-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700"
+            className="flex size-10 items-center justify-center rounded-lg border border-border text-foreground"
             onClick={() => setOpen((value) => !value)}
             ref={buttonRef}
             type="button"
@@ -89,14 +92,14 @@ export function SiteHeader() {
           </button>
           {open ? (
             <div
-              className="absolute top-12 right-0 w-60 rounded-xl border border-slate-200 bg-white p-3 shadow-lg"
+              className="absolute top-12 right-0 w-60 rounded-xl border border-border bg-surface p-3 shadow-popover"
               id="mobile-navigation"
             >
               <ul className="space-y-1">
                 {links.map((link) => (
                   <li key={link.href}>
                     <Link
-                      className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                      className="block rounded-lg px-3 py-2 text-sm font-medium text-foreground hover:bg-surface-muted"
                       href={link.href}
                       onClick={() => setOpen(false)}
                     >
@@ -105,7 +108,7 @@ export function SiteHeader() {
                   </li>
                 ))}
               </ul>
-              <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3">
+              <div className="mt-3 grid gap-2 border-t border-border pt-3">
                 <Link className={buttonVariants({ variant: "secondary" })} href="/login">
                   Sign in
                 </Link>

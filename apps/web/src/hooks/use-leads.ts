@@ -11,6 +11,8 @@ import {
 } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 
+import { useToast } from "@orbitcrm/ui";
+
 import { API_BASE_URL } from "@/lib/api-base-url";
 import { DEFAULT_PAGE_SIZE, fetchList, syncListParams } from "@/lib/pagination";
 
@@ -123,6 +125,7 @@ function makeOptimisticLead(input: CreateLeadInput, id: string): LeadDto {
 
 export function useLeads(options: UseLeadsOptions = {}) {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
   const pageSize = options.pageSize ?? DEFAULT_PAGE_SIZE;
 
   const [page, setPage] = useState(options.initialPage ?? 1);
@@ -177,10 +180,11 @@ export function useLeads(options: UseLeadsOptions = {}) {
 
       return { previous, tempId };
     },
-    onError: (_error, _input, context) => {
+    onError: (error, _input, context) => {
       if (context) {
         restoreLists(queryClient, context.previous);
       }
+      toast(error instanceof Error ? error.message : "Could not create the lead.", "error");
     },
     onSuccess: (created, _input, context) => {
       if (context?.tempId) {
@@ -193,6 +197,7 @@ export function useLeads(options: UseLeadsOptions = {}) {
             : current,
         );
       }
+      toast(`${created.name} was added to leads.`, "success");
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: leadsKeys.lists() });
@@ -219,10 +224,14 @@ export function useLeads(options: UseLeadsOptions = {}) {
 
       return { previous };
     },
-    onError: (_error, _variables, context) => {
+    onError: (error, _variables, context) => {
       if (context) {
         restoreLists(queryClient, context.previous);
       }
+      toast(error instanceof Error ? error.message : "Could not update the lead.", "error");
+    },
+    onSuccess: (updated) => {
+      toast(`${updated.name} is now ${updated.status.toLowerCase()}.`, "success");
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: leadsKeys.lists() });
@@ -245,6 +254,7 @@ export function useLeads(options: UseLeadsOptions = {}) {
     items: listQuery.data?.items ?? [],
     page,
     q,
+    refresh: () => void listQuery.refetch(),
     setPage,
     setQ,
     setSort,

@@ -182,23 +182,23 @@ export function ActivityTimeline({
             title="No activity yet"
           />
         ) : (
-          <ol className="divide-y divide-slate-100 border-l border-slate-200 pl-4">
+          <ol className="divide-y divide-border border-l border-border pl-4">
             {items.map((activity) => (
               <li className="relative py-3 first:pt-0 last:pb-0" key={activity.id}>
                 <span
                   aria-hidden="true"
-                  className="absolute top-4 -left-[21px] size-2.5 rounded-full bg-brand-500 ring-4 ring-white"
+                  className="absolute top-4 -left-[21px] size-2.5 rounded-full bg-primary ring-4 ring-surface"
                 />
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm font-medium text-slate-900">{activity.subject}</p>
+                  <p className="text-sm font-medium text-foreground">{activity.subject}</p>
                   <Badge variant="neutral">{activity.type.toLowerCase()}</Badge>
                 </div>
                 {activity.description ? (
-                  <p className="mt-1 text-sm whitespace-pre-wrap text-slate-600">
+                  <p className="mt-1 text-sm whitespace-pre-wrap text-muted-foreground">
                     {activity.description}
                   </p>
                 ) : null}
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-muted-foreground">
                   {new Date(activity.createdAt).toLocaleString()}
                 </p>
               </li>

@@ -73,7 +73,7 @@ export function PipelinePage({ canManage }: { canManage: boolean }) {
   return (
     <>
       <PageHeader
-        description="Sales processes and their ordered stages."
+        description="Read-only view of sales processes and their ordered stages."
         eyebrow="CRM"
         title="Pipeline"
       />
@@ -114,17 +114,17 @@ export function PipelinePage({ canManage }: { canManage: boolean }) {
             <Card key={pipeline.id}>
               <CardContent className="p-5">
                 <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-base font-semibold text-slate-900">{pipeline.name}</h2>
+                  <h2 className="text-base font-semibold text-foreground">{pipeline.name}</h2>
                   {pipeline.isDefault ? <Badge variant="success">Default</Badge> : null}
                 </div>
                 <ol className="mt-4 grid gap-2 sm:grid-cols-5">
                   {pipeline.stages.map((stage) => (
                     <li
-                      className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm"
+                      className="rounded-lg border border-border bg-surface-muted p-3 text-sm"
                       key={stage.id}
                     >
-                      <span className="text-xs text-slate-500">{stage.position}</span>
-                      <p className="font-medium text-slate-800">{stage.name}</p>
+                      <span className="text-xs text-muted-foreground">{stage.position}</span>
+                      <p className="font-medium text-foreground">{stage.name}</p>
                     </li>
                   ))}
                 </ol>

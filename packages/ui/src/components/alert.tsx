@@ -6,11 +6,11 @@ import { cn } from "../lib/utils";
 const alertVariants = cva("rounded-xl border px-4 py-3 text-sm leading-6", {
   variants: {
     variant: {
-      info: "border-sky-200 bg-sky-50 text-sky-900",
-      success: "border-emerald-200 bg-emerald-50 text-emerald-900",
-      warning: "border-amber-200 bg-amber-50 text-amber-900",
-      danger: "border-red-200 bg-red-50 text-red-900",
-      neutral: "border-slate-200 bg-slate-50 text-slate-700",
+      info: "border-info/30 bg-info-soft text-info",
+      success: "border-success/30 bg-success-soft text-success",
+      warning: "border-warning/30 bg-warning-soft text-warning",
+      danger: "border-danger/30 bg-danger-soft text-danger",
+      neutral: "border-border bg-surface-muted text-muted-foreground",
     },
   },
   defaultVariants: {

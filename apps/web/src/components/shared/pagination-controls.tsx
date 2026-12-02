@@ -21,7 +21,7 @@ export function PaginationControls({
 
   return (
     <nav aria-label="Pagination" className="mt-4 flex flex-wrap items-center justify-between gap-3">
-      <p className="text-sm text-slate-600">{total} records</p>
+      <p className="text-sm text-muted-foreground">{total} records</p>
       <div className="flex items-center gap-2">
         <Button
           aria-label="Previous page"
@@ -33,7 +33,7 @@ export function PaginationControls({
           <ChevronLeft aria-hidden="true" className="size-4" />
           Previous
         </Button>
-        <span aria-live="polite" className="text-sm font-medium text-slate-700">
+        <span aria-live="polite" className="text-sm font-medium text-foreground">
           Page {page} of {totalPages}
         </span>
         <Button

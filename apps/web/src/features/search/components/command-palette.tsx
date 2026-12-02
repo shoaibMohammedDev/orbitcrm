@@ -208,7 +208,7 @@ export function CommandPalette({ onClose, onOpen, open }: CommandPaletteProps) {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-start justify-center bg-slate-950/50 px-4 pt-[12vh]"
+      className="fixed inset-0 z-[100] flex items-start justify-center bg-overlay px-4 pt-[12vh]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onClose();
@@ -218,13 +218,13 @@ export function CommandPalette({ onClose, onOpen, open }: CommandPaletteProps) {
       <div
         aria-label="Command palette"
         aria-modal="true"
-        className="w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl"
+        className="w-full max-w-xl overflow-hidden rounded-2xl bg-surface shadow-2xl"
         onKeyDown={handleKeyDown}
         ref={dialogRef}
         role="dialog"
       >
-        <div className="flex items-center gap-3 border-b border-slate-200 px-4">
-          <Search aria-hidden="true" className="size-5 shrink-0 text-slate-400" />
+        <div className="flex items-center gap-3 border-b border-border px-4">
+          <Search aria-hidden="true" className="size-5 shrink-0 text-subtle-foreground" />
           <input
             aria-activedescendant={activeResult ? `palette-option-${activeIndex}` : undefined}
             aria-autocomplete="list"
@@ -232,7 +232,7 @@ export function CommandPalette({ onClose, onOpen, open }: CommandPaletteProps) {
             aria-expanded={searched}
             aria-label="Search all records"
             autoComplete="off"
-            className="h-14 w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400"
+            className="h-14 w-full bg-transparent text-sm text-foreground outline-none placeholder:text-subtle-foreground"
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search leads, companies, contacts, deals…"
             ref={inputRef}
@@ -252,16 +252,18 @@ export function CommandPalette({ onClose, onOpen, open }: CommandPaletteProps) {
         <div className="max-h-96 overflow-y-auto p-2" id="command-palette-results" role="listbox">
           {query.trim().length < 2 ? (
             <div className="px-3 py-8 text-center">
-              <p className="text-sm text-slate-600">Type at least two characters to search.</p>
-              <div className="mt-4 flex flex-wrap justify-center gap-4 text-xs text-slate-500">
+              <p className="text-sm text-muted-foreground">
+                Type at least two characters to search.
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-4 text-xs text-muted-foreground">
                 <span>
-                  <kbd className="rounded border border-slate-200 px-1.5 py-0.5">↑↓</kbd> navigate
+                  <kbd className="rounded border border-border px-1.5 py-0.5">↑↓</kbd> navigate
                 </span>
                 <span>
-                  <kbd className="rounded border border-slate-200 px-1.5 py-0.5">↵</kbd> open
+                  <kbd className="rounded border border-border px-1.5 py-0.5">↵</kbd> open
                 </span>
                 <span>
-                  <kbd className="rounded border border-slate-200 px-1.5 py-0.5">Esc</kbd> close
+                  <kbd className="rounded border border-border px-1.5 py-0.5">Esc</kbd> close
                 </span>
               </div>
             </div>
@@ -271,12 +273,14 @@ export function CommandPalette({ onClose, onOpen, open }: CommandPaletteProps) {
               <Skeleton className="h-9 w-full" />
             </div>
           ) : results.length === 0 ? (
-            <p className="px-3 py-8 text-center text-sm text-slate-500">No matching records.</p>
+            <p className="px-3 py-8 text-center text-sm text-muted-foreground">
+              No matching records.
+            </p>
           ) : (
             results.map((result, index) => (
               <div
                 aria-selected={index === activeIndex}
-                className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 ${index === activeIndex ? "bg-brand-50" : ""}`}
+                className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 ${index === activeIndex ? "bg-brand-soft" : ""}`}
                 id={`palette-option-${index}`}
                 key={`${result.entityType}-${result.id}`}
                 onClick={(event: MouseEvent<HTMLDivElement>) => {
@@ -290,22 +294,24 @@ export function CommandPalette({ onClose, onOpen, open }: CommandPaletteProps) {
                 role="option"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-slate-900">
+                  <span className="block truncate text-sm font-medium text-foreground">
                     {result.title}
                   </span>
-                  <span className="block truncate text-xs text-slate-500">{result.subtitle}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {result.subtitle}
+                  </span>
                 </span>
                 {index === activeIndex ? (
-                  <CornerDownLeft aria-hidden="true" className="size-4 shrink-0 text-brand-700" />
+                  <CornerDownLeft aria-hidden="true" className="size-4 shrink-0 text-primary" />
                 ) : null}
               </div>
             ))
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2.5 text-xs text-slate-500">
+        <div className="flex items-center justify-between border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
           <span>Search the workspace</span>
-          <Link className="hover:text-brand-700 hover:underline" href="/reports" tabIndex={-1}>
+          <Link className="hover:text-primary hover:underline" href="/reports" tabIndex={-1}>
             Reports
           </Link>
         </div>

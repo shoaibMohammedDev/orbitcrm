@@ -150,14 +150,7 @@ export function DealsPage({
 
   const companyName = (id: string | null) => companies.find((item) => item.id === id)?.name ?? "—";
   const stageName = (id: string | null) => stages.find((item) => item.id === id)?.name ?? "—";
-  const term = list.q.trim().toLowerCase();
-  const visible = list.items.filter(
-    (deal) =>
-      (!list.status || deal.status === list.status) &&
-      (!term ||
-        deal.title.toLowerCase().includes(term) ||
-        companyName(deal.companyId).toLowerCase().includes(term)),
-  );
+  const hasFilters = Boolean(list.q.trim() || list.status);
 
   return (
     <>
@@ -291,21 +284,21 @@ export function DealsPage({
       <div className="mt-6">
         {list.loading ? (
           <Skeleton className="h-48 rounded-xl" />
-        ) : visible.length === 0 ? (
+        ) : list.items.length === 0 ? (
           <EmptyState
             action={
-              canManage && !term && !list.status ? (
+              canManage && !hasFilters ? (
                 <Button onClick={() => document.getElementById("deal-title")?.focus()}>
                   Create your first deal
                 </Button>
               ) : undefined
             }
             description={
-              term || list.status
+              hasFilters
                 ? "No deals match your filters."
-                : "Add your first deal to get started."
+                : "Create your first deal to start tracking pipeline."
             }
-            title={term || list.status ? "No matching deals" : "No deals"}
+            title={hasFilters ? "No matching deals" : "No deals"}
           />
         ) : (
           <>
@@ -321,10 +314,10 @@ export function DealsPage({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {visible.map((deal) => (
+                  {list.items.map((deal) => (
                     <TableRow key={deal.id}>
                       <TableCell className="font-medium">
-                        <Link className="text-brand-700 hover:underline" href={`/deals/${deal.id}`}>
+                        <Link className="text-primary hover:underline" href={`/deals/${deal.id}`}>
                           {deal.title}
                         </Link>
                       </TableCell>

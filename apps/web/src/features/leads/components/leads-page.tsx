@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
-import { LEAD_STATUSES, type LeadStatus } from "@orbitcrm/contracts";
+import { LEAD_STATUSES, type BulkActionResult, type LeadStatus } from "@orbitcrm/contracts";
 import {
   Alert,
   Badge,
   Button,
   Card,
   CardContent,
+  Checkbox,
+  ConfirmDialog,
   EmptyState,
   FormField,
   Input,
@@ -22,10 +24,12 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  useToast,
 } from "@orbitcrm/ui";
 
 import { PaginationControls } from "@/components/shared/pagination-controls";
 import { useLeads } from "@/hooks/use-leads";
+import { API_BASE_URL } from "@/lib/api-base-url";
 import { DEFAULT_PAGE_SIZE } from "@/lib/pagination";
 
 type LeadsPageProps = {
@@ -48,6 +52,14 @@ export function LeadsPage({
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [source, setSource] = useState("");
+  const { toast } = useToast();
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [leads.page, leads.q, leads.status]);
 
   function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -74,15 +86,58 @@ export function LeadsPage({
     leads.updateLeadStatus.mutate({ id, status });
   }
 
-  const term = leads.q.trim().toLowerCase();
-  const visible = leads.items.filter(
-    (lead) =>
-      (!leads.status || lead.status === leads.status) &&
-      (!term ||
-        lead.name.toLowerCase().includes(term) ||
-        lead.email.toLowerCase().includes(term) ||
-        (lead.source ?? "").toLowerCase().includes(term)),
-  );
+  const allSelected = leads.items.length > 0 && selectedIds.size === leads.items.length;
+
+  function toggleAll() {
+    setSelectedIds(allSelected ? new Set() : new Set(leads.items.map((lead) => lead.id)));
+  }
+
+  function toggleOne(id: string) {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  async function runBulk(action: "archive" | "delete") {
+    setBulkBusy(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/leads/bulk`, {
+        body: JSON.stringify({ action, ids: Array.from(selectedIds) }),
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      });
+
+      if (!response.ok) {
+        throw new Error("Bulk action failed.");
+      }
+
+      const result = (await response.json()) as BulkActionResult;
+      const skipped = selectedIds.size - result.affected;
+      toast(
+        `${result.affected} lead(s) ${action === "delete" ? "deleted" : "archived"}${
+          skipped > 0 ? `; ${skipped} skipped` : ""
+        }.`,
+        skipped > 0 ? "info" : "success",
+      );
+      setSelectedIds(new Set());
+      leads.refresh();
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : "Bulk action failed.", "error");
+    } finally {
+      setBulkBusy(false);
+      setConfirmDelete(false);
+    }
+  }
+
+  // The API is authoritative for filtering and pagination; never re-filter the returned page.
+  const hasFilters = Boolean(leads.q.trim() || leads.status);
 
   return (
     <>
@@ -189,30 +244,58 @@ export function LeadsPage({
           <option value="updatedAt:desc">Recently updated</option>
         </Select>
         {leads.isFetching && !leads.isLoading ? (
-          <span className="self-center text-sm text-slate-500" role="status">
+          <span className="self-center text-sm text-muted-foreground" role="status">
             Refreshing…
           </span>
         ) : null}
       </div>
 
+      {canManage && selectedIds.size > 0 ? (
+        <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-4 py-2">
+          <span className="text-sm font-medium text-foreground">{selectedIds.size} selected</span>
+          <Button
+            disabled={bulkBusy}
+            onClick={() => void runBulk("archive")}
+            size="sm"
+            variant="secondary"
+          >
+            Archive
+          </Button>
+          <Button
+            disabled={bulkBusy}
+            onClick={() => setConfirmDelete(true)}
+            size="sm"
+            variant="danger"
+          >
+            Delete
+          </Button>
+          <Button
+            disabled={bulkBusy}
+            onClick={() => setSelectedIds(new Set())}
+            size="sm"
+            variant="ghost"
+          >
+            Clear
+          </Button>
+        </div>
+      ) : null}
+
       <div className="mt-6">
         {leads.isLoading ? (
           <Skeleton className="h-48 rounded-xl" />
-        ) : visible.length === 0 ? (
+        ) : leads.items.length === 0 ? (
           <EmptyState
             action={
-              canManage && !term ? (
+              canManage && !hasFilters ? (
                 <Button onClick={() => document.getElementById("lead-name")?.focus()}>
                   Create your first lead
                 </Button>
               ) : undefined
             }
             description={
-              term || leads.status
-                ? "No leads match your filters."
-                : "Add your first lead to get started."
+              hasFilters ? "No leads match your filters." : "Add your first lead to get started."
             }
-            title={term || leads.status ? "No matching leads" : "No leads"}
+            title={hasFilters ? "No matching leads" : "No leads"}
           />
         ) : (
           <>
@@ -220,6 +303,13 @@ export function LeadsPage({
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead className="w-10">
+                      <Checkbox
+                        aria-label="Select all leads on this page"
+                        checked={allSelected}
+                        onChange={toggleAll}
+                      />
+                    </TableHead>
                     <TableHead>Name</TableHead>
                     <TableHead>Email</TableHead>
                     <TableHead>Source</TableHead>
@@ -227,10 +317,17 @@ export function LeadsPage({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {visible.map((lead) => (
+                  {leads.items.map((lead) => (
                     <TableRow key={lead.id}>
+                      <TableCell>
+                        <Checkbox
+                          aria-label={`Select ${lead.name}`}
+                          checked={selectedIds.has(lead.id)}
+                          onChange={() => toggleOne(lead.id)}
+                        />
+                      </TableCell>
                       <TableCell className="font-medium">
-                        <Link className="text-brand-700 hover:underline" href={`/leads/${lead.id}`}>
+                        <Link className="text-primary hover:underline" href={`/leads/${lead.id}`}>
                           {lead.name}
                         </Link>
                       </TableCell>
@@ -272,6 +369,17 @@ export function LeadsPage({
           </>
         )}
       </div>
+
+      <ConfirmDialog
+        busy={bulkBusy}
+        confirmLabel={`Delete ${selectedIds.size} lead(s)`}
+        description="Selected leads and their activity links will be permanently deleted. This cannot be undone."
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => void runBulk("delete")}
+        open={confirmDelete}
+        title="Delete selected leads?"
+        variant="danger"
+      />
     </>
   );
 }

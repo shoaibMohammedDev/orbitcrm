@@ -5,14 +5,18 @@ import { useEffect, useState } from "react";
 import type { ReportResult } from "@orbitcrm/contracts";
 import {
   Alert,
+  Button,
   Card,
   CardContent,
+  EmptyState,
   PageHeader,
   Select,
   Skeleton,
   Table,
   TableBody,
   TableCell,
+  TableHead,
+  TableHeader,
   TableRow,
 } from "@orbitcrm/ui";
 
@@ -24,6 +28,7 @@ export function ReportsPage() {
   const [result, setResult] = useState<ReportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
     void (async () => {
@@ -42,6 +47,8 @@ export function ReportsPage() {
   useEffect(() => {
     void (async () => {
       setLoading(true);
+      setError(null);
+      setResult(null);
       try {
         const response = await fetch(`${API_BASE_URL}/reports/${selected}`, {
           credentials: "include",
@@ -54,7 +61,7 @@ export function ReportsPage() {
         setLoading(false);
       }
     })();
-  }, [selected]);
+  }, [reloadToken, selected]);
 
   return (
     <>
@@ -65,7 +72,16 @@ export function ReportsPage() {
       />
       {error ? (
         <Alert className="mt-6" role="alert" variant="danger">
-          {error}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>{error}</span>
+            <Button
+              onClick={() => setReloadToken((value) => value + 1)}
+              size="sm"
+              variant="secondary"
+            >
+              Retry
+            </Button>
+          </div>
         </Alert>
       ) : null}
       <div className="mt-6 max-w-xs">
@@ -78,13 +94,29 @@ export function ReportsPage() {
         </Select>
       </div>
       <div className="mt-6">
-        {loading || !result ? (
+        {loading ? (
           <Skeleton className="h-48 rounded-xl" />
+        ) : !result ? (
+          <EmptyState
+            action={
+              <Button onClick={() => setReloadToken((value) => value + 1)} variant="secondary">
+                Try again
+              </Button>
+            }
+            description="The report could not be loaded. Retry, or choose another report."
+            title="Report unavailable"
+          />
         ) : (
           <Card>
             <CardContent className="p-5">
-              <h2 className="text-base font-semibold text-slate-900">{result.title}</h2>
+              <h2 className="text-base font-semibold text-foreground">{result.title}</h2>
               <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Metric</TableHead>
+                    <TableHead className="text-right">Value</TableHead>
+                  </TableRow>
+                </TableHeader>
                 <TableBody>
                   {result.rows.map((row) => (
                     <TableRow key={row.label}>

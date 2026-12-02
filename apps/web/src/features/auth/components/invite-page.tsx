@@ -119,9 +119,9 @@ export function InvitePage({ params }: InvitePageProps) {
 
       {preview ? (
         <div className="mt-6 space-y-3">
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <p className="text-sm font-medium text-slate-900">{preview.workspaceName}</p>
-            <p className="mt-1 text-xs text-slate-500">Invited email: {preview.email}</p>
+          <div className="rounded-xl border border-border bg-surface p-4">
+            <p className="text-sm font-medium text-foreground">{preview.workspaceName}</p>
+            <p className="mt-1 text-xs text-muted-foreground">Invited email: {preview.email}</p>
             <div className="mt-2">
               <Badge variant="success">{preview.role}</Badge>
             </div>
@@ -131,10 +131,10 @@ export function InvitePage({ params }: InvitePageProps) {
             {accepting ? "Joining workspace…" : "Accept invitation"}
           </Button>
 
-          <p className="text-center text-sm text-slate-600">
+          <p className="text-center text-sm text-muted-foreground">
             Not the right account?{" "}
             <Link
-              className="font-medium text-brand-700 underline-offset-4 hover:underline"
+              className="font-medium text-primary underline-offset-4 hover:underline"
               href="/login"
             >
               Sign in with a different email

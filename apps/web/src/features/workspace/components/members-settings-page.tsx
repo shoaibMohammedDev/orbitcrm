@@ -18,6 +18,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  ConfirmDialog,
   Input,
   Label,
   PageHeader,
@@ -58,6 +59,11 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
   const [inviteLoading, setInviteLoading] = useState(false);
   const [lastInviteLink, setLastInviteLink] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<
+    | { kind: "invitation"; id: string; label: string }
+    | { kind: "member"; label: string; userId: string }
+    | null
+  >(null);
 
   useEffect(() => {
     void loadData();
@@ -148,11 +154,11 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
     }
   }
 
-  async function handleRemoveMember(userId: string) {
-    if (!window.confirm("Are you sure you want to remove this member from the workspace?")) {
-      return;
-    }
+  function handleRemoveMember(userId: string, label: string) {
+    setPendingAction({ kind: "member", label, userId });
+  }
 
+  async function removeMember(userId: string) {
     setError(null);
     try {
       const response = await fetch(`${API_BASE_URL}/workspaces/current/members/${userId}`, {
@@ -170,7 +176,11 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
     }
   }
 
-  async function handleCancelInvitation(invitationId: string) {
+  function handleCancelInvitation(invitationId: string, label: string) {
+    setPendingAction({ kind: "invitation", id: invitationId, label });
+  }
+
+  async function cancelInvitation(invitationId: string) {
     setError(null);
     try {
       const response = await fetch(
@@ -211,7 +221,7 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
             <p>Invitation created successfully!</p>
             <p className="text-xs">
               Share this invite link with the user:{" "}
-              <code className="rounded bg-emerald-50 px-1 py-0.5">{lastInviteLink}</code>
+              <code className="rounded bg-success-soft px-1 py-0.5">{lastInviteLink}</code>
             </p>
           </div>
         </Alert>
@@ -286,10 +296,12 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <Avatar name={displayName} size="sm" />
-                        <span className="font-medium text-slate-900">
+                        <span className="font-medium text-foreground">
                           {displayName}
                           {isSelf ? (
-                            <span className="ml-1 text-xs font-normal text-slate-400">(you)</span>
+                            <span className="ml-1 text-xs font-normal text-subtle-foreground">
+                              (you)
+                            </span>
                           ) : null}
                         </span>
                       </div>
@@ -318,14 +330,16 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
                       <TableCell>
                         {member.role !== "OWNER" ? (
                           <Button
-                            onClick={() => handleRemoveMember(member.userId)}
+                            onClick={() =>
+                              handleRemoveMember(member.userId, member.name ?? member.email)
+                            }
                             size="sm"
                             variant="danger"
                           >
                             Remove
                           </Button>
                         ) : (
-                          <span className="text-xs text-slate-400">—</span>
+                          <span className="text-xs text-subtle-foreground">—</span>
                         )}
                       </TableCell>
                     ) : null}
@@ -368,7 +382,7 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
                     <TableCell>
                       {inv.status === "PENDING" ? (
                         <Button
-                          onClick={() => handleCancelInvitation(inv.id)}
+                          onClick={() => handleCancelInvitation(inv.id, inv.email)}
                           size="sm"
                           variant="secondary"
                         >
@@ -383,6 +397,33 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
           </CardContent>
         </Card>
       ) : null}
+
+      <ConfirmDialog
+        confirmLabel={pendingAction?.kind === "member" ? "Remove member" : "Cancel invitation"}
+        description={
+          pendingAction
+            ? pendingAction.kind === "member"
+              ? `${pendingAction.label} will immediately lose access to this workspace.`
+              : `The invitation for ${pendingAction.label} will no longer be redeemable.`
+            : undefined
+        }
+        onCancel={() => setPendingAction(null)}
+        onConfirm={() => {
+          const action = pendingAction;
+          setPendingAction(null);
+          if (!action) {
+            return;
+          }
+          if (action.kind === "member") {
+            void removeMember(action.userId);
+          } else {
+            void cancelInvitation(action.id);
+          }
+        }}
+        open={pendingAction !== null}
+        title={pendingAction?.kind === "member" ? "Remove this member?" : "Cancel this invitation?"}
+        variant="danger"
+      />
     </>
   );
 }

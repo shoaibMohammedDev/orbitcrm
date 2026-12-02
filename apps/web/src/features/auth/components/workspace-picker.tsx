@@ -50,7 +50,7 @@ export function WorkspacePicker({ activeWorkspaceId, memberships }: WorkspacePic
         </Alert>
       ) : null}
 
-      <ul className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200">
+      <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
         {memberships.map((workspace) => {
           const isActive = workspace.id === activeWorkspaceId;
           const isPending = workspace.id === pendingId;
@@ -58,7 +58,7 @@ export function WorkspacePicker({ activeWorkspaceId, memberships }: WorkspacePic
           return (
             <li key={workspace.id}>
               <button
-                className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 disabled:cursor-default disabled:hover:bg-white"
+                className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-muted disabled:cursor-default disabled:hover:bg-surface"
                 disabled={isActive || pendingId !== null}
                 onClick={() => selectWorkspace(workspace.id)}
                 type="button"
@@ -67,17 +67,17 @@ export function WorkspacePicker({ activeWorkspaceId, memberships }: WorkspacePic
                   {workspace.name.trim().charAt(0).toUpperCase() || "W"}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold text-slate-900">
+                  <span className="block truncate text-sm font-semibold text-foreground">
                     {workspace.name}
                   </span>
-                  <span className="block truncate text-xs text-slate-500">
+                  <span className="block truncate text-xs text-muted-foreground">
                     {workspace.role.toLowerCase()} · {workspace.slug}
                   </span>
                 </span>
                 {isActive ? (
                   <Badge variant="success">Current</Badge>
                 ) : (
-                  <span className="text-xs font-medium text-brand-700">
+                  <span className="text-xs font-medium text-primary">
                     {isPending ? "Opening…" : "Open"}
                   </span>
                 )}

@@ -14,6 +14,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  cn,
   Skeleton,
 } from "@orbitcrm/ui";
 
@@ -32,10 +33,21 @@ type Insight = {
   value: string;
 };
 
-const toneStyles: Record<Tone, { border: string; badge: "warning" | "info" | "success" }> = {
-  warning: { border: "border-l-amber-400", badge: "warning" },
-  info: { border: "border-l-sky-400", badge: "info" },
-  success: { border: "border-l-emerald-400", badge: "success" },
+const toneStyles: Record<
+  Tone,
+  { badge: "warning" | "info" | "success"; border: string; icon: string }
+> = {
+  warning: {
+    badge: "warning",
+    border: "border-l-warning",
+    icon: "bg-warning-soft text-warning",
+  },
+  info: { badge: "info", border: "border-l-info", icon: "bg-info-soft text-info" },
+  success: {
+    badge: "success",
+    border: "border-l-success",
+    icon: "bg-success-soft text-success",
+  },
 };
 
 async function loadReport(id: string): Promise<ReportResult | null> {
@@ -150,7 +162,7 @@ export function InsightCards() {
   return (
     <section aria-labelledby="insights-heading" className="mt-6">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-semibold text-slate-900" id="insights-heading">
+        <h2 className="text-lg font-semibold text-foreground" id="insights-heading">
           Insights
         </h2>
         <Badge variant="brand">Rules-based</Badge>
@@ -173,13 +185,26 @@ export function InsightCards() {
             const styles = toneStyles[insight.tone];
 
             return (
-              <Card className={`border-l-4 ${styles.border} flex flex-col`} key={insight.title}>
+              <Card
+                className={cn(
+                  "flex flex-col border-l-4 transition-shadow duration-200 hover:shadow-card-hover motion-reduce:transition-none",
+                  styles.border,
+                )}
+                key={insight.title}
+              >
                 <CardHeader>
                   <div className="flex items-center justify-between gap-2">
                     <CardTitle className="text-sm">{insight.title}</CardTitle>
-                    <Icon aria-hidden="true" className="size-4 text-slate-400" />
+                    <span
+                      className={cn(
+                        "flex size-8 shrink-0 items-center justify-center rounded-lg",
+                        styles.icon,
+                      )}
+                    >
+                      <Icon aria-hidden="true" className="size-4" />
+                    </span>
                   </div>
-                  <p className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">
+                  <p className="mt-2 text-3xl font-semibold tracking-tight text-foreground">
                     {insight.value}
                   </p>
                   <CardDescription>{insight.detail}</CardDescription>

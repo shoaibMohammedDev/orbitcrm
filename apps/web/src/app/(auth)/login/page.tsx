@@ -31,28 +31,30 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
         <Link
-          className="font-medium text-brand-700 underline-offset-4 hover:underline"
+          className="font-medium text-primary underline-offset-4 hover:underline"
           href="/forgot-password"
         >
           Forgot your password?
         </Link>
         <Link
-          className="font-medium text-brand-700 underline-offset-4 hover:underline"
+          className="font-medium text-primary underline-offset-4 hover:underline"
           href="/verify-email"
         >
           Verify your email
         </Link>
       </div>
 
-      <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-        Portfolio demo: <span className="font-medium">demo@orbitcrm.local</span> /{" "}
-        <span className="font-medium">Demo1234!</span> — pre-populated sample workspace.
-      </p>
+      {process.env.NEXT_PUBLIC_SHOW_DEMO_CREDENTIALS === "true" ? (
+        <p className="mt-4 rounded-lg bg-surface-muted p-3 text-xs text-muted-foreground">
+          Portfolio demo: <span className="font-medium">demo@orbitcrm.local</span> /{" "}
+          <span className="font-medium">Demo1234!</span> — pre-populated sample workspace.
+        </p>
+      ) : null}
 
-      <p className="mt-6 border-t border-slate-100 pt-5 text-sm text-slate-600">
+      <p className="mt-6 border-t border-border pt-5 text-sm text-muted-foreground">
         New to OrbitCRM?{" "}
         <Link
-          className="font-medium text-brand-700 underline-offset-4 hover:underline"
+          className="font-medium text-primary underline-offset-4 hover:underline"
           href="/register"
         >
           Create an account

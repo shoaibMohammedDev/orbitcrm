@@ -94,8 +94,8 @@ export function SecurityPage({ errorCode }: SecurityPageProps) {
 
       <Card className="mt-6 max-w-lg">
         <CardContent className="p-5">
-          <h2 className="text-base font-semibold text-slate-900">Linked accounts</h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <h2 className="text-base font-semibold text-foreground">Linked accounts</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
             Link Google to use it for sign-in. The Google email must match this account.
           </p>
           <div className="mt-4 max-w-xs">

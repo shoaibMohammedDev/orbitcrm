@@ -64,7 +64,7 @@ export function CustomFieldsSettingsPage({ canManage }: { canManage: boolean }) 
   return (
     <>
       <PageHeader
-        description="Extend CRM records with your own fields."
+        description="Define custom fields. Values are available through the API; record-form editing is not yet available."
         eyebrow="Workspace"
         title="Custom fields"
       />
@@ -132,8 +132,8 @@ export function CustomFieldsSettingsPage({ canManage }: { canManage: boolean }) 
           items.map((field) => (
             <Card key={field.id}>
               <CardContent className="p-5">
-                <p className="font-semibold text-slate-900">{field.label}</p>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="font-semibold text-foreground">{field.label}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
                   {field.key} · {field.type.toLowerCase()}
                 </p>
               </CardContent>

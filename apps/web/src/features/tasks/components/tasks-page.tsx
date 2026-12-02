@@ -87,14 +87,7 @@ export function TasksPage({
     }
   }
 
-  const term = list.q.trim().toLowerCase();
-  const visible = list.items.filter(
-    (item) =>
-      (!list.status || item.status === list.status) &&
-      (!term ||
-        item.title.toLowerCase().includes(term) ||
-        (item.description ?? "").toLowerCase().includes(term)),
-  );
+  const hasFilters = Boolean(list.q.trim() || list.status);
 
   return (
     <>
@@ -186,17 +179,17 @@ export function TasksPage({
       <div className="mt-6">
         {list.loading ? (
           <Skeleton className="h-48 rounded-xl" />
-        ) : visible.length === 0 ? (
+        ) : list.items.length === 0 ? (
           <EmptyState
             action={
-              canManage && !term && !list.status ? (
+              canManage && !hasFilters ? (
                 <Button onClick={() => document.getElementById("task-title")?.focus()}>
                   Create your first task
                 </Button>
               ) : undefined
             }
-            description={term || list.status ? "No tasks match your filters." : "No tasks yet."}
-            title={term || list.status ? "No matching tasks" : "No tasks"}
+            description={hasFilters ? "No tasks match your filters." : "No tasks yet."}
+            title={hasFilters ? "No matching tasks" : "No tasks"}
           />
         ) : (
           <>
@@ -210,7 +203,7 @@ export function TasksPage({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {visible.map((item) => (
+                  {list.items.map((item) => (
                     <TableRow key={item.id}>
                       <TableCell className="font-medium">{item.title}</TableCell>
                       <TableCell>

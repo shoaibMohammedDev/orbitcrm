@@ -80,19 +80,19 @@ export function MobileNav({ activeWorkspace, memberships, onClose, open }: Mobil
 
   return (
     <div className="fixed inset-0 z-50 lg:hidden">
-      <div aria-hidden="true" className="absolute inset-0 bg-slate-900/40" onClick={onClose} />
+      <div aria-hidden="true" className="absolute inset-0 bg-overlay" onClick={onClose} />
       <div
         aria-label="Workspace navigation"
         aria-modal="true"
-        className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl"
+        className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-surface shadow-xl"
         ref={panelRef}
         role="dialog"
       >
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 py-2 pr-2 pl-4">
-          <span className="text-sm font-semibold text-slate-900">Navigation</span>
+        <div className="flex shrink-0 items-center justify-between border-b border-border py-2 pr-2 pl-4">
+          <span className="text-sm font-semibold text-foreground">Navigation</span>
           <button
             aria-label="Close navigation"
-            className="flex size-10 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+            className="flex size-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
             onClick={onClose}
             ref={closeButtonRef}
             type="button"

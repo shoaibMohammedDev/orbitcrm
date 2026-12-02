@@ -24,7 +24,7 @@ export function Breadcrumb({ className, items, linkComponent }: BreadcrumbProps)
 
   return (
     <nav aria-label="Breadcrumb" className={cn("min-w-0", className)}>
-      <ol className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
+      <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
         {items.map((item, index) => {
           const isLast = index === items.length - 1;
 
@@ -33,7 +33,7 @@ export function Breadcrumb({ className, items, linkComponent }: BreadcrumbProps)
               {index > 0 ? (
                 <svg
                   aria-hidden="true"
-                  className="size-4 shrink-0 text-slate-400"
+                  className="size-4 shrink-0 text-subtle-foreground"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth={1.5}
@@ -44,7 +44,7 @@ export function Breadcrumb({ className, items, linkComponent }: BreadcrumbProps)
               ) : null}
               {item.href && !isLast ? (
                 <LinkComponent
-                  className="truncate rounded-sm transition-colors hover:text-slate-900"
+                  className="truncate rounded-sm transition-colors hover:text-foreground"
                   href={item.href}
                 >
                   {item.label}
@@ -52,7 +52,7 @@ export function Breadcrumb({ className, items, linkComponent }: BreadcrumbProps)
               ) : (
                 <span
                   aria-current={isLast ? "page" : undefined}
-                  className={cn("truncate", isLast && "font-medium text-slate-900")}
+                  className={cn("truncate", isLast && "font-medium text-foreground")}
                 >
                   {item.label}
                 </span>

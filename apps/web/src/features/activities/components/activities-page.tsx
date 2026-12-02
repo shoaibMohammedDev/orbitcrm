@@ -78,14 +78,7 @@ export function ActivitiesPage({
     }
   }
 
-  const term = list.q.trim().toLowerCase();
-  const visible = list.items.filter(
-    (item) =>
-      (!list.status || item.type === list.status) &&
-      (!term ||
-        item.subject.toLowerCase().includes(term) ||
-        (item.description ?? "").toLowerCase().includes(term)),
-  );
+  const hasFilters = Boolean(list.q.trim() || list.status);
 
   return (
     <>
@@ -186,21 +179,21 @@ export function ActivitiesPage({
       <div className="mt-6">
         {list.loading ? (
           <Skeleton className="h-48 rounded-xl" />
-        ) : visible.length === 0 ? (
+        ) : list.items.length === 0 ? (
           <EmptyState
             action={
-              canManage && !term && !list.status ? (
+              canManage && !hasFilters ? (
                 <Button onClick={() => document.getElementById("activity-subject")?.focus()}>
                   Create your first activity
                 </Button>
               ) : undefined
             }
             description={
-              term || list.status
+              hasFilters
                 ? "No activities match your filters."
-                : "No activities recorded yet."
+                : "Log your first call, meeting, email or note."
             }
-            title={term || list.status ? "No matching activities" : "No activities"}
+            title={hasFilters ? "No matching activities" : "No activities"}
           />
         ) : (
           <>
@@ -214,7 +207,7 @@ export function ActivitiesPage({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {visible.map((item) => (
+                  {list.items.map((item) => (
                     <TableRow key={item.id}>
                       <TableCell className="font-medium">{item.subject}</TableCell>
                       <TableCell>

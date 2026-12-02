@@ -13,12 +13,15 @@ import {
   Input,
   Label,
   PageHeader,
+  Select,
   Skeleton,
 } from "@orbitcrm/ui";
 
 import { API_BASE_URL } from "@/lib/api-base-url";
+import { useTheme } from "@/providers/theme-provider";
 
 export function PreferencesPage() {
+  const { setTheme, theme } = useTheme();
   const [value, setValue] = useState<UserPreferenceDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -73,17 +76,38 @@ export function PreferencesPage() {
             <Skeleton className="h-48 w-full" />
           ) : (
             <form className="space-y-4" onSubmit={save}>
-              <FormField htmlFor="pref-timezone" label="Timezone">
+              <FormField htmlFor="pref-theme" label="Theme">
+                <Select
+                  id="pref-theme"
+                  onChange={(event) => setTheme(event.target.value as "light" | "dark" | "system")}
+                  value={theme}
+                >
+                  <option value="system">Match system</option>
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                </Select>
+              </FormField>
+              <FormField
+                hint="Stored on your account. Used by scheduling and email formatting as those features land."
+                htmlFor="pref-timezone"
+                label="Timezone"
+              >
                 <Input
                   id="pref-timezone"
                   onChange={(e) => setValue({ ...value, timezone: e.target.value })}
+                  placeholder="America/New_York"
                   value={value.timezone ?? ""}
                 />
               </FormField>
-              <FormField htmlFor="pref-locale" label="Locale">
+              <FormField
+                hint="Stored on your account. Used for date/number formatting as those features land."
+                htmlFor="pref-locale"
+                label="Locale"
+              >
                 <Input
                   id="pref-locale"
                   onChange={(e) => setValue({ ...value, locale: e.target.value })}
+                  placeholder="en-US"
                   value={value.locale ?? ""}
                 />
               </FormField>

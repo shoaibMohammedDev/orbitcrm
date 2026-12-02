@@ -16,7 +16,7 @@ export function RolesPermissionsPage() {
   return (
     <>
       <PageHeader
-        description="Workspace roles and the permissions granted to each."
+        description="Fixed system roles and the permissions granted to each. Custom roles are not supported."
         eyebrow="Workspace"
         title="Roles & permissions"
       />

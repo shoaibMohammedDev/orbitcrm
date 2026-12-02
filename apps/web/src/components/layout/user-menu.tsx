@@ -3,7 +3,7 @@
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { AuthUser } from "@orbitcrm/contracts";
 import { Avatar, Separator, cn } from "@orbitcrm/ui";
@@ -21,8 +21,15 @@ export function UserMenu({ user }: UserMenuProps) {
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   useDismissable(containerRef, open, () => setOpen(false));
   const displayName = user.name?.trim() || user.email;
+
+  useEffect(() => {
+    if (open) {
+      menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    }
+  }, [open]);
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -54,7 +61,7 @@ export function UserMenu({ user }: UserMenuProps) {
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label="Open account menu"
-        className="flex items-center gap-1.5 rounded-lg p-1 transition-colors hover:bg-slate-100"
+        className="flex items-center gap-1.5 rounded-lg p-1 transition-colors hover:bg-surface-muted"
         onClick={() => setOpen((value) => !value)}
         type="button"
       >
@@ -62,7 +69,7 @@ export function UserMenu({ user }: UserMenuProps) {
         <ChevronDown
           aria-hidden="true"
           className={cn(
-            "hidden size-4 text-slate-400 transition-transform sm:block",
+            "hidden size-4 text-subtle-foreground transition-transform sm:block",
             open && "rotate-180",
           )}
         />
@@ -70,19 +77,40 @@ export function UserMenu({ user }: UserMenuProps) {
 
       {open ? (
         <div
-          className="absolute top-full right-0 z-50 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"
+          className="absolute top-full right-0 z-50 mt-2 w-64 rounded-xl border border-border bg-surface p-1.5 shadow-lg"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              setOpen(false);
+              return;
+            }
+
+            if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+              return;
+            }
+
+            event.preventDefault();
+            const items = Array.from(
+              event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+            );
+            const current = items.indexOf(document.activeElement as HTMLElement);
+            const offset = event.key === "ArrowDown" ? 1 : -1;
+            const next = (current + offset + items.length) % items.length;
+            items[next]?.focus();
+          }}
+          ref={menuRef}
           role="menu"
         >
           <div className="flex items-center gap-2.5 px-3 py-2">
             <Avatar name={displayName} size="sm" />
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-slate-900">{displayName}</p>
-              <p className="truncate text-xs text-slate-500">{user.email}</p>
+              <p className="truncate text-sm font-semibold text-foreground">{displayName}</p>
+              <p className="truncate text-xs text-muted-foreground">{user.email}</p>
             </div>
           </div>
           <Separator className="my-1" />
           <Link
-            className="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+            className="block rounded-lg px-3 py-2 text-sm text-foreground hover:bg-surface-muted"
             href="/account/profile"
             onClick={() => setOpen(false)}
             role="menuitem"
@@ -90,7 +118,7 @@ export function UserMenu({ user }: UserMenuProps) {
             Account settings
           </Link>
           <Link
-            className="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+            className="block rounded-lg px-3 py-2 text-sm text-foreground hover:bg-surface-muted"
             href="/"
             onClick={() => setOpen(false)}
             role="menuitem"
@@ -98,7 +126,7 @@ export function UserMenu({ user }: UserMenuProps) {
             View public site
           </Link>
           <button
-            className="flex w-full items-center rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-60"
+            className="flex w-full items-center rounded-lg px-3 py-2 text-left text-sm text-foreground hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-60"
             disabled={signingOut}
             onClick={handleSignOut}
             role="menuitem"
@@ -107,7 +135,7 @@ export function UserMenu({ user }: UserMenuProps) {
             {signingOut ? "Signing out…" : "Sign out"}
           </button>
           {error ? (
-            <p className="px-3 py-2 text-xs leading-5 text-red-700" role="alert">
+            <p className="px-3 py-2 text-xs leading-5 text-danger" role="alert">
               {error}
             </p>
           ) : null}

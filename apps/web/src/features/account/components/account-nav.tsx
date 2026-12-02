@@ -10,7 +10,6 @@ const items = [
   { href: "/account/sessions", label: "Sessions" },
   { href: "/account/preferences", label: "Preferences" },
   { href: "/account/security", label: "Security" },
-  { href: "/account/notifications", label: "Notifications" },
 ];
 
 export function AccountNav() {
@@ -27,8 +26,8 @@ export function AccountNav() {
             className={cn(
               "rounded-lg px-3 py-2 text-sm font-medium",
               active
-                ? "bg-brand-50 text-brand-800"
-                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+                ? "bg-brand-soft font-semibold text-primary"
+                : "text-muted-foreground hover:bg-surface-muted hover:text-foreground",
             )}
             href={item.href}
             key={item.href}

@@ -32,7 +32,7 @@ export function Logo({ className, tone = "dark", wordmark = true }: LogoProps) {
         <span
           className={cn(
             "text-lg font-semibold tracking-tight",
-            tone === "light" ? "text-white" : "text-slate-900",
+            tone === "light" ? "text-white" : "text-foreground",
           )}
         >
           OrbitCRM

@@ -27,18 +27,18 @@ export function LegalPage({ description, eyebrow, sections, title }: LegalPagePr
         <div className="mt-10 space-y-8">
           {sections.map((section) => (
             <section key={section.title}>
-              <h2 className="text-lg font-semibold tracking-tight text-slate-900">
+              <h2 className="text-lg font-semibold tracking-tight text-foreground">
                 {section.title}
               </h2>
               {section.body.map((paragraph) => (
-                <p className="mt-2 text-sm leading-7 text-slate-600" key={paragraph}>
+                <p className="mt-2 text-sm leading-7 text-muted-foreground" key={paragraph}>
                   {paragraph}
                 </p>
               ))}
             </section>
           ))}
         </div>
-        <p className="mt-10 border-t border-slate-200 pt-6 text-xs leading-5 text-slate-500">
+        <p className="mt-10 border-t border-border pt-6 text-xs leading-5 text-subtle-foreground">
           Last reviewed: not yet. This placeholder has no effective date.
         </p>
       </section>

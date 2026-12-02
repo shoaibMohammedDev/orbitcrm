@@ -112,15 +112,7 @@ export function ContactsPage({
   const companyName = (id: string | null) =>
     companies.find((company) => company.id === id)?.name ?? "—";
 
-  const term = list.q.trim().toLowerCase();
-  const visible = list.items.filter(
-    (contact) =>
-      !term ||
-      contact.name.toLowerCase().includes(term) ||
-      contact.email.toLowerCase().includes(term) ||
-      (contact.phone ?? "").toLowerCase().includes(term) ||
-      companyName(contact.companyId).toLowerCase().includes(term),
-  );
+  const hasSearch = Boolean(list.q.trim());
 
   return (
     <>
@@ -222,19 +214,21 @@ export function ContactsPage({
       <div className="mt-6">
         {list.loading ? (
           <Skeleton className="h-48 rounded-xl" />
-        ) : visible.length === 0 ? (
+        ) : list.items.length === 0 ? (
           <EmptyState
             action={
-              canManage && !term ? (
+              canManage && !hasSearch ? (
                 <Button onClick={() => document.getElementById("contact-name")?.focus()}>
                   Create your first contact
                 </Button>
               ) : undefined
             }
             description={
-              term ? "No contacts match your search." : "Add your first contact to get started."
+              hasSearch
+                ? "No contacts match your search."
+                : "Add your first contact to get started."
             }
-            title={term ? "No matching contacts" : "No contacts"}
+            title={hasSearch ? "No matching contacts" : "No contacts"}
           />
         ) : (
           <>
@@ -249,11 +243,11 @@ export function ContactsPage({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {visible.map((contact) => (
+                  {list.items.map((contact) => (
                     <TableRow key={contact.id}>
                       <TableCell className="font-medium">
                         <Link
-                          className="text-brand-700 hover:underline"
+                          className="text-primary hover:underline"
                           href={`/contacts/${contact.id}`}
                         >
                           {contact.name}
@@ -263,7 +257,7 @@ export function ContactsPage({
                       <TableCell>
                         {contact.companyId ? (
                           <Link
-                            className="text-brand-700 hover:underline"
+                            className="text-primary hover:underline"
                             href={`/companies/${contact.companyId}`}
                           >
                             {companyName(contact.companyId)}

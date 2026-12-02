@@ -6,7 +6,7 @@ export function Separator({ className, ...props }: HTMLAttributes<HTMLHRElement>
   return (
     <hr
       aria-hidden="true"
-      className={cn("border-0 border-t border-slate-200", className)}
+      className={cn("border-0 border-t border-border", className)}
       {...props}
     />
   );

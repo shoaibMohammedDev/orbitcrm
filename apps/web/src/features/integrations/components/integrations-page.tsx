@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
-import type { IntegrationDto } from "@orbitcrm/contracts";
+import type { IntegrationDto, WebhookDeliveryDto } from "@orbitcrm/contracts";
 import {
   Alert,
   Badge,
@@ -13,16 +13,28 @@ import {
   Input,
   PageHeader,
   Skeleton,
+  useToast,
 } from "@orbitcrm/ui";
 
 import { API_BASE_URL } from "@/lib/api-base-url";
 
+function generateSecret(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 export function IntegrationsPage({ canManage }: { canManage: boolean }) {
+  const { toast } = useToast();
   const [items, setItems] = useState<IntegrationDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
+  const [secret, setSecret] = useState("");
+  const [createdSecret, setCreatedSecret] = useState<string | null>(null);
+  const [deliveries, setDeliveries] = useState<WebhookDeliveryDto[] | null>(null);
+  const [deliveriesFor, setDeliveriesFor] = useState<string | null>(null);
+  const [loadingDeliveries, setLoadingDeliveries] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -42,8 +54,10 @@ export function IntegrationsPage({ canManage }: { canManage: boolean }) {
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setError(null);
+    const token = secret.trim() || generateSecret();
     const response = await fetch(`${API_BASE_URL}/integrations`, {
-      body: JSON.stringify({ name: name.trim(), webhookUrl: url.trim() }),
+      body: JSON.stringify({ name: name.trim(), token, webhookUrl: url.trim() }),
       credentials: "include",
       headers: { "Content-Type": "application/json" },
       method: "POST",
@@ -51,8 +65,39 @@ export function IntegrationsPage({ canManage }: { canManage: boolean }) {
     if (response.ok) {
       setName("");
       setUrl("");
+      setSecret("");
+      setCreatedSecret(token);
       await load();
-    } else setError("Could not create the integration. Check the webhook URL.");
+      toast("Integration created. Copy the signing secret now.", "success");
+    } else {
+      setError("Could not create the integration. Check the webhook URL.");
+      toast("Could not create the integration.", "error");
+    }
+  }
+
+  async function showDeliveries(id: string) {
+    if (deliveriesFor === id) {
+      setDeliveriesFor(null);
+      setDeliveries(null);
+      return;
+    }
+
+    setDeliveriesFor(id);
+    setDeliveries(null);
+    setLoadingDeliveries(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/integrations/${id}/deliveries`, {
+        credentials: "include",
+      });
+      if (!response.ok) {
+        throw new Error("Could not load deliveries.");
+      }
+      setDeliveries((await response.json()) as WebhookDeliveryDto[]);
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : "Could not load deliveries.", "error");
+    } finally {
+      setLoadingDeliveries(false);
+    }
   }
 
   async function test(id: string) {
@@ -62,7 +107,19 @@ export function IntegrationsPage({ canManage }: { canManage: boolean }) {
       headers: { "Content-Type": "application/json" },
       method: "POST",
     });
-    if (!response.ok) setError("Webhook test failed.");
+
+    if (!response.ok) {
+      setError("Webhook test failed.");
+      toast("Webhook test failed.", "error");
+      return;
+    }
+
+    const delivery = (await response.json()) as { error?: string | null; status?: string };
+    if (delivery.status === "FAILED") {
+      toast(delivery.error ?? "The test delivery could not be queued.", "error");
+    } else {
+      toast("Test delivery queued.", "success");
+    }
   }
 
   return (
@@ -77,10 +134,24 @@ export function IntegrationsPage({ canManage }: { canManage: boolean }) {
           {error}
         </Alert>
       ) : null}
+      {createdSecret ? (
+        <Alert className="mt-6" role="status" variant="warning">
+          <div className="space-y-1">
+            <p className="font-semibold">Copy this signing secret now.</p>
+            <code className="block rounded bg-surface px-2 py-1 text-xs break-all text-foreground">
+              {createdSecret}
+            </code>
+            <p className="text-xs">It is encrypted at rest and will not be shown again.</p>
+            <Button onClick={() => setCreatedSecret(null)} size="sm" variant="secondary">
+              I have copied it
+            </Button>
+          </div>
+        </Alert>
+      ) : null}
       {canManage ? (
         <Card className="mt-6">
           <CardContent className="p-5">
-            <form className="grid gap-4 sm:grid-cols-3" onSubmit={create}>
+            <form className="grid gap-4 sm:grid-cols-2" onSubmit={create}>
               <FormField htmlFor="integration-name" label="Name" required>
                 <Input
                   id="integration-name"
@@ -96,6 +167,19 @@ export function IntegrationsPage({ canManage }: { canManage: boolean }) {
                   required
                   type="url"
                   value={url}
+                />
+              </FormField>
+              <FormField
+                hint="Used to HMAC-sign deliveries. Leave blank to generate one; copy it after saving."
+                htmlFor="integration-secret"
+                label="Signing secret"
+              >
+                <Input
+                  autoComplete="new-password"
+                  id="integration-secret"
+                  onChange={(e) => setSecret(e.target.value)}
+                  placeholder="Leave blank to generate"
+                  value={secret}
                 />
               </FormField>
               <div className="flex items-end">
@@ -115,20 +199,65 @@ export function IntegrationsPage({ canManage }: { canManage: boolean }) {
         ) : (
           items.map((item) => (
             <Card key={item.id}>
-              <CardContent className="flex items-center justify-between gap-4 p-5">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="font-semibold text-slate-900">{item.name}</p>
-                    <Badge variant={item.status === "ACTIVE" ? "success" : "neutral"}>
-                      {item.status.toLowerCase()}
-                    </Badge>
+              <CardContent className="p-5">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold text-foreground">{item.name}</p>
+                      <Badge variant={item.status === "ACTIVE" ? "success" : "neutral"}>
+                        {item.status.toLowerCase()}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">{item.webhookUrl}</p>
                   </div>
-                  <p className="mt-1 text-xs text-slate-500">{item.webhookUrl}</p>
+                  <div className="flex gap-2">
+                    <Button onClick={() => void showDeliveries(item.id)} variant="ghost">
+                      Deliveries
+                    </Button>
+                    {canManage ? (
+                      <Button onClick={() => void test(item.id)} variant="secondary">
+                        Send test
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
-                {canManage ? (
-                  <Button onClick={() => test(item.id)} variant="secondary">
-                    Send test
-                  </Button>
+                {deliveriesFor === item.id ? (
+                  <div className="mt-4 border-t border-border pt-3">
+                    {loadingDeliveries ? (
+                      <Skeleton className="h-16 w-full" />
+                    ) : !deliveries || deliveries.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">No deliveries yet.</p>
+                    ) : (
+                      <ul className="space-y-2">
+                        {deliveries.map((delivery) => (
+                          <li
+                            className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                            key={delivery.id}
+                          >
+                            <span className="text-foreground">
+                              {delivery.event}
+                              <span className="ml-2 text-xs text-muted-foreground">
+                                {new Date(delivery.createdAt).toLocaleString()}
+                              </span>
+                            </span>
+                            <span className="flex items-center gap-2">
+                              <Badge variant={delivery.status === "FAILED" ? "danger" : "neutral"}>
+                                {delivery.status.toLowerCase()}
+                              </Badge>
+                              {delivery.responseCode ? (
+                                <span className="text-xs text-muted-foreground">
+                                  HTTP {delivery.responseCode}
+                                </span>
+                              ) : null}
+                            </span>
+                            {delivery.error ? (
+                              <span className="w-full text-xs text-danger">{delivery.error}</span>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 ) : null}
               </CardContent>
             </Card>

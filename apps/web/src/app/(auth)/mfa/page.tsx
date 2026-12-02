@@ -20,11 +20,8 @@ export default async function MfaPage({ searchParams }: MfaPageProps) {
 
       <MfaForm challenge={challenge} />
 
-      <p className="mt-6 border-t border-slate-100 pt-5 text-sm text-slate-600">
-        <Link
-          className="font-medium text-brand-700 underline-offset-4 hover:underline"
-          href="/login"
-        >
+      <p className="mt-6 border-t border-border pt-5 text-sm text-muted-foreground">
+        <Link className="font-medium text-primary underline-offset-4 hover:underline" href="/login">
           Back to sign in
         </Link>
       </p>

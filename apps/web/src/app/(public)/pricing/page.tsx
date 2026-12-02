@@ -26,13 +26,13 @@ export default function PricingPage() {
       <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
         <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
           <Card className="p-6 sm:p-8">
-            <p className="text-xs font-semibold tracking-[0.2em] text-brand-700 uppercase">
+            <p className="text-xs font-semibold tracking-[0.2em] text-primary uppercase">
               Current stage
             </p>
-            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
               No plan has been offered or sold
             </h2>
-            <p className="mt-3 text-sm leading-6 text-slate-600">{pricing.statement}</p>
+            <p className="mt-3 text-sm leading-6 text-muted-foreground">{pricing.statement}</p>
 
             <Alert className="mt-6" title="What affects pricing" variant="neutral">
               <ul className="space-y-1.5">
@@ -47,8 +47,8 @@ export default function PricingPage() {
           </Card>
 
           <Card className="p-6 sm:p-8">
-            <h2 className="text-lg font-semibold text-slate-900">Request pricing information</h2>
-            <p className="mt-1 text-sm text-slate-600">
+            <h2 className="text-lg font-semibold text-foreground">Request pricing information</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
               Your message is delivered to the OrbitCRM team. We only use it to answer your enquiry.
             </p>
             <div className="mt-6">

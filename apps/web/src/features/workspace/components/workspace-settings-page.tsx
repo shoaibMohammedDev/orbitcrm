@@ -12,6 +12,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  ConfirmDialog,
   Input,
   Label,
   PageHeader,
@@ -39,6 +40,7 @@ export function WorkspaceSettingsPage({ session }: WorkspaceSettingsPageProps) {
   );
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [workspaceData, setWorkspaceData] = useState<WorkspaceDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -79,14 +81,6 @@ export function WorkspaceSettingsPage({ session }: WorkspaceSettingsPageProps) {
   }
 
   async function handleDelete() {
-    if (
-      !window.confirm(
-        "Are you sure you want to delete this workspace? This action cannot be undone.",
-      )
-    ) {
-      return;
-    }
-
     setDeleting(true);
     setError(null);
     setSuccess(null);
@@ -106,6 +100,8 @@ export function WorkspaceSettingsPage({ session }: WorkspaceSettingsPageProps) {
     } catch {
       setError("Could not delete the workspace. Please try again.");
       setDeleting(false);
+    } finally {
+      setConfirmDelete(false);
     }
   }
 
@@ -188,23 +184,23 @@ export function WorkspaceSettingsPage({ session }: WorkspaceSettingsPageProps) {
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
           <p>
-            <span className="font-medium text-slate-700">Workspace ID:</span>{" "}
-            <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">
+            <span className="font-medium text-foreground">Workspace ID:</span>{" "}
+            <code className="rounded bg-surface-muted px-1 py-0.5 text-xs">
               {workspaceData?.id ?? workspace?.id ?? "N/A"}
             </code>
           </p>
           <p>
-            <span className="font-medium text-slate-700">Slug:</span>{" "}
-            <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">
+            <span className="font-medium text-foreground">Slug:</span>{" "}
+            <code className="rounded bg-surface-muted px-1 py-0.5 text-xs">
               {workspaceData?.slug ?? workspace?.slug ?? "N/A"}
             </code>
           </p>
           <p>
-            <span className="font-medium text-slate-700">Your role:</span>{" "}
+            <span className="font-medium text-foreground">Your role:</span>{" "}
             {workspaceData?.role ?? workspace?.role ?? "N/A"}
           </p>
           {workspaceData ? (
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-foreground">
               Members in workspace: {workspaceData.memberCount}
             </p>
           ) : null}
@@ -212,7 +208,7 @@ export function WorkspaceSettingsPage({ session }: WorkspaceSettingsPageProps) {
       </Card>
 
       {canDelete ? (
-        <Card className="mt-6 border-red-200">
+        <Card className="mt-6 border-danger/30">
           <CardHeader>
             <CardTitle>Danger zone</CardTitle>
             <CardDescription>
@@ -220,12 +216,23 @@ export function WorkspaceSettingsPage({ session }: WorkspaceSettingsPageProps) {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Button disabled={deleting} onClick={handleDelete} variant="danger">
+            <Button disabled={deleting} onClick={() => setConfirmDelete(true)} variant="danger">
               {deleting ? "Deleting…" : "Delete this workspace"}
             </Button>
           </CardContent>
         </Card>
       ) : null}
+
+      <ConfirmDialog
+        busy={deleting}
+        confirmLabel="Delete workspace"
+        description="This permanently deletes the workspace, its records, memberships, and integrations. This action cannot be undone."
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => void handleDelete()}
+        open={confirmDelete}
+        title="Delete this workspace?"
+        variant="danger"
+      />
     </>
   );
 }
