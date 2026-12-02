@@ -1,4 +1,4 @@
-import { Module } from "@nestjs/common";
+import { Global, Module } from "@nestjs/common";
 
 import { PermissionsGuard } from "../../common/authorization/guards/permissions.guard";
 import { SessionAuthGuard } from "../../common/auth/session-auth.guard";
@@ -14,6 +14,9 @@ import { OAuthTransactionService } from "./oauth-transaction.service";
 import { PasswordService } from "./password.service";
 import { SessionService } from "./session.service";
 
+// Global so controllers in other feature modules can resolve the guards they reference via
+// @UseGuards (SessionAuthGuard needs SessionService) without importing AuthModule themselves.
+@Global()
 @Module({
   controllers: [AuthController],
   exports: [AuthAuditService, PasswordService, SessionService],

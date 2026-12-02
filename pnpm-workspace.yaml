@@ -2,6 +2,8 @@ packages:
   - "apps/*"
   - "packages/*"
 
+overrides:
+  "cross-spawn@<7.1.0": "7.1.2"
 allowBuilds:
   "@parcel/watcher": true
   "@prisma/engines": true

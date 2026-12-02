@@ -1,10 +1,13 @@
 import { createHash } from "node:crypto";
 
 import type { PrismaService } from "../../infrastructure/database/prisma.service";
+import type { RedisService } from "../../infrastructure/redis/redis.service";
+import type { SessionCachePayload } from "./session.service";
 import { SessionService } from "./session.service";
 
 const now = new Date("2026-11-19T12:00:00.000Z");
 const future = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+const SESSION_TTL_SECONDS = 604800;
 
 const workspaceOne = {
   createdAt: now,
@@ -63,11 +66,23 @@ function buildRecord(overrides: Record<string, unknown> = {}) {
   };
 }
 
+function buildPayload(overrides: Partial<SessionCachePayload> = {}): SessionCachePayload {
+  return {
+    userId: "user-1",
+    workspaceId: "workspace-1",
+    createdAt: now.getTime(),
+    deviceId: "device-1",
+    ...overrides,
+  };
+}
+
 function createPrismaMock() {
   return {
     session: {
       create: jest.fn(),
       findUnique: jest.fn().mockResolvedValue(null),
+      findFirst: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     workspaceMembership: {
@@ -77,199 +92,296 @@ function createPrismaMock() {
   };
 }
 
+function createRedisMock() {
+  return {
+    setSession: jest.fn().mockResolvedValue(undefined),
+    getSession: jest.fn().mockResolvedValue(null),
+    deleteSession: jest.fn().mockResolvedValue(undefined),
+    addSessionToUserIndex: jest.fn().mockResolvedValue(undefined),
+    getUserSessions: jest.fn().mockResolvedValue([]),
+    setUserSessions: jest.fn().mockResolvedValue(undefined),
+    clearUserSessions: jest.fn().mockResolvedValue(undefined),
+    getClient: jest.fn(),
+    ping: jest.fn().mockResolvedValue(true),
+  };
+}
+
+function hashToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
 describe("SessionService", () => {
-  let mocks: ReturnType<typeof createPrismaMock>;
+  let prisma: ReturnType<typeof createPrismaMock>;
+  let redis: ReturnType<typeof createRedisMock>;
   let service: SessionService;
 
   beforeEach(() => {
-    mocks = createPrismaMock();
-    service = new SessionService(mocks as unknown as PrismaService);
+    prisma = createPrismaMock();
+    redis = createRedisMock();
+    service = new SessionService(
+      prisma as unknown as PrismaService,
+      redis as unknown as RedisService,
+    );
   });
 
-  it("stores only a hash of a high-entropy session token", async () => {
-    mocks.workspaceMembership.findMany.mockResolvedValue([{ workspaceId: "workspace-1" }]);
-    mocks.session.create.mockImplementation(({ data }: { data: Record<string, unknown> }) =>
-      Promise.resolve(
+  describe("create", () => {
+    it("writes an audit record and caches a minimal payload with a 7-day TTL", async () => {
+      prisma.workspaceMembership.findMany.mockResolvedValue([{ workspaceId: "workspace-1" }]);
+      prisma.session.create.mockImplementation(({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve(
+          buildRecord({
+            activeWorkspaceId: data.activeWorkspaceId,
+            expiresAt: data.expiresAt,
+            tokenHash: data.tokenHash,
+          }),
+        ),
+      );
+
+      const created = await service.create("user-1");
+      const tokenHash = hashToken(created.token);
+
+      // Audit log (Postgres) is still written.
+      expect(prisma.session.create).toHaveBeenCalledTimes(1);
+      const createArgs = prisma.session.create.mock.calls[0]?.[0] as {
+        data: { activeWorkspaceId: string | null; expiresAt: Date; tokenHash: string };
+      };
+      expect(createArgs.data.tokenHash).toBe(tokenHash);
+      expect(createArgs.data.tokenHash).not.toBe(created.token);
+      expect(createArgs.data.activeWorkspaceId).toBe("workspace-1");
+
+      // Active session (Redis) is the source of truth: minimal payload, no PII, 604800s TTL.
+      expect(redis.setSession).toHaveBeenCalledWith(
+        tokenHash,
+        {
+          userId: "user-1",
+          workspaceId: "workspace-1",
+          createdAt: expect.any(Number),
+          deviceId: expect.any(String),
+        },
+        SESSION_TTL_SECONDS,
+      );
+      expect(redis.addSessionToUserIndex).toHaveBeenCalledWith("user-1", tokenHash);
+    });
+
+    it("leaves the active workspace unset when the user has multiple memberships", async () => {
+      prisma.workspaceMembership.findMany.mockResolvedValue([
+        { workspaceId: "workspace-1" },
+        { workspaceId: "workspace-2" },
+      ]);
+      prisma.session.create.mockResolvedValue(
         buildRecord({
-          activeWorkspaceId: data.activeWorkspaceId,
-          expiresAt: data.expiresAt,
-          tokenHash: data.tokenHash,
+          activeWorkspaceId: null,
+          user: {
+            ...buildRecord().user,
+            memberships: [
+              ...buildRecord().user.memberships,
+              {
+                createdAt: now,
+                id: "membership-2",
+                role: "VIEWER",
+                updatedAt: now,
+                userId: "user-1",
+                workspace: workspaceTwo,
+                workspaceId: "workspace-2",
+              },
+            ],
+          },
         }),
-      ),
-    );
+      );
 
-    const created = await service.create("user-1");
-    const createArgs = mocks.session.create.mock.calls[0]?.[0] as {
-      data: { activeWorkspaceId: string | null; expiresAt: Date; tokenHash: string };
-    };
+      const created = await service.create("user-1");
 
-    expect(created.token.length).toBeGreaterThanOrEqual(32);
-    expect(createArgs.data.tokenHash).toHaveLength(64);
-    expect(createArgs.data.tokenHash).not.toBe(created.token);
-    expect(createArgs.data.tokenHash).toBe(
-      createHash("sha256").update(created.token).digest("hex"),
-    );
-    expect(createArgs.data.activeWorkspaceId).toBe("workspace-1");
-    expect(createArgs.data.expiresAt.getTime()).toBeGreaterThan(Date.now());
-  });
-
-  it("leaves the active workspace unset when the user has multiple memberships", async () => {
-    mocks.workspaceMembership.findMany.mockResolvedValue([
-      { workspaceId: "workspace-1" },
-      { workspaceId: "workspace-2" },
-    ]);
-    mocks.session.create.mockResolvedValue(
-      buildRecord({
-        activeWorkspaceId: null,
-        user: {
-          ...buildRecord().user,
-          memberships: [
-            ...buildRecord().user.memberships,
-            {
-              createdAt: now,
-              id: "membership-2",
-              role: "VIEWER",
-              updatedAt: now,
-              userId: "user-1",
-              workspace: workspaceTwo,
-              workspaceId: "workspace-2",
-            },
-          ],
-        },
-      }),
-    );
-
-    const created = await service.create("user-1");
-
-    expect(created.session.activeWorkspace).toBeNull();
-    expect(created.session.memberships).toHaveLength(2);
-  });
-
-  it("accepts a valid session and maps its active workspace", async () => {
-    mocks.session.findUnique.mockResolvedValue(buildRecord());
-
-    const session = await service.validateToken("raw-token");
-
-    expect(session).toMatchObject({
-      activeWorkspace: { id: "workspace-1", role: "OWNER" },
-      sessionId: "session-1",
-      user: { email: "person@example.com" },
+      expect(created.session.activeWorkspace).toBeNull();
+      expect(created.session.memberships).toHaveLength(2);
+      expect(redis.setSession).toHaveBeenCalledWith(
+        hashToken(created.token),
+        expect.objectContaining({ userId: "user-1", workspaceId: "" }),
+        SESSION_TTL_SECONDS,
+      );
     });
   });
 
-  it("rejects sessions that have been idle beyond the idle timeout", async () => {
-    mocks.session.findUnique.mockResolvedValue(
-      buildRecord({ lastUsedAt: new Date(Date.now() - 13 * 60 * 60 * 1000) }),
-    );
+  describe("validateToken", () => {
+    it("checks Redis first and hydrates the session from the audit log when found", async () => {
+      redis.getSession.mockResolvedValue(buildPayload());
+      prisma.session.findUnique.mockResolvedValue(buildRecord());
 
-    await expect(service.validateToken("raw-token")).resolves.toBeNull();
-    expect(mocks.session.updateMany).not.toHaveBeenCalled();
-  });
+      const session = await service.validateToken("raw-token");
 
-  it("refreshes lastUsedAt for sessions idle beyond the write interval", async () => {
-    mocks.session.findUnique.mockResolvedValue(
-      buildRecord({ lastUsedAt: new Date(Date.now() - 10 * 60 * 1000) }),
-    );
+      expect(redis.getSession).toHaveBeenCalledWith(hashToken("raw-token"));
+      expect(prisma.session.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { tokenHash: hashToken("raw-token") } }),
+      );
+      expect(session).toMatchObject({
+        activeWorkspace: { id: "workspace-1", role: "OWNER" },
+        sessionId: "session-1",
+        user: { email: "person@example.com" },
+      });
+    });
 
-    await service.validateToken("raw-token");
+    it("returns null with no database fallback when Redis has no session", async () => {
+      redis.getSession.mockResolvedValue(null);
 
-    expect(mocks.session.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { lastUsedAt: expect.any(Date) } }),
-    );
-  });
+      await expect(service.validateToken("raw-token")).resolves.toBeNull();
 
-  it("rejects expired and revoked sessions", async () => {
-    mocks.session.findUnique.mockResolvedValueOnce(
-      buildRecord({ expiresAt: new Date("2020-01-01T00:00:00.000Z") }),
-    );
-    await expect(service.validateToken("raw-token")).resolves.toBeNull();
+      expect(redis.getSession).toHaveBeenCalledWith(hashToken("raw-token"));
+      expect(prisma.session.findUnique).not.toHaveBeenCalled();
+    });
 
-    mocks.session.findUnique.mockResolvedValueOnce(buildRecord({ revokedAt: now }));
-    await expect(service.validateToken("raw-token")).resolves.toBeNull();
-  });
+    it("deletes a stale Redis entry when the audit log shows the session revoked or expired", async () => {
+      redis.getSession.mockResolvedValue(buildPayload());
+      prisma.session.findUnique.mockResolvedValue(buildRecord({ revokedAt: now }));
 
-  it("does not expose an active workspace the user no longer belongs to", async () => {
-    mocks.session.findUnique.mockResolvedValue(
-      buildRecord({ activeWorkspaceId: "workspace-removed" }),
-    );
+      await expect(service.validateToken("raw-token")).resolves.toBeNull();
+      expect(redis.deleteSession).toHaveBeenCalledWith(hashToken("raw-token"));
 
-    const session = await service.validateToken("raw-token");
+      redis.deleteSession.mockClear();
+      prisma.session.findUnique.mockResolvedValue(
+        buildRecord({ expiresAt: new Date("2020-01-01T00:00:00.000Z") }),
+      );
 
-    expect(session?.activeWorkspace).toBeNull();
-  });
+      await expect(service.validateToken("raw-token")).resolves.toBeNull();
+      expect(redis.deleteSession).toHaveBeenCalledWith(hashToken("raw-token"));
+    });
 
-  it("hashes cookies before lookup and ignores oversized tokens", async () => {
-    mocks.session.findUnique.mockResolvedValue(buildRecord());
+    it("hashes cookies before lookup and ignores oversized tokens", async () => {
+      redis.getSession.mockResolvedValue(buildPayload());
+      prisma.session.findUnique.mockResolvedValue(buildRecord());
 
-    await service.validateCookieHeader("other=1; orbitcrm_session=raw-token");
-    const lookup = mocks.session.findUnique.mock.calls[0]?.[0] as {
-      where: { tokenHash: string };
-    };
+      await service.validateCookieHeader("other=1; orbitcrm_session=raw-token");
+      expect(redis.getSession).toHaveBeenCalledWith(hashToken("raw-token"));
 
-    expect(lookup.where.tokenHash).toBe(createHash("sha256").update("raw-token").digest("hex"));
-    await expect(service.validateToken("x".repeat(513))).resolves.toBeNull();
-  });
-
-  it("rejects selecting a workspace without membership", async () => {
-    mocks.workspaceMembership.findUnique.mockResolvedValue(null);
-
-    await expect(
-      service.setActiveWorkspace("session-1", "user-1", "workspace-other"),
-    ).rejects.toMatchObject({ code: "workspace_forbidden" });
-    expect(mocks.session.updateMany).not.toHaveBeenCalled();
-  });
-
-  it("rejects workspace selection when the session is no longer active", async () => {
-    mocks.workspaceMembership.findUnique.mockResolvedValue({ id: "membership-1" });
-    mocks.session.updateMany.mockResolvedValue({ count: 0 });
-
-    await expect(
-      service.setActiveWorkspace("session-1", "user-1", "workspace-1"),
-    ).rejects.toMatchObject({ code: "session_expired" });
-  });
-
-  it("updates the active workspace only after verifying membership", async () => {
-    mocks.workspaceMembership.findUnique.mockResolvedValue({ id: "membership-2" });
-    mocks.session.updateMany.mockResolvedValue({ count: 1 });
-    mocks.session.findUnique.mockResolvedValue(
-      buildRecord({
-        activeWorkspaceId: "workspace-2",
-        user: {
-          ...buildRecord().user,
-          memberships: [
-            ...buildRecord().user.memberships,
-            {
-              createdAt: now,
-              id: "membership-2",
-              role: "VIEWER",
-              updatedAt: now,
-              userId: "user-1",
-              workspace: workspaceTwo,
-              workspaceId: "workspace-2",
-            },
-          ],
-        },
-      }),
-    );
-
-    const updated = await service.setActiveWorkspace("session-1", "user-1", "workspace-2");
-
-    expect(updated.activeWorkspace).toMatchObject({ id: "workspace-2", role: "VIEWER" });
-    expect(mocks.session.updateMany).toHaveBeenCalledWith({
-      data: { activeWorkspaceId: "workspace-2" },
-      where: expect.objectContaining({ id: "session-1", userId: "user-1" }),
+      redis.getSession.mockClear();
+      await expect(service.validateToken("x".repeat(513))).resolves.toBeNull();
+      expect(redis.getSession).not.toHaveBeenCalled();
     });
   });
 
-  it("revokes sessions by token hash", async () => {
-    await service.revokeToken("raw-token");
+  describe("revokeToken", () => {
+    it("deletes the Redis session for instant invalidation and marks the audit log revoked", async () => {
+      await service.revokeToken("raw-token");
 
-    expect(mocks.session.updateMany).toHaveBeenCalledWith({
-      data: { revokedAt: expect.any(Date) },
-      where: {
-        revokedAt: null,
-        tokenHash: createHash("sha256").update("raw-token").digest("hex"),
-      },
+      expect(redis.deleteSession).toHaveBeenCalledWith(hashToken("raw-token"));
+      expect(prisma.session.updateMany).toHaveBeenCalledWith({
+        data: { revokedAt: expect.any(Date) },
+        where: { revokedAt: null, tokenHash: hashToken("raw-token") },
+      });
+    });
+  });
+
+  describe("revokeAllForUser", () => {
+    it("deletes every cached session and clears the user index", async () => {
+      redis.getUserSessions.mockResolvedValue(["hash-a", "hash-b"]);
+
+      await service.revokeAllForUser("user-1");
+
+      expect(redis.deleteSession).toHaveBeenCalledWith("hash-a");
+      expect(redis.deleteSession).toHaveBeenCalledWith("hash-b");
+      expect(redis.clearUserSessions).toHaveBeenCalledWith("user-1");
+      expect(prisma.session.updateMany).toHaveBeenCalledWith({
+        data: { revokedAt: expect.any(Date) },
+        where: { revokedAt: null, userId: "user-1" },
+      });
+    });
+  });
+
+  describe("revokeAllExcept", () => {
+    it("keeps the current session and revokes the rest", async () => {
+      prisma.session.findUnique.mockResolvedValue({ tokenHash: "hash-current" });
+      redis.getUserSessions.mockResolvedValue(["hash-current", "hash-other"]);
+
+      const revoked = await service.revokeAllExcept("user-1", "session-1");
+
+      expect(revoked).toBe(1);
+      expect(redis.deleteSession).toHaveBeenCalledWith("hash-other");
+      expect(redis.deleteSession).not.toHaveBeenCalledWith("hash-current");
+      expect(redis.setUserSessions).toHaveBeenCalledWith("user-1", ["hash-current"]);
+    });
+  });
+
+  describe("listForUser", () => {
+    it("reads the device list from the audit log", async () => {
+      prisma.session.findMany.mockResolvedValue([buildRecord()]);
+
+      const sessions = await service.listForUser("user-1", "session-1");
+
+      expect(prisma.session.findMany).toHaveBeenCalledTimes(1);
+      expect(sessions).toEqual([
+        expect.objectContaining({ current: true, id: "session-1", ipAddress: null }),
+      ]);
+    });
+  });
+
+  describe("revokeById", () => {
+    it("deletes the cached session and marks the audit row revoked", async () => {
+      prisma.session.findFirst.mockResolvedValue({ tokenHash: "hash-x" });
+      prisma.session.updateMany.mockResolvedValue({ count: 1 });
+
+      const revoked = await service.revokeById("session-1", "user-1");
+
+      expect(revoked).toBe(true);
+      expect(redis.deleteSession).toHaveBeenCalledWith("hash-x");
+    });
+  });
+
+  describe("setActiveWorkspace", () => {
+    it("rejects selecting a workspace without membership", async () => {
+      prisma.workspaceMembership.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.setActiveWorkspace("session-1", "user-1", "workspace-other"),
+      ).rejects.toMatchObject({ code: "workspace_forbidden" });
+      expect(prisma.session.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("rejects workspace selection when the session is no longer active", async () => {
+      prisma.workspaceMembership.findUnique.mockResolvedValue({ id: "membership-1" });
+      prisma.session.findUnique.mockResolvedValue({ tokenHash: "hash" });
+      redis.getSession.mockResolvedValue(buildPayload());
+      prisma.session.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.setActiveWorkspace("session-1", "user-1", "workspace-1"),
+      ).rejects.toMatchObject({ code: "session_expired" });
+    });
+
+    it("updates the cached workspace and audit log only after verifying membership", async () => {
+      prisma.workspaceMembership.findUnique.mockResolvedValue({ id: "membership-2" });
+      prisma.session.findUnique.mockResolvedValueOnce({ tokenHash: "hash" }).mockResolvedValueOnce(
+        buildRecord({
+          activeWorkspaceId: "workspace-2",
+          user: {
+            ...buildRecord().user,
+            memberships: [
+              ...buildRecord().user.memberships,
+              {
+                createdAt: now,
+                id: "membership-2",
+                role: "VIEWER",
+                updatedAt: now,
+                userId: "user-1",
+                workspace: workspaceTwo,
+                workspaceId: "workspace-2",
+              },
+            ],
+          },
+        }),
+      );
+      redis.getSession.mockResolvedValue(buildPayload());
+      prisma.session.updateMany.mockResolvedValue({ count: 1 });
+
+      const updated = await service.setActiveWorkspace("session-1", "user-1", "workspace-2");
+
+      expect(updated.activeWorkspace).toMatchObject({ id: "workspace-2", role: "VIEWER" });
+      expect(redis.setSession).toHaveBeenCalledWith(
+        "hash",
+        expect.objectContaining({ workspaceId: "workspace-2" }),
+        SESSION_TTL_SECONDS,
+      );
+      expect(prisma.session.updateMany).toHaveBeenCalledWith({
+        data: { activeWorkspaceId: "workspace-2" },
+        where: expect.objectContaining({ id: "session-1", userId: "user-1" }),
+      });
     });
   });
 });

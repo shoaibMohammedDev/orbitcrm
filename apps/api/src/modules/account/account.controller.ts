@@ -27,13 +27,13 @@ import {
   updateProfileSchema,
 } from "@orbitcrm/validation";
 import { ConfigService } from "@nestjs/config";
-import { Throttle } from "@nestjs/throttler";
 
 import { SESSION_COOKIE_NAME } from "../../common/auth/auth.constants";
 import type { AuthenticatedSession } from "../../common/auth/authenticated-session";
 import { CurrentSession } from "../../common/auth/current-session.decorator";
 import { SessionAuthGuard } from "../../common/auth/session-auth.guard";
 import { SkipPermissions } from "../../common/authorization/decorators/skip-permissions.decorator";
+import { RateLimit } from "../../common/decorators/rate-limit.decorator";
 import { appendCookies, clearCookie } from "../../common/http/cookies";
 import { SessionService } from "../auth/session.service";
 import { AccountService } from "./account.service";
@@ -98,7 +98,7 @@ export class AccountController {
   }
 
   @UseGuards(SessionAuthGuard)
-  @Throttle({ auth: { limit: 3, ttl: 60_000 } })
+  @RateLimit(3, "1m")
   @Delete()
   async deleteAccount(
     @Body() body: unknown,
@@ -123,7 +123,7 @@ export class AccountController {
   }
 
   @UseGuards(SessionAuthGuard)
-  @Throttle({ auth: { limit: 5, ttl: 60_000 } })
+  @RateLimit(5, "1m")
   @Patch("password")
   async changePassword(
     @Body() body: unknown,

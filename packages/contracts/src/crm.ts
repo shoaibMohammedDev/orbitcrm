@@ -162,23 +162,6 @@ export interface LeadConversionResult {
   lead: LeadDto;
 }
 
-export interface MoveDealStageInput {
-  stageId: string;
-}
-
-export interface DealStageTransitionDto {
-  actorId: string;
-  createdAt: string;
-  dealId: string;
-  fromStageId: string | null;
-  id: string;
-  toStageId: string;
-}
-
-export interface UpdateOwnerInput {
-  ownerId: string | null | undefined;
-}
-
 export const BULK_ACTIONS = ["archive", "delete", "assign"] as const;
 
 export type BulkAction = (typeof BULK_ACTIONS)[number];

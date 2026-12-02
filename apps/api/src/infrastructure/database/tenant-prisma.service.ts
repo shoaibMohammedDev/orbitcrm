@@ -71,7 +71,7 @@ export class TenantPrisma {
         await tx.$executeRaw`SELECT set_config('app.current_workspace_id', ${workspaceId}, true)`;
         return fn(tx);
       },
-      { maxWait: 5_000, timeout: 15_000 },
+      { maxWait: 10_000, timeout: 20_000 },
     );
   }
 }

@@ -23,6 +23,10 @@ services:
         sync: false
       - key: REDIS_URL
         sync: false
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
       - key: COOKIE_DOMAIN
         sync: false
       - key: GOOGLE_CLIENT_ID
@@ -68,22 +72,22 @@ services:
     healthCheckPath: /health
     envVars:
       - fromGroup: orbitcrm-shared
-      - key: OPENAI_BASE_URL
-        value: https://api.openai.com/v1
-      - key: OPENAI_API_KEY
+      - key: AI_PROVIDER
+        value: gemini
+      - key: GEMINI_API_KEY
         sync: false
       - key: AI_EMBEDDING_MODEL
-        value: text-embedding-3-small
+        value: gemini-embedding-001
       - key: AI_CHAT_MODEL
-        value: gpt-4o-mini
-      - key: AI_MODEL_NAME
-        sync: false
+        value: gemini-3.5-flash-lite
+      - key: AI_EMBEDDING_DIMENSION
+        value: "768"
+      - key: AI_TOP_K
+        value: "3"
       - key: CHUNK_SIZE
         value: "500"
       - key: CHUNK_OVERLAP
         value: "50"
-      - key: AI_EMBEDDING_DIMENSION
-        value: "1536"
       - key: LOG_LEVEL
         value: info
 

@@ -134,10 +134,3 @@ export const auditQuerySchema = z.object({
   classification: z.string().trim().max(32).optional(),
   resourceType: z.string().trim().max(64).optional(),
 });
-
-export const reportQuerySchema = z.object({
-  from: z.string().datetime().optional(),
-  to: z.string().datetime().optional(),
-  groupBy: z.enum(["day", "week", "month"]).optional(),
-  ownerId: uuid.optional(),
-});

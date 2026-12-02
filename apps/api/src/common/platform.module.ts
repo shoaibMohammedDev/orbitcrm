@@ -8,7 +8,6 @@ import { AuthEmailService } from "./email/auth-email.service";
 import { EmailService } from "./email/email.service";
 import { TokenCipher } from "./security/token-cipher";
 import { WorkspaceRelationChecks } from "./tenancy/workspace-relation-checks";
-import { ThrottlerRedisStorage } from "../infrastructure/cache/throttler-redis.storage";
 
 // @Global makes these shared providers visible to every feature module without re-importing it.
 @Global()
@@ -17,7 +16,6 @@ import { ThrottlerRedisStorage } from "../infrastructure/cache/throttler-redis.s
     AuditService,
     AuthEmailService,
     EmailService,
-    ThrottlerRedisStorage,
     WorkspaceRelationChecks,
     {
       provide: TokenCipher,
@@ -42,13 +40,6 @@ import { ThrottlerRedisStorage } from "../infrastructure/cache/throttler-redis.s
       inject: [ConfigService],
     },
   ],
-  exports: [
-    AuditService,
-    AuthEmailService,
-    EmailService,
-    ThrottlerRedisStorage,
-    TokenCipher,
-    WorkspaceRelationChecks,
-  ],
+  exports: [AuditService, AuthEmailService, EmailService, TokenCipher, WorkspaceRelationChecks],
 })
 export class PlatformModule {}

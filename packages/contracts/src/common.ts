@@ -1,9 +1,3 @@
-export interface ApiError {
-  code: string;
-  message: string;
-  fields?: Record<string, string[]>;
-}
-
 export interface PaginationQuery {
   page?: number;
   pageSize?: number;

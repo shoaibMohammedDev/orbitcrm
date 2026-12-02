@@ -15,6 +15,16 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       adapter: new PrismaPg({
         connectionString: config.getOrThrow<string>("DATABASE_URL"),
       }),
+      /*
+       * Neon's transaction-mode pooler and cold starts can exceed Prisma's default 2s
+       * transaction acquisition window, which surfaces as P2028 and breaks the Google
+       * sign-up path. Keep the longer timeout here so every interactive transaction
+       * inherits it; per-call options still override these values.
+       */
+      transactionOptions: {
+        maxWait: 10_000,
+        timeout: 20_000,
+      },
     });
   }
 

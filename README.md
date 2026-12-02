@@ -191,27 +191,69 @@ pnpm infra:down
 
 ## Environment Variables
 
-| Variable                     | Required    | Used by     | Purpose                                                           |
-| ---------------------------- | ----------- | ----------- | ----------------------------------------------------------------- |
-| `DATABASE_URL`               | Yes         | API, Prisma | PostgreSQL connection string                                      |
-| `REDIS_URL`                  | Production  | API, worker | Redis connection string; `rediss://` for Upstash                  |
-| `WEB_ORIGIN`                 | Yes         | API         | Allowed browser origin and OAuth redirect base                    |
-| `NODE_ENV`                   | Recommended | API, worker | `development`, `test`, or `production`; defaults to `development` |
-| `GOOGLE_CLIENT_ID`           | Production  | API         | Google OAuth client ID                                            |
-| `GOOGLE_CLIENT_SECRET`       | Production  | API         | Google OAuth client secret                                        |
-| `GOOGLE_CALLBACK_URL`        | Production  | API         | Exact OAuth redirect URI                                          |
-| `INTEGRATION_ENCRYPTION_KEY` | Production  | API         | 32+ character AES-256-GCM key for integration tokens              |
-| `COOKIE_DOMAIN`              | Optional    | API         | Shared parent domain for the session cookie                       |
-| `API_PORT`                   | Optional    | API         | Local API port; Render's `PORT` takes precedence                  |
-| `PORT`                       | Optional    | API         | Host-provided port override                                       |
-| `API_ORIGIN`                 | Yes         | Web         | API origin behind the web app's `/api/v1` rewrite                 |
-| `NEXT_PUBLIC_API_URL`        | Yes         | Web         | Public API base URL; `/api/v1` uses the same-origin rewrite       |
-| `NEXT_PUBLIC_SITE_URL`       | Yes         | Web         | Public site URL for metadata                                      |
-| `SMTP_*`, `CONTACT_EMAIL`    | Optional    | API         | Email delivery and contact inbox                                  |
+| Variable                     | Required    | Used by      | Purpose                                                           |
+| ---------------------------- | ----------- | ------------ | ----------------------------------------------------------------- |
+| `DATABASE_URL`               | Yes         | API, Prisma  | PostgreSQL connection string                                      |
+| `REDIS_URL`                  | Production  | API, worker  | Redis connection string; `rediss://` for Upstash                  |
+| `UPSTASH_REDIS_REST_URL`     | Production  | API          | Upstash REST endpoint for sessions and rate limiting              |
+| `UPSTASH_REDIS_REST_TOKEN`   | Production  | API          | Upstash REST token; startup fails in production when missing      |
+| `WEB_ORIGIN`                 | Yes         | API          | Allowed browser origin and OAuth redirect base                    |
+| `NODE_ENV`                   | Recommended | API, worker  | `development`, `test`, or `production`; defaults to `development` |
+| `GOOGLE_CLIENT_ID`           | Production  | API          | Google OAuth client ID                                            |
+| `GOOGLE_CLIENT_SECRET`       | Production  | API          | Google OAuth client secret                                        |
+| `GOOGLE_CALLBACK_URL`        | Production  | API          | Exact OAuth redirect URI                                          |
+| `INTEGRATION_ENCRYPTION_KEY` | Production  | API          | 32+ character AES-256-GCM key for integration tokens              |
+| `COOKIE_DOMAIN`              | Optional    | API          | Shared parent domain for the session cookie                       |
+| `API_PORT`                   | Optional    | API          | Local API port; Render's `PORT` takes precedence                  |
+| `PORT`                       | Optional    | API          | Host-provided port override                                       |
+| `API_ORIGIN`                 | Yes         | Web          | API origin behind the web app's `/api/v1` rewrite                 |
+| `NEXT_PUBLIC_API_URL`        | Yes         | Web          | Public API base URL; `/api/v1` uses the same-origin rewrite       |
+| `NEXT_PUBLIC_SITE_URL`       | Yes         | Web          | Public site URL for metadata                                      |
+| `SMTP_*`, `CONTACT_EMAIL`    | Optional    | API          | Email delivery and contact inbox                                  |
+| `AI_COPILOT_URL`             | AI          | API          | Python copilot base URL, e.g. `http://127.0.0.1:8000`             |
+| `AI_INTERNAL_TOKEN`          | AI          | API, copilot | Shared secret for the NestJS proxy to call the Python service     |
+| `AI_PROVIDER`                | Optional    | ai-copilot   | `gemini` (default when `GEMINI_API_KEY` is set) or `openai`       |
+| `GEMINI_API_KEY`             | AI          | ai-copilot   | Google AI Studio key for Gemini embeddings and chat               |
+| `AI_EMBEDDING_MODEL`         | Optional    | ai-copilot   | Embedding model; defaults to `gemini-embedding-001`               |
+| `AI_CHAT_MODEL`              | Optional    | ai-copilot   | Chat model; defaults to `gemini-3.5-flash-lite`                   |
+| `AI_EMBEDDING_DIMENSION`     | Optional    | ai-copilot   | Vector size; must match `ai_knowledge_base.embedding` (768)       |
+| `AI_TOP_K`                   | Optional    | ai-copilot   | Chunks retrieved per question (1–10; default 3)                   |
 
 `JWT_SECRET` is not used. Authentication is session-based.
 
 See [`.env.example`](.env.example) for the full local configuration template.
+
+### AI copilot
+
+The Python RAG service in `apps/ai-copilot` answers questions from a workspace
+knowledge base using pgvector retrieval. Google Gemini is the recommended provider:
+one Google AI Studio key covers both embeddings and generation.
+
+1. Create a free key at <https://aistudio.google.com/apikey>.
+2. Set `GEMINI_API_KEY` and a random `AI_INTERNAL_TOKEN` in `.env` (both are required
+   by the Python service; `AI_INTERNAL_TOKEN` must match the NestJS proxy).
+3. Install dependencies and start the service:
+
+   ```bash
+   python3 -m pip install -r apps/ai-copilot/requirements.txt
+   cd apps/ai-copilot && python3 -m uvicorn main:app --port 8000
+   ```
+
+4. Ingest content through the service's `POST /api/v1/ai/ingest` endpoint, then ask
+   questions through `POST /api/v1/ai/query` (proxied by the NestJS API).
+5. Open <http://localhost:3000/copilot> and choose **AI Copilot** in the sidebar to use
+   it from the browser. The FastAPI docs at <http://localhost:8000/docs> support direct
+   API testing after authorizing with `AI_INTERNAL_TOKEN`.
+
+`gemini-embedding-001` defaults to 3072 dimensions, so the provider explicitly
+requests `AI_EMBEDDING_DIMENSION=768` to match the `vector(768)` column. Switching to
+an embedding model with a different output size requires a matching migration.
+
+The copilot is an internal service: keep it on `127.0.0.1` locally or a private network
+in production, and use an `AI_INTERNAL_TOKEN` of at least 32 characters. `GET
+/health/ready` checks PostgreSQL availability. Architecture, security, provider, testing,
+and operations details live in [`docs/ai-copilot/`](docs/ai-copilot/). The full audit and
+prioritized backlog are in [`AI_COPILOT_AUDIT.md`](AI_COPILOT_AUDIT.md).
 
 ## Available Scripts
 
@@ -246,6 +288,7 @@ Base path: `/api/v1`
 | Data         | `/search`, `/duplicates`, `/imports`, `/custom-fields`, `/reports`, `/audit`                        |
 | Account      | `/account/profile`, `/account/password`, `/account/sessions`, `/account/preferences`                |
 | Integrations | `/integrations`, `/integrations/:id/test`, `/integrations/:id/deliveries`                           |
+| AI           | `/ai/query` (proxied to the Python copilot)                                                         |
 
 Authenticated requests use the `orbitcrm_session` cookie. Browser clients must send `credentials: "include"`.
 
@@ -274,10 +317,13 @@ Authenticated requests use the `orbitcrm_session` cookie. Browser clients must s
 
 ### Render
 
-- Build: `corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm build`
-- Start: `pnpm --filter @orbitcrm/api start`
-- Pre-deploy: `pnpm --filter @orbitcrm/database exec prisma migrate deploy`
+- Build: `corepack enable && corepack prepare pnpm@12.21.0 --activate && pnpm install --frozen-lockfile && pnpm turbo run build --filter=@orbitcrm/api...`
+- Start: `pnpm --filter @orbitcrm/api start:prod`
+- Migrations: the CD workflow runs `pnpm db:deploy` before triggering the deploy hook
 - Health check: `/api/v1/health/ready`
+
+Both `REDIS_URL` and the Upstash REST variables are required in production: the API uses
+Upstash for sessions/rate limiting and `REDIS_URL` for readiness checks and the worker queue.
 
 ### Vercel
 
@@ -316,16 +362,17 @@ pnpm test
 pnpm build
 ```
 
-The API has 33 Jest suites with 199 passing tests and an enforced coverage floor (30% lines, 25% branches/functions). CI runs the same quality gates, applies every Prisma migration to a clean PostgreSQL database, verifies no migrations are pending, and blocks critical dependency advisories. There is no browser e2e runner yet; that is future work.
+The API has 35 Jest suites with 215 passing tests and an enforced coverage floor (30% lines, 25% branches/functions). The AI copilot has a Python unittest suite covering chunking, prompt injection boundaries, settings, request validation, provider failures, and workspace isolation; CI runs it alongside the Node quality gates. CI also applies every Prisma migration to a clean PostgreSQL database, verifies no migrations are pending, and blocks critical dependency advisories. There is no browser e2e runner yet; that is future work.
 
 ## Known Limitations
 
-- Tenant isolation is application-level; there is no PostgreSQL row-level security.
+- Tenant isolation is application-level; there is no PostgreSQL row-level security (including `ai_knowledge_base`).
+- The AI copilot has no embedding-model versioning, chunk deduplication, or similarity threshold; CRM knowledge is a snapshot, not live tool-calling.
 - The deploy workflow runs on `main` or manual dispatch; preview environments and automated promotion are not configured.
 - The API allows one `WEB_ORIGIN` and one `GOOGLE_CALLBACK_URL`; each preview origin needs its own values.
 - The CSV importer handles simple comma/newline data and does not parse quoted fields; exports are RFC-style quoted.
 - Password reset and email verification require SMTP configuration; without it those endpoints return `email_not_configured`.
-- No AI, billing, passkeys, enterprise SSO, native mobile app, or browser e2e runner is implemented.
+- No billing, passkeys, enterprise SSO, native mobile app, or browser e2e runner is implemented.
 - No production topology, SLO, or load test is committed; the live deployment is a portfolio demo.
 
 ## License

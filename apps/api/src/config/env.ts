@@ -14,6 +14,8 @@ const envSchema = z
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
     TRUST_PROXY: z.coerce.number().int().nonnegative().default(1),
     REDIS_URL: z.string().min(1).optional(),
+    UPSTASH_REDIS_REST_URL: z.string().url().optional(),
+    UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
     WEB_ORIGIN: z.string().url(),
     GOOGLE_CLIENT_ID: z.string().min(1).optional(),
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
@@ -24,6 +26,8 @@ const envSchema = z
     SMTP_PASS: z.string().min(1).optional(),
     SMTP_FROM: z.string().min(1).optional(),
     CONTACT_EMAIL: z.string().email().optional(),
+    AI_COPILOT_URL: z.string().url().optional(),
+    AI_INTERNAL_TOKEN: z.string().min(1).optional(),
     INTEGRATION_ENCRYPTION_KEY: z.string().min(32).optional(),
     INTEGRATION_ENCRYPTION_KEY_PREVIOUS: z.string().optional(),
   })
@@ -62,6 +66,17 @@ const envSchema = z
         code: "custom",
         message: "REDIS_URL is required in production",
         path: ["REDIS_URL"],
+      });
+    }
+
+    if (
+      env.NODE_ENV === "production" &&
+      (!env.UPSTASH_REDIS_REST_URL || !env.UPSTASH_REDIS_REST_TOKEN)
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: "UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are required in production",
+        path: ["UPSTASH_REDIS_REST_URL"],
       });
     }
 

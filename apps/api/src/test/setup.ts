@@ -6,10 +6,16 @@ jest.mock("@nestjs/common", () => {
   const methodDecorator = () => () => undefined;
 
   const metadataDecorator = (target: unknown) => target;
+  const guardDecorator = (
+    target: unknown,
+    _key?: unknown,
+    descriptor?: PropertyDescriptor,
+  ): unknown => descriptor ?? target;
 
   return {
     BadRequestException: class BadRequestException extends Error {},
     ForbiddenException: class ForbiddenException extends Error {},
+    ServiceUnavailableException: class ServiceUnavailableException extends Error {},
     Body: () => identityDecorator,
     Controller: () => (target: unknown) => target,
     Delete: methodDecorator,
@@ -34,7 +40,7 @@ jest.mock("@nestjs/common", () => {
     Res: () => identityDecorator,
     SetMetadata: () => metadataDecorator,
     UnauthorizedException: class UnauthorizedException extends Error {},
-    UseGuards: () => identityDecorator,
+    UseGuards: () => guardDecorator,
     createParamDecorator: () => identityDecorator,
   };
 });

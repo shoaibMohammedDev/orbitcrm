@@ -39,10 +39,3 @@ export const updateMemberRoleSchema = z.object({
 });
 
 export type UpdateMemberRoleInput = z.infer<typeof updateMemberRoleSchema>;
-
-// The raw token from the invitation link; only its SHA-256 hash is persisted.
-export const invitationTokenSchema = z.object({
-  token: z.string().trim().min(20).max(128),
-});
-
-export type InvitationTokenInput = z.infer<typeof invitationTokenSchema>;

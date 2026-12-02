@@ -3,4 +3,6 @@ dist
 .next
 coverage
 .turbo
+.kilo
+.vscode
 pnpm-lock.yaml

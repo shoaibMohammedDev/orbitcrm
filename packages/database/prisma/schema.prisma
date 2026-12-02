@@ -62,33 +62,33 @@ model User {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  identities      OAuthIdentity[]
-  sessions        Session[]
-  authTokens      AuthToken[]
-  mfaFactors      MfaFactor[]
+  identities       OAuthIdentity[]
+  sessions         Session[]
+  authTokens       AuthToken[]
+  mfaFactors       MfaFactor[]
   mfaRecoveryCodes MfaRecoveryCode[]
-  memberships     WorkspaceMembership[]
-  sentInvitations WorkspaceInvitation[] @relation("InvitationsSent")
+  memberships      WorkspaceMembership[]
+  sentInvitations  WorkspaceInvitation[] @relation("InvitationsSent")
 
-  createdLeads     Lead[]     @relation("LeadCreator")
-  ownedLeads       Lead[]     @relation("LeadOwner")
-  createdCompanies Company[]  @relation("CompanyCreator")
-  createdContacts  Contact[]  @relation("ContactCreator")
-  createdDeals     Deal[]     @relation("DealCreator")
-  ownedDeals       Deal[]     @relation("DealOwner")
+  createdLeads     Lead[]    @relation("LeadCreator")
+  ownedLeads       Lead[]    @relation("LeadOwner")
+  createdCompanies Company[] @relation("CompanyCreator")
+  createdContacts  Contact[] @relation("ContactCreator")
+  createdDeals     Deal[]    @relation("DealCreator")
+  ownedDeals       Deal[]    @relation("DealOwner")
 
-  ownedActivities Activity[]   @relation("ActivityOwner")
-  createdActivities Activity[] @relation("ActivityCreator")
-  assignedTasks    Task[]      @relation("TaskAssignee")
-  createdTasks     Task[]      @relation("TaskCreator")
-  notifications  Notification[]
-  auditEvents    AuditEvent[]
-  stageTransitions DealStageTransition[]
-  teamMemberships TeamMembership[]
-  createdTeams    Team[]
-  preferences    UserPreference?
+  ownedActivities     Activity[]            @relation("ActivityOwner")
+  createdActivities   Activity[]            @relation("ActivityCreator")
+  assignedTasks       Task[]                @relation("TaskAssignee")
+  createdTasks        Task[]                @relation("TaskCreator")
+  notifications       Notification[]
+  auditEvents         AuditEvent[]
+  stageTransitions    DealStageTransition[]
+  teamMemberships     TeamMembership[]
+  createdTeams        Team[]
+  preferences         UserPreference?
   createdIntegrations Integration[]
-  createdImports  ImportJob[]
+  createdImports      ImportJob[]
 
   @@map("users")
 }
@@ -162,13 +162,13 @@ model MfaRecoveryCode {
 
 /// Single-use email links and MFA challenges. Only the SHA-256 hash is persisted.
 model AuthToken {
-  id        String         @id @default(uuid()) @db.Uuid
-  userId    String         @db.Uuid
+  id        String        @id @default(uuid()) @db.Uuid
+  userId    String        @db.Uuid
   type      AuthTokenType
-  tokenHash String         @unique @db.VarChar(64)
+  tokenHash String        @unique @db.VarChar(64)
   expiresAt DateTime
   usedAt    DateTime?
-  createdAt DateTime       @default(now())
+  createdAt DateTime      @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -191,21 +191,21 @@ model Workspace {
   invitations    WorkspaceInvitation[]
   activeSessions Session[]             @relation("ActiveWorkspace")
 
-  leads     Lead[]
-  companies Company[]
-  contacts  Contact[]
-  pipelines Pipeline[]
-  deals     Deal[]
-  activities Activity[]
-  tasks      Task[]
-  notifications Notification[]
-  auditEvents AuditEvent[]
-  teams      Team[]
-  customFields CustomFieldDefinition[]
+  leads             Lead[]
+  companies         Company[]
+  contacts          Contact[]
+  pipelines         Pipeline[]
+  deals             Deal[]
+  activities        Activity[]
+  tasks             Task[]
+  notifications     Notification[]
+  auditEvents       AuditEvent[]
+  teams             Team[]
+  customFields      CustomFieldDefinition[]
   customFieldValues CustomFieldValue[]
-  integrations Integration[]
-  imports    ImportJob[]
-  aiKnowledgeBase AiKnowledgeBase[]
+  integrations      Integration[]
+  imports           ImportJob[]
+  aiKnowledgeBase   AiKnowledgeBase[]
 
   @@map("workspaces")
 }
@@ -334,8 +334,8 @@ model PipelineStage {
   /// Unique per pipeline together with position, so reordering must avoid transient collisions.
   position   Int
 
-  pipeline Pipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
-  deals    Deal[]
+  pipeline        Pipeline              @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  deals           Deal[]
   transitionsFrom DealStageTransition[] @relation("TransitionFromStage")
   transitionsTo   DealStageTransition[] @relation("TransitionToStage")
 
@@ -361,11 +361,11 @@ model Deal {
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
-  workspace Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  company   Company?       @relation(fields: [companyId], references: [id], onDelete: SetNull)
-  stage     PipelineStage? @relation(fields: [stageId], references: [id], onDelete: SetNull)
-  owner     User?          @relation("DealOwner", fields: [ownerId], references: [id], onDelete: SetNull)
-  createdBy User           @relation("DealCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  workspace        Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  company          Company?              @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  stage            PipelineStage?        @relation(fields: [stageId], references: [id], onDelete: SetNull)
+  owner            User?                 @relation("DealOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  createdBy        User                  @relation("DealCreator", fields: [createdById], references: [id], onDelete: Cascade)
   stageTransitions DealStageTransition[]
 
   @@index([workspaceId, status])
@@ -519,16 +519,16 @@ model Notification {
 }
 
 model AuditEvent {
-  id             String             @id @default(uuid()) @db.Uuid
-  workspaceId    String             @db.Uuid
-  actorId        String             @db.Uuid
-  action         String             @db.VarChar(120)
-  resourceType   String             @db.VarChar(64)
-  resourceId     String?            @db.VarChar(64)
+  id             String              @id @default(uuid()) @db.Uuid
+  workspaceId    String              @db.Uuid
+  actorId        String              @db.Uuid
+  action         String              @db.VarChar(120)
+  resourceType   String              @db.VarChar(64)
+  resourceId     String?             @db.VarChar(64)
   classification AuditClassification @default(BUSINESS)
   metadata       Json?
-  correlationId  String?            @db.VarChar(64)
-  createdAt      DateTime           @default(now())
+  correlationId  String?             @db.VarChar(64)
+  createdAt      DateTime            @default(now())
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   actor     User      @relation(fields: [actorId], references: [id], onDelete: Cascade)
@@ -573,12 +573,12 @@ model TeamMembership {
 }
 
 model UserPreference {
-  id                String   @id @default(uuid()) @db.Uuid
-  userId            String   @unique @db.Uuid
-  timezone          String?  @db.VarChar(64)
-  locale            String?  @db.VarChar(16)
-  emailNotifications Boolean @default(true)
-  updatedAt         DateTime @updatedAt
+  id                 String   @id @default(uuid()) @db.Uuid
+  userId             String   @unique @db.Uuid
+  timezone           String?  @db.VarChar(64)
+  locale             String?  @db.VarChar(16)
+  emailNotifications Boolean  @default(true)
+  updatedAt          DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -599,7 +599,7 @@ model CustomFieldDefinition {
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 
-  workspace Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   values    CustomFieldValue[]
 
   @@unique([workspaceId, entityType, key])
@@ -617,7 +617,7 @@ model CustomFieldValue {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  workspace  Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace  Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   definition CustomFieldDefinition @relation(fields: [definitionId], references: [id], onDelete: Cascade)
 
   @@unique([definitionId, entityType, entityId])
@@ -636,8 +636,8 @@ model Integration {
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
-  workspace  Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  createdBy  User               @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  workspace  Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy  User              @relation(fields: [createdById], references: [id], onDelete: Cascade)
   deliveries WebhookDelivery[]
 
   @@index([workspaceId])
@@ -645,14 +645,14 @@ model Integration {
 }
 
 model WebhookDelivery {
-  id            String               @id @default(uuid()) @db.Uuid
-  integrationId String               @db.Uuid
-  event         String               @db.VarChar(120)
+  id            String                @id @default(uuid()) @db.Uuid
+  integrationId String                @db.Uuid
+  event         String                @db.VarChar(120)
   payload       Json
   status        WebhookDeliveryStatus @default(PENDING)
   responseCode  Int?
-  error         String?              @db.Text
-  createdAt     DateTime             @default(now())
+  error         String?               @db.Text
+  createdAt     DateTime              @default(now())
 
   integration Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
 
@@ -661,17 +661,17 @@ model WebhookDelivery {
 }
 
 model ImportJob {
-  id           String       @id @default(uuid()) @db.Uuid
-  workspaceId  String       @db.Uuid
-  entityType   String       @db.VarChar(64)
-  fileName     String       @db.VarChar(255)
-  status       ImportStatus @default(PENDING)
-  totalRows    Int          @default(0)
-  processedRows Int         @default(0)
-  errorReport  Json?
-  createdById  String       @db.Uuid
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  id            String       @id @default(uuid()) @db.Uuid
+  workspaceId   String       @db.Uuid
+  entityType    String       @db.VarChar(64)
+  fileName      String       @db.VarChar(255)
+  status        ImportStatus @default(PENDING)
+  totalRows     Int          @default(0)
+  processedRows Int          @default(0)
+  errorReport   Json?
+  createdById   String       @db.Uuid
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   createdBy User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
@@ -681,13 +681,13 @@ model ImportJob {
 }
 
 model AiKnowledgeBase {
-  id          String                 @id @default(uuid()) @db.Uuid
-  workspaceId String                 @db.Uuid
-  content     String                 @db.Text
-  source      String?                @db.VarChar(255)
-  embedding   Unsupported("vector(1536)")?
-  createdAt   DateTime               @default(now())
-  updatedAt   DateTime               @updatedAt
+  id          String                      @id @default(uuid()) @db.Uuid
+  workspaceId String                      @db.Uuid
+  content     String                      @db.Text
+  source      String?                     @db.VarChar(255)
+  embedding   Unsupported("vector(768)")?
+  createdAt   DateTime                    @default(now())
+  updatedAt   DateTime                    @updatedAt
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 

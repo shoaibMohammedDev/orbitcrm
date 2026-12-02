@@ -1,6 +1,11 @@
 .env
 .env.*
 !.env.example
+
+# Env files (never commit secrets)
+/.env
+/.env.local
+
 node_modules/
 dist/
 .next/
@@ -18,6 +23,10 @@ test-results/
 # Python
 __pycache__/
 *.py[cod]
+
+# Local tooling state
+.kilo/
+.vscode/
 
 # Logs
 pnpm-debug.log*

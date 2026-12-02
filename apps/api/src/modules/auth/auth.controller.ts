@@ -14,7 +14,6 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { Throttle } from "@nestjs/throttler";
 import type { AuthErrorCode, AuthSession } from "@orbitcrm/contracts";
 import {
   forgotPasswordSchema,
@@ -35,6 +34,7 @@ import { CurrentSession } from "../../common/auth/current-session.decorator";
 import { Public } from "../../common/auth/public.decorator";
 import { SessionAuthGuard } from "../../common/auth/session-auth.guard";
 import { SkipPermissions } from "../../common/authorization/decorators/skip-permissions.decorator";
+import { RateLimit } from "../../common/decorators/rate-limit.decorator";
 import { appendCookies, clearCookie, getCookie, serializeCookie } from "../../common/http/cookies";
 import { clientIp } from "../../common/http/request";
 import type { PasswordAuthResult } from "./auth.service";
@@ -58,7 +58,7 @@ export class AuthController {
   ) {}
 
   @Public()
-  @Throttle({ auth: { limit: 20, ttl: 60_000 } })
+  @RateLimit(20, "1m")
   @Get("google")
   async startGoogle(
     @Req() request: IncomingMessage,
@@ -95,7 +95,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ auth: { limit: 20, ttl: 60_000 } })
+  @RateLimit(20, "1m")
   @Get("google/callback")
   async googleCallback(
     @Req() request: IncomingMessage,
@@ -137,7 +137,7 @@ export class AuthController {
 
   // Registration and login override the global auth limit with tighter per-endpoint buckets.
   @Public()
-  @Throttle({ auth: { limit: 5, ttl: 60_000 } })
+  @RateLimit(5, "1m")
   @Post("register")
   async register(
     @Req() request: IncomingMessage,
@@ -166,7 +166,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ auth: { blockDuration: 60_000, limit: 10, ttl: 60_000 } })
+  @RateLimit(5, "1m")
   @Post("login")
   async login(
     @Req() request: IncomingMessage,
@@ -201,7 +201,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ auth: { blockDuration: 60_000, limit: 5, ttl: 60_000 } })
+  @RateLimit(5, "1m")
   @Post("mfa/verify")
   async verifyMfa(
     @Req() request: IncomingMessage,
@@ -234,7 +234,7 @@ export class AuthController {
     return { enabled: await this.mfa.isEnabled(session.user.id) };
   }
 
-  @Throttle({ auth: { limit: 5, ttl: 60_000 } })
+  @RateLimit(5, "1m")
   @Post("mfa/enroll")
   async enrollMfa(
     @Res() response: ServerResponse,
@@ -247,7 +247,7 @@ export class AuthController {
     );
   }
 
-  @Throttle({ auth: { limit: 5, ttl: 60_000 } })
+  @RateLimit(5, "1m")
   @Post("mfa/confirm")
   async confirmMfa(
     @Res() response: ServerResponse,
@@ -268,7 +268,7 @@ export class AuthController {
     this.writeJson(response, 200, { recoveryCodes });
   }
 
-  @Throttle({ auth: { limit: 5, ttl: 60_000 } })
+  @RateLimit(5, "1m")
   @Post("mfa/disable")
   async disableMfa(
     @Res() response: ServerResponse,
@@ -290,7 +290,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ auth: { blockDuration: 60_000, limit: 5, ttl: 60_000 } })
+  @RateLimit(5, "1m")
   @Post("forgot-password")
   async forgotPassword(@Res() response: ServerResponse, @Body() body: unknown): Promise<void> {
     const parsed = forgotPasswordSchema.safeParse(body);
@@ -314,7 +314,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ auth: { blockDuration: 60_000, limit: 5, ttl: 60_000 } })
+  @RateLimit(5, "1m")
   @Post("reset-password")
   async resetPassword(@Res() response: ServerResponse, @Body() body: unknown): Promise<void> {
     const parsed = resetPasswordSchema.safeParse(body);
@@ -336,7 +336,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ auth: { limit: 3, ttl: 60_000 } })
+  @RateLimit(3, "1m")
   @Post("resend-verification")
   async resendVerification(@Res() response: ServerResponse, @Body() body: unknown): Promise<void> {
     const parsed = forgotPasswordSchema.safeParse(body);
@@ -360,7 +360,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ auth: { limit: 10, ttl: 60_000 } })
+  @RateLimit(10, "1m")
   @Get("verify-email")
   async verifyEmail(
     @Res() response: ServerResponse,

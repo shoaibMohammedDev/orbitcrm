@@ -22,6 +22,18 @@ describe("validateEnv", () => {
     ).toThrow("GOOGLE_CLIENT_ID");
   });
 
+  it("preserves the AI copilot settings used by the proxy", () => {
+    const env = validateEnv(
+      baseEnv({
+        AI_COPILOT_URL: "http://127.0.0.1:8000",
+        AI_INTERNAL_TOKEN: "internal-token",
+      }),
+    );
+
+    expect(env.AI_COPILOT_URL).toBe("http://127.0.0.1:8000");
+    expect(env.AI_INTERNAL_TOKEN).toBe("internal-token");
+  });
+
   it("accepts a complete Google configuration", () => {
     const env = validateEnv(
       baseEnv({
@@ -34,7 +46,7 @@ describe("validateEnv", () => {
     expect(env.GOOGLE_CLIENT_ID).toBe("client-id");
   });
 
-  it("requires Google, Redis, SMTP and the encryption key in production", () => {
+  it("requires Google, Redis, Upstash, SMTP and the encryption key in production", () => {
     expect(() => validateEnv(baseEnv({ NODE_ENV: "production" }))).toThrow(
       "Invalid environment configuration",
     );
@@ -49,9 +61,29 @@ describe("validateEnv", () => {
         REDIS_URL: "redis://localhost:6379",
         SMTP_FROM: "OrbitCRM <no-reply@example.com>",
         SMTP_HOST: "smtp.example.com",
+        UPSTASH_REDIS_REST_TOKEN: "token",
+        UPSTASH_REDIS_REST_URL: "https://example.upstash.io",
       }),
     );
 
     expect(env.SMTP_HOST).toBe("smtp.example.com");
+    expect(env.UPSTASH_REDIS_REST_URL).toBe("https://example.upstash.io");
+  });
+
+  it("requires the Upstash REST credentials in production", () => {
+    expect(() =>
+      validateEnv(
+        baseEnv({
+          GOOGLE_CALLBACK_URL: "https://app.example.com/api/v1/auth/google/callback",
+          GOOGLE_CLIENT_ID: "client-id",
+          GOOGLE_CLIENT_SECRET: "client-secret",
+          INTEGRATION_ENCRYPTION_KEY: "a-stable-production-encryption-key",
+          NODE_ENV: "production",
+          REDIS_URL: "redis://localhost:6379",
+          SMTP_FROM: "OrbitCRM <no-reply@example.com>",
+          SMTP_HOST: "smtp.example.com",
+        }),
+      ),
+    ).toThrow("UPSTASH_REDIS_REST_URL");
   });
 });

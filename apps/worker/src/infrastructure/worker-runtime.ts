@@ -12,6 +12,7 @@ import { closeWithTimeout, parseBullMQConnection } from "../infrastructure/bullm
 import type { JobEnvelope } from "../jobs/job-envelope";
 import {
   WEBHOOK_DELIVERY_MAX_ATTEMPTS,
+  WORKER_CONCURRENCY,
   webhookDeliveryBackoffDelay,
   type WebhookDeliveryJobData,
 } from "../jobs/webhook-delivery-job";
@@ -36,7 +37,7 @@ export class WorkerRuntime implements OnModuleInit, OnModuleDestroy {
     const worker = new Worker<WebhookDeliveryJobData>(
       QUEUE_NAMES.WEBHOOK_DELIVERIES,
       (job) => this.processor.process(this.toEnvelope(job)),
-      { connection, concurrency: 5 },
+      { connection, concurrency: WORKER_CONCURRENCY },
     );
 
     worker.on("completed", (job) => {

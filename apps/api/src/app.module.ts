@@ -5,7 +5,6 @@ import { resolve } from "node:path";
 import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
-import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { LoggerModule } from "nestjs-pino";
 
 import { AiModule } from "./ai/ai.module";
@@ -15,8 +14,9 @@ import { AuthErrorFilter } from "./common/errors/auth-error.filter";
 import { RlsContextInterceptor } from "./common/interceptors/rls-context.interceptor";
 import { PlatformModule } from "./common/platform.module";
 import { CsrfGuard } from "./common/security/csrf.guard";
-import { ThrottlerRedisStorage } from "./infrastructure/cache/throttler-redis.storage";
+import { UpstashRatelimitGuard } from "./common/guards/upstash-ratelimit.guard";
 import { PrismaModule } from "./infrastructure/database/prisma.module";
+import { RedisModule } from "./infrastructure/redis/redis.module";
 import { validateEnv } from "./config/env";
 import { HealthModule } from "./health/health.module";
 import { AccountModule } from "./modules/account/account.module";
@@ -42,8 +42,9 @@ import { DealsModule } from "./modules/deals/deals.module";
 import { WorkspacesModule } from "./modules/workspaces/workspaces.module";
 
 /*
- * The global exception filter, the throttler guard, and the throttler configuration are
- * registered here, so feature modules inherit them without local declarations.
+ * The global exception filter and the security guards (Upstash rate limiting, CSRF, session auth,
+ * permissions) are registered here, so feature modules inherit them without local declarations.
+ * Rate limiting is backed by Upstash Redis (@upstash/ratelimit) for distributed/serverless use.
  */
 @Module({
   imports: [
@@ -55,6 +56,7 @@ import { WorkspacesModule } from "./modules/workspaces/workspaces.module";
     }),
     PlatformModule,
     PrismaModule,
+    RedisModule,
     LoggerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
@@ -75,28 +77,6 @@ import { WorkspacesModule } from "./modules/workspaces/workspaces.module";
             ],
           },
         },
-      }),
-    }),
-    ThrottlerModule.forRootAsync({
-      inject: [ThrottlerRedisStorage],
-      useFactory: (storage: ThrottlerRedisStorage) => ({
-        errorMessage: "Too many requests. Please try again later.",
-        getTracker: (request: Record<string, unknown>) => {
-          const socket = request["socket"] as { remoteAddress?: string } | undefined;
-          const ip =
-            (typeof request["ip"] === "string" ? request["ip"] : socket?.remoteAddress) ??
-            "unknown";
-          const body = request["body"] as { email?: unknown } | undefined;
-          const email =
-            typeof body?.email === "string" ? body.email.trim().toLowerCase() : undefined;
-
-          return email ? `${ip}|${email}` : ip;
-        },
-        storage,
-        throttlers: [
-          { limit: 10, name: "auth", setHeaders: true, ttl: 60_000 },
-          { blockDuration: 60_000, limit: 5, name: "contact", setHeaders: true, ttl: 600_000 },
-        ],
       }),
     }),
     HealthModule,
@@ -125,7 +105,7 @@ import { WorkspacesModule } from "./modules/workspaces/workspaces.module";
   ],
   providers: [
     { provide: APP_FILTER, useClass: AuthErrorFilter },
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: UpstashRatelimitGuard },
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: SessionAuthGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },

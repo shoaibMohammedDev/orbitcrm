@@ -1,9 +1,9 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 
 import { OAUTH_TRANSACTION_TTL_MS } from "../../common/auth/auth.constants";
-import type { TokenCipher } from "../../common/security/token-cipher";
+import { TokenCipher } from "../../common/security/token-cipher";
 import { sanitizeRedirectPath } from "@orbitcrm/validation";
 
 export type OAuthIntent = "link" | "login";
@@ -49,7 +49,7 @@ export function safeEqual(left: string, right: string): boolean {
 
 @Injectable()
 export class OAuthTransactionService {
-  constructor(private readonly cipher: TokenCipher) {}
+  constructor(@Inject(TokenCipher) private readonly cipher: TokenCipher) {}
 
   create(input: CreateOAuthTransactionInput): OAuthTransaction {
     const transaction: OAuthTransaction = {

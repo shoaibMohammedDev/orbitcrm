@@ -36,7 +36,10 @@ async function main(): Promise<void> {
     throw new Error("DATABASE_URL is required to seed the demo workspace");
   }
 
-  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  const prisma = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: url }),
+    transactionOptions: { maxWait: 10_000, timeout: 20_000 },
+  });
   const passwords = new PasswordService();
 
   try {

@@ -16,7 +16,3 @@ export const listQuerySchema = paginationSchema.extend({
 });
 
 export type ListQueryInput = z.infer<typeof listQuerySchema>;
-
-export const csvExportQuerySchema = listQuerySchema.omit({ page: true, pageSize: true });
-
-export type CsvExportQueryInput = z.infer<typeof csvExportQuerySchema>;

@@ -38,11 +38,6 @@ export function sanitizeRedirectPath(value: unknown, fallback = DEFAULT_REDIRECT
   return path;
 }
 
-export const redirectPathQuerySchema = z
-  .string()
-  .optional()
-  .transform((value) => sanitizeRedirectPath(value));
-
 export const workspaceSelectionSchema = z.object({
   workspaceId: z.string().uuid(),
 });

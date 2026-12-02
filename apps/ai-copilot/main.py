@@ -3,6 +3,7 @@ from __future__ import annotations
 import hmac
 import logging
 import os
+import time
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -10,9 +11,9 @@ from dataclasses import dataclass
 from typing import Annotated
 
 import psycopg2
-import psycopg2.pool
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Header, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Security, status
+from fastapi.security import APIKeyHeader
 from pgvector import Vector
 from pgvector.psycopg2 import register_vector
 from psycopg2.extras import execute_values
@@ -27,8 +28,7 @@ load_dotenv()
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO").upper())
 logger = logging.getLogger("ai-copilot")
 
-TOP_K = 3
-MAX_DB_CONNECTIONS = 10
+MIN_INTERNAL_TOKEN_LENGTH = 32
 
 
 @dataclass(frozen=True)
@@ -38,6 +38,7 @@ class Settings:
     embedding_dimension: int
     chunk_size: int
     chunk_overlap: int
+    top_k: int
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -47,23 +48,32 @@ class Settings:
         if missing:
             raise RuntimeError(f"Missing required environment variables: {', '.join(missing)}")
 
+        internal_token = os.environ["AI_INTERNAL_TOKEN"]
         chunk_size = int(os.environ.get("CHUNK_SIZE", "500"))
         chunk_overlap = int(os.environ.get("CHUNK_OVERLAP", "50"))
-        embedding_dimension = int(os.environ.get("AI_EMBEDDING_DIMENSION", "1536"))
+        embedding_dimension = int(os.environ.get("AI_EMBEDDING_DIMENSION", "768"))
+        top_k = int(os.environ.get("AI_TOP_K", "3"))
 
+        if len(internal_token) < MIN_INTERNAL_TOKEN_LENGTH:
+            raise RuntimeError(
+                f"AI_INTERNAL_TOKEN must be at least {MIN_INTERNAL_TOKEN_LENGTH} characters"
+            )
         if chunk_size <= 0:
             raise RuntimeError("CHUNK_SIZE must be a positive integer")
         if chunk_overlap < 0 or chunk_overlap >= chunk_size:
             raise RuntimeError("CHUNK_OVERLAP must be >= 0 and smaller than CHUNK_SIZE")
         if embedding_dimension <= 0:
             raise RuntimeError("AI_EMBEDDING_DIMENSION must be a positive integer")
+        if not 1 <= top_k <= 10:
+            raise RuntimeError("AI_TOP_K must be an integer between 1 and 10")
 
         return cls(
             database_url=os.environ["DATABASE_URL"],
-            internal_token=os.environ["AI_INTERNAL_TOKEN"],
+            internal_token=internal_token,
             embedding_dimension=embedding_dimension,
             chunk_size=chunk_size,
             chunk_overlap=chunk_overlap,
+            top_k=top_k,
         )
 
 
@@ -81,7 +91,7 @@ class IngestRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     workspace_id: str = Field(alias="workspaceId", min_length=1)
-    text: str = Field(min_length=10)
+    text: str = Field(min_length=10, max_length=200_000)
     source: str = Field(min_length=1, max_length=255)
 
 
@@ -103,28 +113,48 @@ class RagService:
         self.settings = settings
         self.embedding_provider = embedding_provider
         self.chat_provider = chat_provider
-        self._pool = psycopg2.pool.ThreadedConnectionPool(
-            minconn=1,
-            maxconn=MAX_DB_CONNECTIONS,
-            dsn=settings.database_url,
-        )
 
     def close(self) -> None:
-        self._pool.closeall()
+        pass
+
+    def _connect(self) -> psycopg2.extensions.connection:
+        connection = psycopg2.connect(self.settings.database_url, connect_timeout=15)
+        register_vector(connection)
+        return connection
 
     @staticmethod
     def build_context(sources: list[str]) -> str:
-        return (
-            "\n\n".join(f"[{index}] {source}" for index, source in enumerate(sources, start=1))
-            or "No relevant context was found for this workspace."
+        unique: list[str] = []
+        seen: set[str] = set()
+
+        for source in sources:
+            normalized = source.strip()
+            if not normalized or normalized in seen:
+                continue
+            seen.add(normalized)
+            unique.append(normalized)
+
+        if not unique:
+            return "No relevant context was found for this workspace."
+
+        return "\n\n".join(
+            f"[{index}] {source}" for index, source in enumerate(unique, start=1)
         )
 
-    def retrieve(self, workspace_id: str, embedding: list[float]) -> list[str]:
-        connection = self._pool.getconn()
+    def check_database(self) -> None:
+        connection = self._connect()
 
         try:
-            register_vector(connection)
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1")
+                cursor.fetchone()
+        finally:
+            connection.close()
 
+    def retrieve(self, workspace_id: str, embedding: list[float]) -> list[str]:
+        connection = self._connect()
+
+        try:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
@@ -135,11 +165,11 @@ class RagService:
                     ORDER BY embedding <=> %s::vector
                     LIMIT %s
                     """,
-                    (workspace_id, Vector(embedding), TOP_K),
+                    (workspace_id, Vector(embedding), self.settings.top_k),
                 )
                 return [row[0] for row in cursor.fetchall()]
         finally:
-            self._pool.putconn(connection)
+            connection.close()
 
     def store_chunks(
         self,
@@ -164,11 +194,9 @@ class RagService:
             for chunk, embedding in zip(chunks, embeddings, strict=True)
         ]
 
-        connection = self._pool.getconn()
+        connection = self._connect()
 
         try:
-            register_vector(connection)
-
             with connection.cursor() as cursor:
                 execute_values(
                     cursor,
@@ -187,7 +215,7 @@ class RagService:
             connection.rollback()
             raise
         finally:
-            self._pool.putconn(connection)
+            connection.close()
 
         return len(rows)
 
@@ -208,10 +236,11 @@ async def lifespan(_application: FastAPI) -> AsyncIterator[None]:
     _rag = service
 
     logger.info(
-        "AI copilot ready (embedding_provider=%s, chat_provider=%s, embedding_dimension=%s)",
+        "AI copilot ready (embedding_provider=%s, chat_provider=%s, embedding_dimension=%s, top_k=%s)",
         type(service.embedding_provider).__name__,
         type(service.chat_provider).__name__,
         settings.embedding_dimension,
+        settings.top_k,
     )
 
     try:
@@ -234,9 +263,12 @@ def get_rag() -> RagService:
     return _rag
 
 
+internal_token_header = APIKeyHeader(name="X-AI-Internal-Token", auto_error=False)
+
+
 def require_internal_token(
     rag: Annotated[RagService, Depends(get_rag)],
-    token: Annotated[str | None, Header(alias="X-AI-Internal-Token")] = None,
+    token: Annotated[str | None, Security(internal_token_header)] = None,
 ) -> None:
     if token is None or not hmac.compare_digest(token, rag.settings.internal_token):
         raise HTTPException(detail="Unauthorized", status_code=status.HTTP_401_UNAUTHORIZED)
@@ -245,6 +277,20 @@ def require_internal_token(
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "healthy"}
+
+
+@app.get("/health/ready")
+def readiness(rag: Annotated[RagService, Depends(get_rag)]) -> dict[str, str]:
+    try:
+        rag.check_database()
+    except psycopg2.Error as error:
+        logger.error("Readiness check failed (%s): %s", type(error).__name__, error)
+        raise HTTPException(
+            detail="Database unavailable",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        ) from error
+
+    return {"status": "ok", "database": "ok"}
 
 
 @app.post("/api/v1/ai/query", response_model=QueryResponse)
@@ -262,14 +308,28 @@ def query(
         ) from error
 
     try:
+        started = time.perf_counter()
         embedding = rag.embedding_provider.embed_text(body.question)
+        embedded = time.perf_counter()
         sources = rag.retrieve(workspace_id, embedding)
+        retrieved = time.perf_counter()
         answer = rag.chat_provider.generate_completion(
             prompt=body.question,
             context=rag.build_context(sources),
         )
+        completed = time.perf_counter()
+        logger.info(
+            "RAG query completed (workspace=%s, retrieved=%d, embed_ms=%.0f, "
+            "retrieve_ms=%.0f, generate_ms=%.0f, total_ms=%.0f)",
+            workspace_id,
+            len(sources),
+            (embedded - started) * 1000,
+            (retrieved - embedded) * 1000,
+            (completed - retrieved) * 1000,
+            (completed - started) * 1000,
+        )
     except (ProviderError, psycopg2.Error) as error:
-        logger.error("RAG query failed (%s)", type(error).__name__)
+        logger.error("RAG query failed (%s): %s", type(error).__name__, error)
         raise HTTPException(
             detail="Upstream service unavailable",
             status_code=status.HTTP_502_BAD_GATEWAY,
@@ -305,10 +365,12 @@ def ingest(
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
+    embed_started = time.perf_counter()
+
     try:
         embeddings = rag.embedding_provider.embed_texts(chunks)
     except (ProviderError, ValueError) as error:
-        logger.error("Embedding generation failed (%s)", type(error).__name__)
+        logger.error("Embedding generation failed (%s): %s", type(error).__name__, error)
         raise HTTPException(
             detail="Failed to generate embeddings for the supplied text",
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -331,14 +393,25 @@ def ingest(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )
 
+    embed_elapsed = time.perf_counter() - embed_started
+    store_started = time.perf_counter()
+
     try:
         created = rag.store_chunks(workspace_id, chunks, embeddings, body.source)
     except Exception as error:
-        logger.error("Knowledge base insert failed (%s)", type(error).__name__)
+        logger.error("Knowledge base insert failed (%s): %s", type(error).__name__, error)
         raise HTTPException(
             detail="Failed to store knowledge base chunks",
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         ) from error
+
+    logger.info(
+        "Knowledge ingested (workspace=%s, chunks=%d, embed_ms=%.0f, store_ms=%.0f)",
+        workspace_id,
+        created,
+        embed_elapsed * 1000,
+        (time.perf_counter() - store_started) * 1000,
+    )
 
     return IngestResponse(
         workspace_id=workspace_id,

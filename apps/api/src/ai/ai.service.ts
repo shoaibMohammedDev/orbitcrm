@@ -1,24 +1,42 @@
-import { Injectable, ServiceUnavailableException } from "@nestjs/common";
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  ServiceUnavailableException,
+} from "@nestjs/common";
 import { z } from "zod";
+
+import { PrismaService } from "../infrastructure/database/prisma.service";
 
 const aiQueryResponseSchema = z.object({
   answer: z.string(),
   sources: z.array(z.string()),
 });
 
+const aiIngestResponseSchema = z.object({
+  chunk_overlap: z.number().int().nonnegative(),
+  chunk_size: z.number().int().positive(),
+  chunks_created: z.number().int().nonnegative(),
+  source: z.string(),
+  workspace_id: z.string(),
+});
+
 export type AiQueryResponse = z.infer<typeof aiQueryResponseSchema>;
+export type AiIngestResponse = z.infer<typeof aiIngestResponseSchema>;
+export type AiSyncResponse = AiIngestResponse & { records: number };
 
 const REQUEST_TIMEOUT_MS = 30_000;
+const INGEST_TIMEOUT_MS = 60_000;
+const SYNC_TIMEOUT_MS = 180_000;
+const CRM_SNAPSHOT_PREFIX = "CRM snapshot";
+const CRM_RECORD_LIMIT = 50;
 
 @Injectable()
 export class AiService {
-  async query(workspaceId: string, question: string): Promise<AiQueryResponse> {
-    const baseUrl = process.env.AI_COPILOT_URL?.replace(/\/+$/, "");
-    const token = process.env.AI_INTERNAL_TOKEN;
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
-    if (!baseUrl || !token) {
-      throw new ServiceUnavailableException("AI copilot is not configured");
-    }
+  async query(workspaceId: string, question: string): Promise<AiQueryResponse> {
+    const { baseUrl, token } = this.connection();
 
     try {
       const response = await fetch(`${baseUrl}/api/v1/ai/query`, {
@@ -45,5 +63,153 @@ export class AiService {
     } catch {
       throw new ServiceUnavailableException("AI copilot is unavailable");
     }
+  }
+
+  async ingest(workspaceId: string, text: string, source: string): Promise<AiIngestResponse> {
+    return this.ingestText(workspaceId, text, source, INGEST_TIMEOUT_MS);
+  }
+
+  async syncCrm(workspaceId: string): Promise<AiSyncResponse> {
+    const [leads, companies, contacts, deals] = await Promise.all([
+      this.prisma.lead.findMany({
+        orderBy: { updatedAt: "desc" },
+        select: {
+          email: true,
+          name: true,
+          owner: { select: { email: true, name: true } },
+          phone: true,
+          source: true,
+          status: true,
+        },
+        take: CRM_RECORD_LIMIT,
+        where: { workspaceId },
+      }),
+      this.prisma.company.findMany({
+        orderBy: { name: "asc" },
+        select: { domain: true, name: true, phone: true },
+        take: CRM_RECORD_LIMIT,
+        where: { workspaceId },
+      }),
+      this.prisma.contact.findMany({
+        orderBy: { updatedAt: "desc" },
+        select: {
+          company: { select: { name: true } },
+          email: true,
+          name: true,
+          phone: true,
+        },
+        take: CRM_RECORD_LIMIT,
+        where: { workspaceId },
+      }),
+      this.prisma.deal.findMany({
+        orderBy: { updatedAt: "desc" },
+        select: {
+          amount: true,
+          company: { select: { name: true } },
+          currency: true,
+          owner: { select: { email: true, name: true } },
+          status: true,
+          title: true,
+        },
+        take: CRM_RECORD_LIMIT,
+        where: { workspaceId },
+      }),
+    ]);
+
+    const records = leads.length + companies.length + contacts.length + deals.length;
+
+    if (records === 0) {
+      throw new BadRequestException("This workspace has no CRM records to sync yet");
+    }
+
+    const lines = [
+      `CRM snapshot for workspace ${workspaceId} generated ${new Date().toISOString()}.`,
+      `Leads (${leads.length}):`,
+      ...(leads.length > 0
+        ? leads.map(
+            (lead) =>
+              `- ${lead.name} | status ${lead.status} | email ${lead.email} | phone ${lead.phone ?? "n/a"} | source ${lead.source ?? "n/a"} | owner ${lead.owner?.name ?? lead.owner?.email ?? "unassigned"}`,
+          )
+        : ["- None"]),
+      `Companies (${companies.length}):`,
+      ...(companies.length > 0
+        ? companies.map(
+            (company) =>
+              `- ${company.name} | domain ${company.domain ?? "n/a"} | phone ${company.phone ?? "n/a"}`,
+          )
+        : ["- None"]),
+      `Contacts (${contacts.length}):`,
+      ...(contacts.length > 0
+        ? contacts.map(
+            (contact) =>
+              `- ${contact.name} | email ${contact.email} | phone ${contact.phone ?? "n/a"} | company ${contact.company?.name ?? "n/a"}`,
+          )
+        : ["- None"]),
+      `Deals (${deals.length}):`,
+      ...(deals.length > 0
+        ? deals.map(
+            (deal) =>
+              `- ${deal.title} | status ${deal.status} | amount ${deal.amount.toString()} ${deal.currency} | company ${deal.company?.name ?? "n/a"} | owner ${deal.owner?.name ?? deal.owner?.email ?? "unassigned"}`,
+          )
+        : ["- None"]),
+    ];
+
+    const source = `${CRM_SNAPSHOT_PREFIX} ${new Date().toISOString()}`;
+    const result = await this.ingestText(workspaceId, lines.join("\n"), source, SYNC_TIMEOUT_MS);
+
+    await this.prisma.aiKnowledgeBase.deleteMany({
+      where: {
+        source: { not: source, startsWith: `${CRM_SNAPSHOT_PREFIX} ` },
+        workspaceId,
+      },
+    });
+
+    return { ...result, records };
+  }
+
+  private async ingestText(
+    workspaceId: string,
+    text: string,
+    source: string,
+    timeoutMs: number,
+  ): Promise<AiIngestResponse> {
+    const { baseUrl, token } = this.connection();
+
+    try {
+      const response = await fetch(`${baseUrl}/api/v1/ai/ingest`, {
+        body: JSON.stringify({ source, text, workspaceId }),
+        headers: {
+          "content-type": "application/json",
+          "x-ai-internal-token": token,
+        },
+        method: "POST",
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+
+      if (!response.ok) {
+        throw new Error(`AI copilot responded with status ${response.status}`);
+      }
+
+      const parsed = aiIngestResponseSchema.safeParse(await response.json());
+
+      if (!parsed.success) {
+        throw new Error("AI copilot returned an invalid ingest response");
+      }
+
+      return parsed.data;
+    } catch {
+      throw new ServiceUnavailableException("AI copilot could not store the knowledge");
+    }
+  }
+
+  private connection(): { baseUrl: string; token: string } {
+    const baseUrl = process.env.AI_COPILOT_URL?.replace(/\/+$/, "");
+    const token = process.env.AI_INTERNAL_TOKEN;
+
+    if (!baseUrl || !token) {
+      throw new ServiceUnavailableException("AI copilot is not configured");
+    }
+
+    return { baseUrl, token };
   }
 }
