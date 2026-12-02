@@ -31,7 +31,7 @@ A multi-tenant CRM for small sales teams — built to prove I can design and shi
 
 Small sales teams lose time to manual CRM upkeep and distrust pipeline numbers that are freely editable. I wanted a portfolio project that solves a concrete problem — capture a lead, move it through a real sales process, and produce an auditable pipeline — while demonstrating the engineering decisions behind a multi-tenant SaaS application.
 
-Out of scope by design: AI, billing, enterprise SSO, native mobile apps, and a formal production environment. Those are documented as future work, not claimed as delivered.
+Out of scope by design: billing, enterprise SSO, native mobile apps, and a formal production SLA. The AI copilot ships as an internal, private service; it is not a public endpoint. Remaining gaps are documented as future work, not claimed as delivered.
 
 ## Contents
 
@@ -85,13 +85,13 @@ Run `pnpm db:seed` locally to recreate the same demo workspace at any time.
 
 ## Key decisions
 
-| Decision                       | Why                                                                                        | Trade-off                                           |
-| ------------------------------ | ------------------------------------------------------------------------------------------ | --------------------------------------------------- |
-| Opaque DB-backed sessions      | Instant server-side revocation across devices; no JWT secret rotation problem.             | A session lookup on every request.                  |
-| Single-origin cookie rewrite   | `.vercel.app` and `.onrender.com` cannot share a cookie domain.                            | One `WEB_ORIGIN` and callback per deployment.       |
-| Shared schema + scoped helpers | Simpler migrations and queries for an SMB-scale tenant model.                              | Isolation is application-level, not PostgreSQL RLS. |
-| Explicit CRM lifecycle rules   | Lead conversion and stage transitions are auditable and produce trustworthy pipeline data. | More code than freely editable status fields.       |
-| No AI, billing, or SSO         | Keeps the portfolio focused on product correctness and zero external vendor dependency.    | Those remain future work.                           |
+| Decision                       | Why                                                                                        | Trade-off                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| Opaque DB-backed sessions      | Instant server-side revocation across devices; no JWT secret rotation problem.             | A session lookup on every request.                                  |
+| Single-origin cookie rewrite   | `.vercel.app` and `.onrender.com` cannot share a cookie domain.                            | One `WEB_ORIGIN` and callback per deployment.                       |
+| Shared schema + scoped helpers | Simpler migrations and queries for an SMB-scale tenant model.                              | Leads use PostgreSQL RLS; other tables rely on application scoping. |
+| Explicit CRM lifecycle rules   | Lead conversion and stage transitions are auditable and produce trustworthy pipeline data. | More code than freely editable status fields.                       |
+| No billing or enterprise SSO   | Keeps the portfolio focused on product correctness.                                        | Those remain future work. AI uses an internal Gemini service.       |
 
 ## Features
 
@@ -129,7 +129,7 @@ orbitcrm/
 ├── apps/
 │   ├── api/          NestJS REST API
 │   ├── web/          Next.js app
-│   └── worker/       BullMQ worker scaffold
+│   └── worker/       BullMQ worker (webhook delivery consumer)
 ├── packages/
 │   ├── contracts/    Shared API types and DTOs
 │   ├── database/     Prisma schema, migrations, generated client
@@ -137,7 +137,7 @@ orbitcrm/
 │   ├── ui/           Shared React components
 │   ├── utils/        Shared utilities
 │   └── config/       Shared TypeScript and ESLint config
-├── infrastructure/   Local Docker Compose guide
+├── infrastructure/   Local Docker Compose guide and backup scripts
 └── .github/          CI workflows
 ```
 
@@ -149,7 +149,7 @@ orbitcrm/
 | Client data      | TanStack Query 5 (React Query)                        |
 | API              | NestJS 12, TypeScript 5.9                             |
 | Database         | PostgreSQL (Neon), Prisma 7 with `@prisma/adapter-pg` |
-| Cache and queues | Redis (Upstash), ioredis, BullMQ worker scaffold      |
+| Cache and queues | Redis (Upstash), ioredis, BullMQ worker               |
 | Authentication   | Opaque session cookies, Google OAuth                  |
 | Validation       | Zod 4                                                 |
 | Monorepo         | pnpm 12, Turborepo 2                                  |
@@ -160,7 +160,7 @@ orbitcrm/
 
 ### Prerequisites
 
-- Node.js 22 or newer (CI uses Node 26; `.nvmrc` pins 26)
+- Node.js 24 LTS or newer (CI, `.nvmrc`, Docker, and Render pin Node 24)
 - pnpm 12.21.0
 - Docker, only if you want local PostgreSQL and Redis
 
@@ -191,33 +191,36 @@ pnpm infra:down
 
 ## Environment Variables
 
-| Variable                     | Required    | Used by      | Purpose                                                           |
-| ---------------------------- | ----------- | ------------ | ----------------------------------------------------------------- |
-| `DATABASE_URL`               | Yes         | API, Prisma  | PostgreSQL connection string                                      |
-| `REDIS_URL`                  | Production  | API, worker  | Redis connection string; `rediss://` for Upstash                  |
-| `UPSTASH_REDIS_REST_URL`     | Production  | API          | Upstash REST endpoint for sessions and rate limiting              |
-| `UPSTASH_REDIS_REST_TOKEN`   | Production  | API          | Upstash REST token; startup fails in production when missing      |
-| `WEB_ORIGIN`                 | Yes         | API          | Allowed browser origin and OAuth redirect base                    |
-| `NODE_ENV`                   | Recommended | API, worker  | `development`, `test`, or `production`; defaults to `development` |
-| `GOOGLE_CLIENT_ID`           | Production  | API          | Google OAuth client ID                                            |
-| `GOOGLE_CLIENT_SECRET`       | Production  | API          | Google OAuth client secret                                        |
-| `GOOGLE_CALLBACK_URL`        | Production  | API          | Exact OAuth redirect URI                                          |
-| `INTEGRATION_ENCRYPTION_KEY` | Production  | API          | 32+ character AES-256-GCM key for integration tokens              |
-| `COOKIE_DOMAIN`              | Optional    | API          | Shared parent domain for the session cookie                       |
-| `API_PORT`                   | Optional    | API          | Local API port; Render's `PORT` takes precedence                  |
-| `PORT`                       | Optional    | API          | Host-provided port override                                       |
-| `API_ORIGIN`                 | Yes         | Web          | API origin behind the web app's `/api/v1` rewrite                 |
-| `NEXT_PUBLIC_API_URL`        | Yes         | Web          | Public API base URL; `/api/v1` uses the same-origin rewrite       |
-| `NEXT_PUBLIC_SITE_URL`       | Yes         | Web          | Public site URL for metadata                                      |
-| `SMTP_*`, `CONTACT_EMAIL`    | Optional    | API          | Email delivery and contact inbox                                  |
-| `AI_COPILOT_URL`             | AI          | API          | Python copilot base URL, e.g. `http://127.0.0.1:8000`             |
-| `AI_INTERNAL_TOKEN`          | AI          | API, copilot | Shared secret for the NestJS proxy to call the Python service     |
-| `AI_PROVIDER`                | Optional    | ai-copilot   | `gemini` (default when `GEMINI_API_KEY` is set) or `openai`       |
-| `GEMINI_API_KEY`             | AI          | ai-copilot   | Google AI Studio key for Gemini embeddings and chat               |
-| `AI_EMBEDDING_MODEL`         | Optional    | ai-copilot   | Embedding model; defaults to `gemini-embedding-001`               |
-| `AI_CHAT_MODEL`              | Optional    | ai-copilot   | Chat model; defaults to `gemini-3.5-flash-lite`                   |
-| `AI_EMBEDDING_DIMENSION`     | Optional    | ai-copilot   | Vector size; must match `ai_knowledge_base.embedding` (768)       |
-| `AI_TOP_K`                   | Optional    | ai-copilot   | Chunks retrieved per question (1–10; default 3)                   |
+| Variable                            | Required    | Used by      | Purpose                                                           |
+| ----------------------------------- | ----------- | ------------ | ----------------------------------------------------------------- |
+| `DATABASE_URL`                      | Yes         | API, Prisma  | PostgreSQL connection string                                      |
+| `REDIS_URL`                         | Production  | API, worker  | Redis connection string; `rediss://` for Upstash                  |
+| `UPSTASH_REDIS_REST_URL`            | Production  | API          | Upstash REST endpoint for sessions and rate limiting              |
+| `UPSTASH_REDIS_REST_TOKEN`          | Production  | API          | Upstash REST token; startup fails in production when missing      |
+| `WEB_ORIGIN`                        | Yes         | API          | Allowed browser origin and OAuth redirect base                    |
+| `NODE_ENV`                          | Recommended | API, worker  | `development`, `test`, or `production`; defaults to `development` |
+| `GOOGLE_CLIENT_ID`                  | Production  | API          | Google OAuth client ID                                            |
+| `GOOGLE_CLIENT_SECRET`              | Production  | API          | Google OAuth client secret                                        |
+| `GOOGLE_CALLBACK_URL`               | Production  | API          | Exact OAuth redirect URI                                          |
+| `INTEGRATION_ENCRYPTION_KEY`        | Production  | API          | 32+ character AES-256-GCM key for integration tokens              |
+| `COOKIE_DOMAIN`                     | Optional    | API          | Shared parent domain for the session cookie                       |
+| `API_PORT`                          | Optional    | API          | Local API port; Render's `PORT` takes precedence                  |
+| `PORT`                              | Optional    | API          | Host-provided port override                                       |
+| `API_ORIGIN`                        | Yes         | Web          | API origin behind the web app's `/api/v1` rewrite                 |
+| `NEXT_PUBLIC_API_URL`               | Yes         | Web          | Public API base URL; `/api/v1` uses the same-origin rewrite       |
+| `NEXT_PUBLIC_SITE_URL`              | Yes         | Web          | Public site URL for metadata                                      |
+| `SMTP_HOST`, `SMTP_FROM`            | Production  | API          | Email delivery; production startup requires both                  |
+| `CONTACT_EMAIL`                     | Optional    | API          | Contact-form inbox                                                |
+| `METRICS_TOKEN`                     | Optional    | API          | Bearer token for `/api/v1/metrics`; 404 when unset in production  |
+| `NEXT_PUBLIC_SHOW_DEMO_CREDENTIALS` | Optional    | Web          | Shows seeded demo credentials on the login page when `true`       |
+| `AI_COPILOT_URL`                    | AI          | API          | Internal copilot URL, e.g. `http://127.0.0.1:8000`                |
+| `AI_INTERNAL_TOKEN`                 | AI          | API, copilot | Shared secret (32+ characters in production)                      |
+| `AI_PROVIDER`                       | Optional    | ai-copilot   | `gemini` (default when `GEMINI_API_KEY` is set) or `openai`       |
+| `GEMINI_API_KEY`                    | AI          | ai-copilot   | Google AI Studio key for Gemini embeddings and chat               |
+| `AI_EMBEDDING_MODEL`                | Optional    | ai-copilot   | Embedding model; defaults to `gemini-embedding-001`               |
+| `AI_CHAT_MODEL`                     | Optional    | ai-copilot   | Chat model; defaults to `gemini-3.5-flash-lite`                   |
+| `AI_EMBEDDING_DIMENSION`            | Optional    | ai-copilot   | Vector size; must match `ai_knowledge_base.embedding` (768)       |
+| `AI_TOP_K`                          | Optional    | ai-copilot   | Chunks retrieved per question (1–10; default 3)                   |
 
 `JWT_SECRET` is not used. Authentication is session-based.
 
@@ -242,18 +245,19 @@ one Google AI Studio key covers both embeddings and generation.
 4. Ingest content through the service's `POST /api/v1/ai/ingest` endpoint, then ask
    questions through `POST /api/v1/ai/query` (proxied by the NestJS API).
 5. Open <http://localhost:3000/copilot> and choose **AI Copilot** in the sidebar to use
-   it from the browser. The FastAPI docs at <http://localhost:8000/docs> support direct
-   API testing after authorizing with `AI_INTERNAL_TOKEN`.
+   it from the browser. Local FastAPI docs at <http://localhost:8000/docs> support direct
+   API testing after authorizing with `AI_INTERNAL_TOKEN`; docs are disabled when
+   `NODE_ENV=production`.
 
 `gemini-embedding-001` defaults to 3072 dimensions, so the provider explicitly
 requests `AI_EMBEDDING_DIMENSION=768` to match the `vector(768)` column. Switching to
 an embedding model with a different output size requires a matching migration.
 
-The copilot is an internal service: keep it on `127.0.0.1` locally or a private network
-in production, and use an `AI_INTERNAL_TOKEN` of at least 32 characters. `GET
-/health/ready` checks PostgreSQL availability. Architecture, security, provider, testing,
-and operations details live in [`docs/ai-copilot/`](docs/ai-copilot/). The full audit and
-prioritized backlog are in [`AI_COPILOT_AUDIT.md`](AI_COPILOT_AUDIT.md).
+The copilot is an internal service: keep it on `127.0.0.1` locally or a Render private
+service (`type: pserv`) in production, and use an `AI_INTERNAL_TOKEN` of at least 32
+characters. `GET /health/ready` checks PostgreSQL availability and is the Render health
+check. The API also runs a background worker (`orbitcrm-worker`) that consumes webhook
+delivery jobs; without it, deliveries stay pending.
 
 ## Available Scripts
 
@@ -298,7 +302,7 @@ Authenticated requests use the `orbitcrm_session` cookie. Browser clients must s
 - **Cookies:** `HttpOnly`, `SameSite=Lax`, and `Secure` in production.
 - **OAuth:** Google sign-in with a short-lived AES-256-GCM encrypted state carrying the PKCE transaction.
 - **Authorization:** Role-based access control with a role ceiling and permission guards.
-- **Tenant isolation:** Workspace scoping enforced in application code. There is no PostgreSQL row-level security.
+- **Tenant isolation:** Workspace scoping is enforced in application code. Leads additionally use PostgreSQL RLS; other tenant tables do not yet.
 - **Audit:** Append-only audit events with single-level metadata redaction.
 - **Integration tokens:** Encrypted at rest with AES-256-GCM.
 - **Webhooks:** SSRF-guarded outbound URLs; HTTPS is required in production.
@@ -362,11 +366,11 @@ pnpm test
 pnpm build
 ```
 
-The API has 35 Jest suites with 215 passing tests and an enforced coverage floor (30% lines, 25% branches/functions). The AI copilot has a Python unittest suite covering chunking, prompt injection boundaries, settings, request validation, provider failures, and workspace isolation; CI runs it alongside the Node quality gates. CI also applies every Prisma migration to a clean PostgreSQL database, verifies no migrations are pending, and blocks critical dependency advisories. There is no browser e2e runner yet; that is future work.
+The API has 36 Jest suites with 226 passing tests and an enforced coverage floor (30% lines, 25% branches/functions). The AI copilot has a Python unittest suite covering chunking, prompt injection boundaries, settings, request validation, provider failures, and workspace isolation; CI runs it alongside the Node quality gates. CI also applies every Prisma migration to a clean PostgreSQL database, verifies no migrations are pending, and blocks critical dependency advisories. There is no browser e2e runner yet; that is future work.
 
 ## Known Limitations
 
-- Tenant isolation is application-level; there is no PostgreSQL row-level security (including `ai_knowledge_base`).
+- Tenant isolation is application-level for most tables; leads use PostgreSQL RLS. `ai_knowledge_base` has no RLS.
 - The AI copilot has no embedding-model versioning, chunk deduplication, or similarity threshold; CRM knowledge is a snapshot, not live tool-calling.
 - The deploy workflow runs on `main` or manual dispatch; preview environments and automated promotion are not configured.
 - The API allows one `WEB_ORIGIN` and one `GOOGLE_CALLBACK_URL`; each preview origin needs its own values.
