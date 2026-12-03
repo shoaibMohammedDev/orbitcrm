@@ -193,36 +193,36 @@ pnpm infra:down
 
 ## Environment Variables
 
-| Variable                            | Required    | Used by      | Purpose                                                           |
-| ----------------------------------- | ----------- | ------------ | ----------------------------------------------------------------- |
-| `DATABASE_URL`                      | Yes         | API, Prisma  | PostgreSQL connection string                                      |
-| `REDIS_URL`                         | Production  | API, worker  | Redis connection string; `rediss://` for Upstash                  |
-| `UPSTASH_REDIS_REST_URL`            | Production  | API          | Upstash REST endpoint for sessions and rate limiting              |
-| `UPSTASH_REDIS_REST_TOKEN`          | Production  | API          | Upstash REST token; startup fails in production when missing      |
-| `WEB_ORIGIN`                        | Yes         | API          | Allowed browser origin and OAuth redirect base                    |
-| `NODE_ENV`                          | Recommended | API, worker  | `development`, `test`, or `production`; defaults to `development` |
-| `GOOGLE_CLIENT_ID`                  | Production  | API          | Google OAuth client ID                                            |
-| `GOOGLE_CLIENT_SECRET`              | Production  | API          | Google OAuth client secret                                        |
-| `GOOGLE_CALLBACK_URL`               | Production  | API          | Exact OAuth redirect URI                                          |
-| `INTEGRATION_ENCRYPTION_KEY`        | Production  | API          | 32+ character AES-256-GCM key for integration tokens              |
-| `COOKIE_DOMAIN`                     | Optional    | API          | Shared parent domain for the session cookie                       |
-| `API_PORT`                          | Optional    | API          | Local API port; Render's `PORT` takes precedence                  |
-| `PORT`                              | Optional    | API          | Host-provided port override                                       |
-| `API_ORIGIN`                        | Yes         | Web          | API origin behind the web app's `/api/v1` rewrite                 |
-| `NEXT_PUBLIC_API_URL`               | Yes         | Web          | Public API base URL; `/api/v1` uses the same-origin rewrite       |
-| `NEXT_PUBLIC_SITE_URL`              | Yes         | Web          | Public site URL for metadata                                      |
-| `SMTP_HOST`, `SMTP_FROM`            | Production  | API          | Email delivery; production startup requires both                  |
-| `CONTACT_EMAIL`                     | Optional    | API          | Contact-form inbox                                                |
-| `METRICS_TOKEN`                     | Optional    | API          | Bearer token for `/api/v1/metrics`; 404 when unset in production  |
-| `NEXT_PUBLIC_SHOW_DEMO_CREDENTIALS` | Optional    | Web          | Shows seeded demo credentials on the login page when `true`       |
+| Variable                            | Required    | Used by      | Purpose                                                               |
+| ----------------------------------- | ----------- | ------------ | --------------------------------------------------------------------- |
+| `DATABASE_URL`                      | Yes         | API, Prisma  | PostgreSQL connection string                                          |
+| `REDIS_URL`                         | Production  | API, worker  | Redis connection string; `rediss://` for Upstash                      |
+| `UPSTASH_REDIS_REST_URL`            | Production  | API          | Upstash REST endpoint for sessions and rate limiting                  |
+| `UPSTASH_REDIS_REST_TOKEN`          | Production  | API          | Upstash REST token; startup fails in production when missing          |
+| `WEB_ORIGIN`                        | Yes         | API          | Allowed browser origin and OAuth redirect base                        |
+| `NODE_ENV`                          | Recommended | API, worker  | `development`, `test`, or `production`; defaults to `development`     |
+| `GOOGLE_CLIENT_ID`                  | Production  | API          | Google OAuth client ID                                                |
+| `GOOGLE_CLIENT_SECRET`              | Production  | API          | Google OAuth client secret                                            |
+| `GOOGLE_CALLBACK_URL`               | Production  | API          | Exact OAuth redirect URI                                              |
+| `INTEGRATION_ENCRYPTION_KEY`        | Production  | API          | 32+ character AES-256-GCM key for integration tokens                  |
+| `COOKIE_DOMAIN`                     | Optional    | API          | Shared parent domain for the session cookie                           |
+| `API_PORT`                          | Optional    | API          | Local API port; Render's `PORT` takes precedence                      |
+| `PORT`                              | Optional    | API          | Host-provided port override                                           |
+| `API_ORIGIN`                        | Yes         | Web          | API origin behind the web app's `/api/v1` rewrite                     |
+| `NEXT_PUBLIC_API_URL`               | Yes         | Web          | Public API base URL; `/api/v1` uses the same-origin rewrite           |
+| `NEXT_PUBLIC_SITE_URL`              | Yes         | Web          | Public site URL for metadata                                          |
+| `SMTP_HOST`, `SMTP_FROM`            | Production  | API          | Email delivery; production startup requires both                      |
+| `CONTACT_EMAIL`                     | Optional    | API          | Contact-form inbox                                                    |
+| `METRICS_TOKEN`                     | Optional    | API          | Bearer token for `/api/v1/metrics`; 404 when unset in production      |
+| `NEXT_PUBLIC_SHOW_DEMO_CREDENTIALS` | Optional    | Web          | Shows seeded demo credentials on the login page when `true`           |
 | `AI_COPILOT_URL`                    | AI          | API          | Internal copilot URL; `http://127.0.0.1:8000` in the shared container |
-| `AI_INTERNAL_TOKEN`                 | AI          | API, copilot | Shared secret (32+ characters in production)                      |
-| `AI_PROVIDER`                       | Optional    | ai-copilot   | `gemini` (default when `GEMINI_API_KEY` is set) or `openai`       |
-| `GEMINI_API_KEY`                    | AI          | ai-copilot   | Google AI Studio key for Gemini embeddings and chat               |
-| `AI_EMBEDDING_MODEL`                | Optional    | ai-copilot   | Embedding model; defaults to `gemini-embedding-001`               |
-| `AI_CHAT_MODEL`                     | Optional    | ai-copilot   | Chat model; defaults to `gemini-3.5-flash-lite`                   |
-| `AI_EMBEDDING_DIMENSION`            | Optional    | ai-copilot   | Vector size; must match `ai_knowledge_base.embedding` (768)       |
-| `AI_TOP_K`                          | Optional    | ai-copilot   | Chunks retrieved per question (1–10; default 3)                   |
+| `AI_INTERNAL_TOKEN`                 | AI          | API, copilot | Shared secret (32+ characters in production)                          |
+| `AI_PROVIDER`                       | Optional    | ai-copilot   | `gemini` (default when `GEMINI_API_KEY` is set) or `openai`           |
+| `GEMINI_API_KEY`                    | AI          | ai-copilot   | Google AI Studio key for Gemini embeddings and chat                   |
+| `AI_EMBEDDING_MODEL`                | Optional    | ai-copilot   | Embedding model; defaults to `gemini-embedding-001`                   |
+| `AI_CHAT_MODEL`                     | Optional    | ai-copilot   | Chat model; defaults to `gemini-3.5-flash-lite`                       |
+| `AI_EMBEDDING_DIMENSION`            | Optional    | ai-copilot   | Vector size; must match `ai_knowledge_base.embedding` (768)           |
+| `AI_TOP_K`                          | Optional    | ai-copilot   | Chunks retrieved per question (1–10; default 3)                       |
 
 `JWT_SECRET` is not used. Authentication is session-based.
 

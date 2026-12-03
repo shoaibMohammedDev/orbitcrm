@@ -47,15 +47,11 @@ process.on("SIGTERM", () => shutdown(0));
 process.on("SIGINT", () => shutdown(0));
 
 for (const service of services) {
-  const child = spawn(
-    process.execPath,
-    [resolve(process.cwd(), service.file)],
-    {
-      cwd: process.cwd(),
-      env: process.env,
-      stdio: "inherit",
-    },
-  );
+  const child = spawn(process.execPath, [resolve(process.cwd(), service.file)], {
+    cwd: process.cwd(),
+    env: process.env,
+    stdio: "inherit",
+  });
 
   children.add(child);
 
@@ -67,9 +63,7 @@ for (const service of services) {
   child.on("close", (code, signal) => {
     children.delete(child);
 
-    console.log(
-      `[${service.name}] exited (code=${code}, signal=${signal})`,
-    );
+    console.log(`[${service.name}] exited (code=${code}, signal=${signal})`);
 
     if (!stopping) {
       shutdown(code ?? 1);
