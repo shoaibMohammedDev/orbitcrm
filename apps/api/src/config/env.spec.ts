@@ -40,6 +40,28 @@ describe("validateEnv", () => {
     );
   });
 
+  it("accepts SMTP credentials configured together", () => {
+    const env = validateEnv(
+      baseEnv({
+        SMTP_HOST: "smtp.example.com",
+        SMTP_PASS: "smtp-password",
+        SMTP_USER: "smtp-user",
+      }),
+    );
+
+    expect(env.SMTP_USER).toBe("smtp-user");
+    expect(env.SMTP_PASS).toBe("smtp-password");
+  });
+
+  it("rejects a partial SMTP credential pair", () => {
+    expect(() =>
+      validateEnv(baseEnv({ SMTP_HOST: "smtp.example.com", SMTP_USER: "smtp-user" })),
+    ).toThrow("SMTP_USER");
+    expect(() =>
+      validateEnv(baseEnv({ SMTP_HOST: "smtp.example.com", SMTP_PASS: "smtp-password" })),
+    ).toThrow("SMTP_USER");
+  });
+
   it("rejects a weak AI copilot token in production", () => {
     expect(() =>
       validateEnv(

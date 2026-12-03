@@ -555,4 +555,19 @@ describe("AuthService", () => {
     );
     expect(emails.sendEmailVerification).toHaveBeenCalled();
   });
+
+  it("returns a delivery failure when the verification email cannot be sent", async () => {
+    emails.configured = true;
+    account.findUserForVerification.mockResolvedValue({
+      email: "person@example.com",
+      emailVerifiedAt: null,
+      id: "user-1",
+    });
+    emails.sendEmailVerification.mockRejectedValue(new Error("smtp unavailable"));
+
+    await expect(service.requestEmailVerification("person@example.com")).rejects.toMatchObject({
+      code: "email_delivery_failed",
+      message: "The verification email could not be sent",
+    });
+  });
 });

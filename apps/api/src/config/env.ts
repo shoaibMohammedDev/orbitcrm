@@ -55,6 +55,14 @@ const envSchema = z
       });
     }
 
+    if (Boolean(env.SMTP_USER) !== Boolean(env.SMTP_PASS)) {
+      context.addIssue({
+        code: "custom",
+        message: "SMTP_USER and SMTP_PASS must be configured together",
+        path: ["SMTP_USER"],
+      });
+    }
+
     // The Python service rejects short tokens; catch it before the API starts forwarding traffic.
     if (
       env.NODE_ENV === "production" &&

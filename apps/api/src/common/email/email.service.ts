@@ -66,12 +66,35 @@ export class EmailService {
       throw new Error("SMTP is not configured");
     }
 
-    await this.transporter.sendMail({
-      from: this.from,
-      ...(html ? { html } : {}),
-      subject,
-      text,
-      to,
-    });
+    try {
+      await this.transporter.sendMail({
+        from: this.from,
+        ...(html ? { html } : {}),
+        subject,
+        text,
+        to,
+      });
+    } catch (error) {
+      this.logSendFailure("required", error);
+      throw error;
+    }
+  }
+
+  private logSendFailure(action: string, error: unknown): void {
+    const details = (error ?? {}) as {
+      code?: unknown;
+      command?: unknown;
+      response?: unknown;
+      responseCode?: unknown;
+    };
+    const response = String(details.response ?? "")
+      .replace(/\s+/g, " ")
+      .replace(/re_[A-Za-z0-9_-]+/g, "[redacted]")
+      .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, "[email]")
+      .slice(0, 200);
+
+    this.logger.error(
+      `Email ${action} failed code=${String(details.code ?? "")} command=${String(details.command ?? "")} responseCode=${String(details.responseCode ?? "")} response=${response}`,
+    );
   }
 }
