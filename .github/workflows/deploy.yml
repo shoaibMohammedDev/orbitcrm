@@ -37,6 +37,32 @@ jobs:
             exit 1
           fi
 
+      - name: Validate required deployment secrets
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
+          API_DEPLOY_HOOK: ${{ secrets.API_DEPLOY_HOOK }}
+          API_HEALTH_URL: ${{ secrets.API_HEALTH_URL }}
+          WEB_DEPLOY_HOOK: ${{ secrets.WEB_DEPLOY_HOOK }}
+        run: |
+          missing=()
+          if [ -z "$DATABASE_URL" ] && [ -z "$DATABASE_URL_UNPOOLED" ]; then
+            missing+=("DATABASE_URL_UNPOOLED or DATABASE_URL")
+          fi
+          if [ -z "$API_DEPLOY_HOOK" ]; then
+            missing+=("API_DEPLOY_HOOK")
+          fi
+          if [ -z "$API_HEALTH_URL" ]; then
+            missing+=("API_HEALTH_URL")
+          fi
+          if [ -z "$WEB_DEPLOY_HOOK" ]; then
+            missing+=("WEB_DEPLOY_HOOK")
+          fi
+          if [ ${#missing[@]} -gt 0 ]; then
+            printf 'Missing required deployment secrets: %s\n' "${missing[*]}" >&2
+            exit 1
+          fi
+
       - uses: pnpm/action-setup@v4
         with:
           version: 12.21.0
