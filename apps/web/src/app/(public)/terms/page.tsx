@@ -41,7 +41,7 @@ const sections = [
   {
     title: "Customer data",
     body: [
-      "Records entered into a workspace remain the responsibility of the customer. The reviewed agreement will set out how OrbitCRM processes that data on the customer's behalf, including the roles described in the draft privacy notice at /privacy.",
+      "Records entered into a workspace remain the responsibility of the customer. The reviewed agreement will set out how OrbitCRM processes that data on the customer's behalf, including the roles described in the privacy notice at /privacy.",
       "No data processing agreement is in place today, and no commitments about data location, subprocessors, or retention are made by this draft.",
     ],
   },
@@ -62,7 +62,7 @@ const sections = [
   {
     title: "Privacy",
     body: [
-      "The draft privacy notice at /privacy describes the personal data the service is designed to process and the topics a published notice will cover. It is also subject to legal review.",
+      "The privacy notice at /privacy describes the personal data the service processes and how it is handled.",
     ],
   },
   {
