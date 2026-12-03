@@ -39,10 +39,23 @@ start_child() {
 
 wait_for_children() {
   local status=0
-  for pid in "${pids[@]}"; do
-    wait "$pid" 2>/dev/null || status=1
+  local pid
+
+  # Poll instead of a single blocking `wait`: the API and worker run forever, so a
+  # sequential wait would never notice the copilot exiting. If any child dies the
+  # whole container must stop so Render can restart it with a fresh copilot.
+  while [ "${#pids[@]}" -gt 0 ]; do
+    for pid in "${pids[@]}"; do
+      if ! kill -0 "$pid" 2>/dev/null; then
+        wait "$pid" 2>/dev/null || status=1
+        echo "[orbitcrm] child pid $pid exited; stopping the container" >&2
+        return "$status"
+      fi
+    done
+    sleep 5
   done
-  return $status
+
+  return "$status"
 }
 
 trap cleanup TERM INT
