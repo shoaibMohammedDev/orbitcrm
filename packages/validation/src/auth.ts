@@ -125,6 +125,12 @@ export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 
 export const verificationTokenSchema = z.string().min(20).max(512);
 
+export const verifyEmailSchema = z.object({
+  token: verificationTokenSchema,
+});
+
+export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
+
 const authenticatorCodeSchema = z.string().regex(/^\d{6}$/);
 
 export const mfaCodeSchema = z.object({

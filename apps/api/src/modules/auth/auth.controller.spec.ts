@@ -387,25 +387,63 @@ describe("AuthController", () => {
     });
   });
 
-  it("redirects to a verified status after consuming a verification link", async () => {
+  it("does not consume a verification token on the legacy GET endpoint", async () => {
     const { headers, response } = createResponse();
 
-    await controller.verifyEmail(response, "a-valid-looking-token-value");
+    await controller.verifyEmailLegacy(response, "a-valid-looking-token-value");
 
-    expect(auth.verifyEmail).toHaveBeenCalledWith("a-valid-looking-token-value");
-    expect(headers.Location).toBe("https://app.example.com/verify-email?verified=1");
+    expect(auth.verifyEmail).not.toHaveBeenCalled();
+    expect(headers.Location).toBe(
+      "https://app.example.com/verify-email?token=a-valid-looking-token-value",
+    );
   });
 
-  it("redirects verification failures back to the verification page", async () => {
-    auth.verifyEmail.mockRejectedValue(
-      new AuthError("invalid_verification_token", "Invalid link", 400),
-    );
+  it("redirects malformed legacy GET tokens to the error page without consuming them", async () => {
     const { headers, response } = createResponse();
 
-    await controller.verifyEmail(response, "expired-token-value");
+    await controller.verifyEmailLegacy(response, "short");
 
+    expect(auth.verifyEmail).not.toHaveBeenCalled();
     expect(headers.Location).toBe(
       "https://app.example.com/verify-email?error=invalid_verification_token",
     );
+  });
+
+  it("verifies an email through the POST endpoint", async () => {
+    const { response, responseObject } = createResponse();
+
+    await controller.verifyEmail(response, { token: "a-valid-looking-token-value" });
+
+    expect(auth.verifyEmail).toHaveBeenCalledWith("a-valid-looking-token-value");
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse((responseObject.end as jest.Mock).mock.calls[0][0])).toHaveProperty(
+      "message",
+    );
+  });
+
+  it("rejects a malformed POST verification body without consuming a token", async () => {
+    const { response, responseObject } = createResponse();
+
+    await controller.verifyEmail(response, {});
+
+    expect(auth.verifyEmail).not.toHaveBeenCalled();
+    expect(response.statusCode).toBe(400);
+    expect(JSON.parse((responseObject.end as jest.Mock).mock.calls[0][0])).toMatchObject({
+      code: "invalid_verification_token",
+    });
+  });
+
+  it("returns verification failures with their auth error code", async () => {
+    auth.verifyEmail.mockRejectedValue(
+      new AuthError("invalid_verification_token", "Invalid link", 400),
+    );
+    const { response, responseObject } = createResponse();
+
+    await controller.verifyEmail(response, { token: "expired-token-value" });
+
+    expect(response.statusCode).toBe(400);
+    expect(JSON.parse((responseObject.end as jest.Mock).mock.calls[0][0])).toMatchObject({
+      code: "invalid_verification_token",
+    });
   });
 });

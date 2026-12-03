@@ -5,6 +5,14 @@ import { z } from "zod";
 // incomplete credentials.
 const googleKeys = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_CALLBACK_URL"] as const;
 
+// Gmail delivery uses a dedicated OAuth client so gmail.send is not added to the sign-in flow.
+const gmailKeys = [
+  "GMAIL_CLIENT_ID",
+  "GMAIL_CLIENT_SECRET",
+  "GMAIL_REFRESH_TOKEN",
+  "GMAIL_SENDER_EMAIL",
+] as const;
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -25,6 +33,12 @@ const envSchema = z
     SMTP_USER: z.string().min(1).optional(),
     SMTP_PASS: z.string().min(1).optional(),
     SMTP_FROM: z.string().min(1).optional(),
+    EMAIL_PROVIDER: z.enum(["gmail", "smtp"]).default("smtp"),
+    GMAIL_CLIENT_ID: z.string().min(1).optional(),
+    GMAIL_CLIENT_SECRET: z.string().min(1).optional(),
+    GMAIL_REFRESH_TOKEN: z.string().min(1).optional(),
+    GMAIL_SENDER_EMAIL: z.string().email().optional(),
+    GMAIL_REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().max(60000).default(15000),
     CONTACT_EMAIL: z.string().email().optional(),
     AI_COPILOT_URL: z.string().url().optional(),
     AI_INTERNAL_TOKEN: z.string().min(1).optional(),
@@ -60,6 +74,24 @@ const envSchema = z
         code: "custom",
         message: "SMTP_USER and SMTP_PASS must be configured together",
         path: ["SMTP_USER"],
+      });
+    }
+
+    const gmailProvided = gmailKeys.filter((key) => Boolean(env[key]));
+    if (env.EMAIL_PROVIDER === "gmail" && gmailProvided.length !== gmailKeys.length) {
+      context.addIssue({
+        code: "custom",
+        message:
+          "Gmail delivery requires GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN, and GMAIL_SENDER_EMAIL together",
+        path: ["GMAIL_CLIENT_ID"],
+      });
+    }
+
+    if (env.EMAIL_PROVIDER === "smtp" && gmailProvided.length > 0) {
+      context.addIssue({
+        code: "custom",
+        message: "Gmail settings require EMAIL_PROVIDER=gmail",
+        path: ["EMAIL_PROVIDER"],
       });
     }
 
@@ -113,19 +145,19 @@ const envSchema = z
       });
     }
 
-    // Account recovery and verification emails cannot work without an SMTP transport.
-    if (env.NODE_ENV === "production" && !env.SMTP_HOST) {
+    // Account recovery and verification emails need the selected provider to be usable.
+    if (env.NODE_ENV === "production" && env.EMAIL_PROVIDER === "smtp" && !env.SMTP_HOST) {
       context.addIssue({
         code: "custom",
-        message: "SMTP_HOST is required in production for account emails",
+        message: "SMTP_HOST is required in production when EMAIL_PROVIDER=smtp",
         path: ["SMTP_HOST"],
       });
     }
 
-    if (env.NODE_ENV === "production" && !env.SMTP_FROM) {
+    if (env.NODE_ENV === "production" && env.EMAIL_PROVIDER === "smtp" && !env.SMTP_FROM) {
       context.addIssue({
         code: "custom",
-        message: "SMTP_FROM is required in production for account emails",
+        message: "SMTP_FROM is required in production when EMAIL_PROVIDER=smtp",
         path: ["SMTP_FROM"],
       });
     }

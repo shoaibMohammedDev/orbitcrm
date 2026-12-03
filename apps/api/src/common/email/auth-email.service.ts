@@ -32,7 +32,7 @@ export class AuthEmailService {
   }
 
   async sendEmailVerification(to: string, token: string): Promise<void> {
-    const link = this.link("/api/v1/auth/verify-email", token);
+    const link = this.link("/verify-email", token);
     const paragraphs = [
       "Verify your email address to finish setting up your OrbitCRM account.",
       "The link expires in 24 hours and can be used once.",

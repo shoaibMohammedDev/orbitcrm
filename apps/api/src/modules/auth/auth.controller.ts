@@ -23,6 +23,7 @@ import {
   registerSchema,
   resetPasswordSchema,
   sanitizeRedirectPath,
+  verifyEmailSchema,
   verificationTokenSchema,
   workspaceSelectionSchema,
 } from "@orbitcrm/validation";
@@ -136,8 +137,10 @@ export class AuthController {
   }
 
   // Registration and login override the global auth limit with tighter per-endpoint buckets.
+  // Registration also bounds the recipient: at most 2 verification emails per address per hour
+  // across all IPs, preventing mailbox flooding from distributed sources.
   @Public()
-  @RateLimit(5, "1m")
+  @RateLimit(5, "1m", { field: "email", limit: 2, duration: "1h" })
   @Post("register")
   async register(
     @Req() request: IncomingMessage,
@@ -335,8 +338,11 @@ export class AuthController {
     }
   }
 
+  // The per-recipient bucket applies uniformly to submitted addresses (known or not) so the
+  // identical response cannot be turned into an existence oracle, and a distributed attacker
+  // cannot flood one mailbox by rotating IPs.
   @Public()
-  @RateLimit(3, "1m")
+  @RateLimit(3, "1m", { field: "email", limit: 3, duration: "1h" })
   @Post("resend-verification")
   async resendVerification(@Res() response: ServerResponse, @Body() body: unknown): Promise<void> {
     const parsed = forgotPasswordSchema.safeParse(body);
@@ -361,8 +367,33 @@ export class AuthController {
 
   @Public()
   @RateLimit(10, "1m")
+  @Post("verify-email")
+  async verifyEmail(@Res() response: ServerResponse, @Body() body: unknown): Promise<void> {
+    const parsed = verifyEmailSchema.safeParse(body);
+
+    if (!parsed.success) {
+      this.writeJson(response, 400, {
+        code: "invalid_verification_token",
+        message: "The verification link is invalid or has expired.",
+      });
+      return;
+    }
+
+    try {
+      await this.auth.verifyEmail(parsed.data.token);
+      this.writeJson(response, 200, { message: "Your email address has been verified." });
+    } catch (error) {
+      this.handlePasswordError(response, error);
+    }
+  }
+
+  // Deprecated: kept during migration so already-delivered emails keep working. It never
+  // consumes the token (consumption happens only via POST) and simply forwards it to the
+  // web verification page. Remove once the migration window has passed.
+  @Public()
+  @RateLimit(10, "1m")
   @Get("verify-email")
-  async verifyEmail(
+  async verifyEmailLegacy(
     @Res() response: ServerResponse,
     @Query("token") token?: unknown,
   ): Promise<void> {
@@ -373,13 +404,10 @@ export class AuthController {
       return;
     }
 
-    try {
-      await this.auth.verifyEmail(parsed.data);
-      this.redirect(response, `${this.webOrigin()}/verify-email?verified=1`);
-    } catch (error) {
-      const code = error instanceof AuthError ? error.code : "invalid_verification_token";
-      this.redirect(response, `${this.webOrigin()}/verify-email?error=${code}`);
-    }
+    this.redirect(
+      response,
+      `${this.webOrigin()}/verify-email?token=${encodeURIComponent(parsed.data)}`,
+    );
   }
 
   @Get("session")

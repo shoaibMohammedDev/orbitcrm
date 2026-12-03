@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-import type { IncomingMessage } from "node:http";
 import { resolve } from "node:path";
 
 import { Module } from "@nestjs/common";
@@ -12,6 +10,7 @@ import { PermissionsGuard } from "./common/authorization/guards/permissions.guar
 import { SessionAuthGuard } from "./common/auth/session-auth.guard";
 import { AuthErrorFilter } from "./common/errors/auth-error.filter";
 import { RlsContextInterceptor } from "./common/interceptors/rls-context.interceptor";
+import { buildPinoHttpConfig } from "./common/observability/logger-config";
 import { PlatformModule } from "./common/platform.module";
 import { CsrfGuard } from "./common/security/csrf.guard";
 import { UpstashRatelimitGuard } from "./common/guards/upstash-ratelimit.guard";
@@ -60,23 +59,7 @@ import { WorkspacesModule } from "./modules/workspaces/workspaces.module";
     LoggerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
-        pinoHttp: {
-          autoLogging: { ignore: (request) => request.url?.startsWith("/api/v1/health") ?? false },
-          genReqId: (request: IncomingMessage & { requestId?: string; id?: string }) =>
-            request.requestId ?? request.id ?? randomUUID(),
-          level: config.get<string>("LOG_LEVEL") ?? "info",
-          redact: {
-            censor: "[REDACTED]",
-            paths: [
-              "req.headers.authorization",
-              "req.headers.cookie",
-              "req.body.password",
-              "req.body.confirmPassword",
-              "req.body.token",
-              "res.headers.set-cookie",
-            ],
-          },
-        },
+        pinoHttp: buildPinoHttpConfig(config),
       }),
     }),
     HealthModule,

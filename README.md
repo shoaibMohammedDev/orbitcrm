@@ -193,40 +193,137 @@ pnpm infra:down
 
 ## Environment Variables
 
-| Variable                            | Required    | Used by      | Purpose                                                               |
-| ----------------------------------- | ----------- | ------------ | --------------------------------------------------------------------- |
-| `DATABASE_URL`                      | Yes         | API, Prisma  | PostgreSQL connection string                                          |
-| `REDIS_URL`                         | Production  | API, worker  | Redis connection string; `rediss://` for Upstash                      |
-| `UPSTASH_REDIS_REST_URL`            | Production  | API          | Upstash REST endpoint for sessions and rate limiting                  |
-| `UPSTASH_REDIS_REST_TOKEN`          | Production  | API          | Upstash REST token; startup fails in production when missing          |
-| `WEB_ORIGIN`                        | Yes         | API          | Allowed browser origin and OAuth redirect base                        |
-| `NODE_ENV`                          | Recommended | API, worker  | `development`, `test`, or `production`; defaults to `development`     |
-| `GOOGLE_CLIENT_ID`                  | Production  | API          | Google OAuth client ID                                                |
-| `GOOGLE_CLIENT_SECRET`              | Production  | API          | Google OAuth client secret                                            |
-| `GOOGLE_CALLBACK_URL`               | Production  | API          | Exact OAuth redirect URI                                              |
-| `INTEGRATION_ENCRYPTION_KEY`        | Production  | API          | 32+ character AES-256-GCM key for integration tokens                  |
-| `COOKIE_DOMAIN`                     | Optional    | API          | Shared parent domain for the session cookie                           |
-| `API_PORT`                          | Optional    | API          | Local API port; Render's `PORT` takes precedence                      |
-| `PORT`                              | Optional    | API          | Host-provided port override                                           |
-| `API_ORIGIN`                        | Yes         | Web          | API origin behind the web app's `/api/v1` rewrite                     |
-| `NEXT_PUBLIC_API_URL`               | Yes         | Web          | Public API base URL; `/api/v1` uses the same-origin rewrite           |
-| `NEXT_PUBLIC_SITE_URL`              | Yes         | Web          | Public site URL for metadata                                          |
-| `SMTP_HOST`, `SMTP_FROM`            | Production  | API          | Email delivery; production startup requires both                      |
-| `CONTACT_EMAIL`                     | Optional    | API          | Contact-form inbox                                                    |
-| `METRICS_TOKEN`                     | Optional    | API          | Bearer token for `/api/v1/metrics`; 404 when unset in production      |
-| `NEXT_PUBLIC_SHOW_DEMO_CREDENTIALS` | Optional    | Web          | Shows seeded demo credentials on the login page when `true`           |
-| `AI_COPILOT_URL`                    | AI          | API          | Internal copilot URL; `http://127.0.0.1:8000` in the shared container |
-| `AI_INTERNAL_TOKEN`                 | AI          | API, copilot | Shared secret (32+ characters in production)                          |
-| `AI_PROVIDER`                       | Optional    | ai-copilot   | `gemini` (default when `GEMINI_API_KEY` is set) or `openai`           |
-| `GEMINI_API_KEY`                    | AI          | ai-copilot   | Google AI Studio key for Gemini embeddings and chat                   |
-| `AI_EMBEDDING_MODEL`                | Optional    | ai-copilot   | Embedding model; defaults to `gemini-embedding-001`                   |
-| `AI_CHAT_MODEL`                     | Optional    | ai-copilot   | Chat model; defaults to `gemini-3.5-flash-lite`                       |
-| `AI_EMBEDDING_DIMENSION`            | Optional    | ai-copilot   | Vector size; must match `ai_knowledge_base.embedding` (768)           |
-| `AI_TOP_K`                          | Optional    | ai-copilot   | Chunks retrieved per question (1–10; default 3)                       |
+| Variable                                                                              | Required    | Used by      | Purpose                                                                     |
+| ------------------------------------------------------------------------------------- | ----------- | ------------ | --------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                                        | Yes         | API, Prisma  | PostgreSQL connection string                                                |
+| `REDIS_URL`                                                                           | Production  | API, worker  | Redis connection string; `rediss://` for Upstash                            |
+| `UPSTASH_REDIS_REST_URL`                                                              | Production  | API          | Upstash REST endpoint for sessions and rate limiting                        |
+| `UPSTASH_REDIS_REST_TOKEN`                                                            | Production  | API          | Upstash REST token; startup fails in production when missing                |
+| `WEB_ORIGIN`                                                                          | Yes         | API          | Allowed browser origin and OAuth redirect base                              |
+| `NODE_ENV`                                                                            | Recommended | API, worker  | `development`, `test`, or `production`; defaults to `development`           |
+| `GOOGLE_CLIENT_ID`                                                                    | Production  | API          | Google OAuth client ID                                                      |
+| `GOOGLE_CLIENT_SECRET`                                                                | Production  | API          | Google OAuth client secret                                                  |
+| `GOOGLE_CALLBACK_URL`                                                                 | Production  | API          | Exact OAuth redirect URI                                                    |
+| `INTEGRATION_ENCRYPTION_KEY`                                                          | Production  | API          | 32+ character AES-256-GCM key for integration tokens                        |
+| `COOKIE_DOMAIN`                                                                       | Optional    | API          | Shared parent domain for the session cookie                                 |
+| `API_PORT`                                                                            | Optional    | API          | Local API port; Render's `PORT` takes precedence                            |
+| `PORT`                                                                                | Optional    | API          | Host-provided port override                                                 |
+| `API_ORIGIN`                                                                          | Yes         | Web          | API origin behind the web app's `/api/v1` rewrite                           |
+| `NEXT_PUBLIC_API_URL`                                                                 | Yes         | Web          | Public API base URL; `/api/v1` uses the same-origin rewrite                 |
+| `NEXT_PUBLIC_SITE_URL`                                                                | Yes         | Web          | Public site URL for metadata                                                |
+| `EMAIL_PROVIDER`                                                                      | Optional    | API          | `smtp` (default) or `gmail`; selects all application email delivery         |
+| `SMTP_HOST`, `SMTP_FROM`                                                              | SMTP mode   | API          | Required in production when `EMAIL_PROVIDER=smtp`                           |
+| `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_SENDER_EMAIL` | Gmail mode  | API          | Dedicated Gmail OAuth client; required together when `EMAIL_PROVIDER=gmail` |
+| `GMAIL_REQUEST_TIMEOUT_MS`                                                            | Optional    | API          | Hard timeout for Gmail API and token-refresh calls in ms (default `15000`)  |
+| `CONTACT_EMAIL`                                                                       | Optional    | API          | Contact-form inbox                                                          |
+| `METRICS_TOKEN`                                                                       | Optional    | API          | Bearer token for `/api/v1/metrics`; 404 when unset in production            |
+| `NEXT_PUBLIC_SHOW_DEMO_CREDENTIALS`                                                   | Optional    | Web          | Shows seeded demo credentials on the login page when `true`                 |
+| `AI_COPILOT_URL`                                                                      | AI          | API          | Internal copilot URL; `http://127.0.0.1:8000` in the shared container       |
+| `AI_INTERNAL_TOKEN`                                                                   | AI          | API, copilot | Shared secret (32+ characters in production)                                |
+| `AI_PROVIDER`                                                                         | Optional    | ai-copilot   | `gemini` (default when `GEMINI_API_KEY` is set) or `openai`                 |
+| `GEMINI_API_KEY`                                                                      | AI          | ai-copilot   | Google AI Studio key for Gemini embeddings and chat                         |
+| `AI_EMBEDDING_MODEL`                                                                  | Optional    | ai-copilot   | Embedding model; defaults to `gemini-embedding-001`                         |
+| `AI_CHAT_MODEL`                                                                       | Optional    | ai-copilot   | Chat model; defaults to `gemini-3.5-flash-lite`                             |
+| `AI_EMBEDDING_DIMENSION`                                                              | Optional    | ai-copilot   | Vector size; must match `ai_knowledge_base.embedding` (768)                 |
+| `AI_TOP_K`                                                                            | Optional    | ai-copilot   | Chunks retrieved per question (1–10; default 3)                             |
 
 `JWT_SECRET` is not used. Authentication is session-based.
 
 See [`.env.example`](.env.example) for the full local configuration template.
+
+### Email verification and delivery
+
+Verification and delivery are separate modules. `AuthTokenService` owns the
+verification lifecycle (secure token, SHA-256 hash at rest, 24-hour expiry,
+single-use atomic consumption, rotation on resend); `User.emailVerifiedAt` is the
+only verification status field. No separate verification table exists.
+
+`EmailService` is a provider-independent facade. Callers (verification, password
+reset, invitations, contact, notifications) pass the same message contract:
+`{ from, to, subject, text, html? }`. The active provider is chosen by
+`EMAIL_PROVIDER`; the default `smtp` adapter preserves the previous Nodemailer
+behaviour exactly. Provider-specific code lives only under
+`apps/api/src/common/email/providers/`.
+
+**Verification lifecycle**
+
+1. `POST /auth/register` creates the account and, when delivery is configured,
+   best-effort sends a verification link.
+2. `POST /auth/resend-verification` issues a new token (rotating the previous one)
+   and always returns `202` so callers cannot enumerate accounts.
+3. Emailed links point to `WEB_ORIGIN/verify-email?token=...`. The page only
+   renders; opening it never consumes the token (browser prefetchers and email
+   scanners stay harmless).
+4. `POST /auth/verify-email` with `{ "token": ... }` in the body consumes the
+   token (SHA-256 hash lookup, 24-hour expiry, single-use atomic claim), updates
+   `User.emailVerifiedAt`, and returns `200` on success or a consistent
+   `{ code, message }` error otherwise. The web page submits through an explicit
+   "Verify email" button that prevents duplicate submissions.
+5. `GET /auth/session` exposes `emailVerified` from `User.emailVerifiedAt`.
+
+Resend is limited to 3 requests/minute, verification attempts to 10/minute, and
+registration/login to 5/minute. Tokens are never logged: access logs redact
+`token` query parameters, only SHA-256 hashes are stored, and verification links
+are built from the trusted `WEB_ORIGIN`.
+
+**Per-recipient email limits**
+
+Registration and resend-verification additionally bound the _recipient_ mailbox,
+independent of the IP/session buckets above, so a distributed attacker rotating
+IPs cannot flood one address:
+
+| Route                            | Recipient limit | Window |
+| -------------------------------- | --------------- | ------ |
+| `POST /auth/register`            | 2               | 1 hour |
+| `POST /auth/resend-verification` | 3               | 1 hour |
+
+Both the IP route bucket and the recipient bucket must pass; either rejection
+returns `429`. Recipient identifiers are derived with
+`HMAC-SHA256(INTEGRATION_ENCRYPTION_KEY, "orbitcrm:email-recipient:" + normalizedEmail)`
+(trimmed and lower-cased), so raw email addresses never appear in Redis keys,
+logs, rate-limit errors, or headers. In development without the key the
+identifier falls back to a plain SHA-256 of the domain-separated value; in
+production the key is mandatory at startup, so the fallback can never run.
+Rotating `INTEGRATION_ENCRYPTION_KEY` changes recipient identifiers and therefore
+resets per-recipient windows (ephemeral 1-hour buckets, so impact is minimal).
+
+**Deprecated `GET /auth/verify-email?token=...`**
+
+The legacy GET endpoint no longer consumes tokens. It only redirects to
+`WEB_ORIGIN/verify-email?token=...` so links already delivered by email keep
+working during the migration window. It is scheduled for removal; rely on
+`POST /auth/verify-email` and the web verification page instead.
+
+**Gmail API setup (first non-SMTP provider)**
+
+1. In Google Cloud Console, enable the **Gmail API** for the project.
+2. Create a **Web application** OAuth client dedicated to mail delivery (do not
+   reuse the sign-in client). Add the redirect URI used by your one-time
+   consent helper, e.g. `http://localhost/`.
+3. Configure the OAuth consent screen with the scope
+   `https://www.googleapis.com/auth/gmail.send` and add the sending mailbox as a
+   test user (or publish the app).
+4. Obtain a refresh token once with `access_type=offline` and `prompt=consent`,
+   then store `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`,
+   and `GMAIL_SENDER_EMAIL` as server-side secrets. The refresh token is used to
+   renew access tokens automatically; credentials never reach the frontend.
+5. Set `EMAIL_PROVIDER=gmail`. SMTP settings are no longer required in production.
+   `GMAIL_SENDER_EMAIL` must be the authenticated mailbox or a verified alias.
+
+The adapter sends via `gmail.users.messages.send` with RFC 2822 MIME and requests
+only the `gmail.send` scope. Every Gmail API and OAuth token-refresh call runs
+under a hard timeout (`GMAIL_REQUEST_TIMEOUT_MS`, default 15 s) so hung upstream
+connections fail predictably instead of hanging the request lifecycle. Invalid
+credentials, expired refresh tokens, API errors, timeouts, and rate limits are
+normalized into `EmailDeliveryError` and never include tokens or message bodies
+in logs.
+
+**Switching providers** requires only a new adapter in `providers/`, a branch in
+`createEmailProvider`, env validation entries, and `EMAIL_PROVIDER=<name>` — no
+change to verification logic, endpoints, or templates. Run the mocked provider
+tests (`pnpm --filter @orbitcrm/api test`) before and after a switch; automated
+tests never send real email. A live smoke test with real credentials is required
+to confirm delivery for any provider.
 
 ### AI copilot
 
@@ -284,17 +381,17 @@ that consumes webhook delivery jobs; without it, deliveries stay pending.
 
 Base path: `/api/v1`
 
-| Area         | Examples                                                                                            |
-| ------------ | --------------------------------------------------------------------------------------------------- |
-| Health       | `GET /health`, `GET /health/ready`                                                                  |
-| Auth         | `/auth/login`, `/auth/register`, `/auth/google`, `/auth/session`, `/auth/workspace`, `/auth/logout` |
-| Workspaces   | `/workspaces`, `/workspaces/current`, invitations                                                   |
-| CRM          | `/leads`, `/companies`, `/contacts`, `/pipelines`, `/deals`                                         |
-| Work         | `/activities`, `/tasks`, `/notifications`, `/teams`                                                 |
-| Data         | `/search`, `/duplicates`, `/imports`, `/custom-fields`, `/reports`, `/audit`                        |
-| Account      | `/account/profile`, `/account/password`, `/account/sessions`, `/account/preferences`                |
-| Integrations | `/integrations`, `/integrations/:id/test`, `/integrations/:id/deliveries`                           |
-| AI           | `/ai/query` (proxied to the Python copilot)                                                         |
+| Area         | Examples                                                                                                                                                                                                 |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Health       | `GET /health`, `GET /health/ready`                                                                                                                                                                       |
+| Auth         | `/auth/login`, `/auth/register`, `/auth/google`, `/auth/session`, `/auth/workspace`, `/auth/logout`, `POST /auth/verify-email`, `/auth/resend-verification` (legacy `GET /auth/verify-email` deprecated) |
+| Workspaces   | `/workspaces`, `/workspaces/current`, invitations                                                                                                                                                        |
+| CRM          | `/leads`, `/companies`, `/contacts`, `/pipelines`, `/deals`                                                                                                                                              |
+| Work         | `/activities`, `/tasks`, `/notifications`, `/teams`                                                                                                                                                      |
+| Data         | `/search`, `/duplicates`, `/imports`, `/custom-fields`, `/reports`, `/audit`                                                                                                                             |
+| Account      | `/account/profile`, `/account/password`, `/account/sessions`, `/account/preferences`                                                                                                                     |
+| Integrations | `/integrations`, `/integrations/:id/test`, `/integrations/:id/deliveries`                                                                                                                                |
+| AI           | `/ai/query` (proxied to the Python copilot)                                                                                                                                                              |
 
 Authenticated requests use the `orbitcrm_session` cookie. Browser clients must send `credentials: "include"`.
 
@@ -374,7 +471,7 @@ pnpm test
 pnpm build
 ```
 
-The API has 36 Jest suites with 226 passing tests and an enforced coverage floor (30% lines, 25% branches/functions). The AI copilot has a Python unittest suite covering chunking, prompt injection boundaries, settings, request validation, provider failures, and workspace isolation; CI runs it alongside the Node quality gates. CI also applies every Prisma migration to a clean PostgreSQL database, verifies no migrations are pending, and blocks critical dependency advisories. There is no browser e2e runner yet; that is future work.
+The API has 50 Jest suites with 315 passing tests and an enforced coverage floor (30% lines, 25% branches/functions). The AI copilot has a Python unittest suite covering chunking, prompt injection boundaries, settings, request validation, provider failures, and workspace isolation; CI runs it alongside the Node quality gates. CI also applies every Prisma migration to a clean PostgreSQL database, verifies no migrations are pending, and blocks critical dependency advisories. There is no browser e2e runner yet; that is future work.
 
 ## Known Limitations
 
@@ -384,7 +481,8 @@ The API has 36 Jest suites with 226 passing tests and an enforced coverage floor
 - Render's free tier spins the single container down after 15 minutes without traffic (~1 minute cold start on the next request) and blocks outbound SMTP ports, so account emails do not send from the free deployment; Google OAuth and demo credentials still work.
 - The API allows one `WEB_ORIGIN` and one `GOOGLE_CALLBACK_URL`; each preview origin needs its own values.
 - The CSV importer handles simple comma/newline data and does not parse quoted fields; exports are RFC-style quoted.
-- Password reset and email verification require SMTP configuration; without it those endpoints return `email_not_configured`.
+- Password reset and email verification require a configured email provider (SMTP by default, or the Gmail API); without one those endpoints return `email_not_configured`.
+- Gmail delivery can only send from the authenticated mailbox or a verified alias, and is subject to Gmail API quotas; there is no durable outbox or retry queue.
 - No billing, passkeys, enterprise SSO, native mobile app, or browser e2e runner is implemented.
 - No production topology, SLO, or load test is committed; the live deployment is a portfolio demo.
 

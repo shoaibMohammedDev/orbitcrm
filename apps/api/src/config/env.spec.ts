@@ -110,6 +110,68 @@ describe("validateEnv", () => {
     expect(env.UPSTASH_REDIS_REST_URL).toBe("https://example.upstash.io");
   });
 
+  it("defaults to the SMTP provider", () => {
+    expect(validateEnv(baseEnv()).EMAIL_PROVIDER).toBe("smtp");
+  });
+
+  it("defaults the Gmail request timeout to 15 seconds", () => {
+    expect(validateEnv(baseEnv()).GMAIL_REQUEST_TIMEOUT_MS).toBe(15000);
+  });
+
+  it("accepts a custom Gmail request timeout", () => {
+    expect(
+      validateEnv(baseEnv({ GMAIL_REQUEST_TIMEOUT_MS: "30000" })).GMAIL_REQUEST_TIMEOUT_MS,
+    ).toBe(30000);
+  });
+
+  it("rejects a non-positive or oversized Gmail request timeout", () => {
+    expect(() => validateEnv(baseEnv({ GMAIL_REQUEST_TIMEOUT_MS: "0" }))).toThrow(
+      "Invalid environment configuration",
+    );
+    expect(() => validateEnv(baseEnv({ GMAIL_REQUEST_TIMEOUT_MS: "60001" }))).toThrow(
+      "Invalid environment configuration",
+    );
+  });
+
+  it("rejects a partial Gmail configuration", () => {
+    expect(() =>
+      validateEnv(
+        baseEnv({
+          EMAIL_PROVIDER: "gmail",
+          GMAIL_CLIENT_ID: "client-id",
+          GMAIL_CLIENT_SECRET: "client-secret",
+        }),
+      ),
+    ).toThrow("GMAIL_CLIENT_ID");
+  });
+
+  it("rejects Gmail settings while SMTP is the active provider", () => {
+    expect(() => validateEnv(baseEnv({ GMAIL_REFRESH_TOKEN: "token" }))).toThrow("EMAIL_PROVIDER");
+  });
+
+  it("accepts a Gmail-only production environment without SMTP", () => {
+    const env = validateEnv(
+      baseEnv({
+        EMAIL_PROVIDER: "gmail",
+        GMAIL_CLIENT_ID: "client-id",
+        GMAIL_CLIENT_SECRET: "client-secret",
+        GMAIL_REFRESH_TOKEN: "refresh-token",
+        GMAIL_SENDER_EMAIL: "no-reply@example.com",
+        GOOGLE_CALLBACK_URL: "https://app.example.com/api/v1/auth/google/callback",
+        GOOGLE_CLIENT_ID: "client-id",
+        GOOGLE_CLIENT_SECRET: "client-secret",
+        INTEGRATION_ENCRYPTION_KEY: "a-stable-production-encryption-key",
+        NODE_ENV: "production",
+        REDIS_URL: "redis://localhost:6379",
+        UPSTASH_REDIS_REST_TOKEN: "token",
+        UPSTASH_REDIS_REST_URL: "https://example.upstash.io",
+      }),
+    );
+
+    expect(env.EMAIL_PROVIDER).toBe("gmail");
+    expect(env.SMTP_HOST).toBeUndefined();
+  });
+
   it("requires the Upstash REST credentials in production", () => {
     expect(() =>
       validateEnv(
