@@ -130,7 +130,8 @@ const envSchema = z
       ) {
         context.addIssue({
           code: "custom",
-          message: "WEB_ORIGIN must be an HTTPS origin without credentials, path, query, or fragment in production",
+          message:
+            "WEB_ORIGIN must be an HTTPS origin without credentials, path, query, or fragment in production",
           path: ["WEB_ORIGIN"],
         });
       }

@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "jest --coverage",
     "seed:demo": "ts-node --project tsconfig.json src/scripts/seed-demo.ts",
-    "seed:ai": "ts-node --project tsconfig.json src/scripts/seed-ai-knowledge.ts"
+    "seed:ai": "ts-node --project tsconfig.json src/scripts/seed-ai-knowledge.ts",
+    "gmail:setup": "node scripts/gmail-oauth-setup.mjs"
   },
   "dependencies": {
     "@googleapis/gmail": "^22.1.0",

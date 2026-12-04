@@ -39,22 +39,23 @@ export class AuthTokenService {
   }
 
   async consumeEmailVerification(token: string): Promise<string | null> {
-    return this.consumeWith(token, AuthTokenType.EMAIL_VERIFICATION, async (transaction, userId) => {
-      await transaction.user.updateMany({
-        where: { emailVerifiedAt: null, id: userId },
-        data: { emailVerifiedAt: new Date() },
-      });
-      return userId;
-    });
+    return this.consumeWith(
+      token,
+      AuthTokenType.EMAIL_VERIFICATION,
+      async (transaction, userId) => {
+        await transaction.user.updateMany({
+          where: { emailVerifiedAt: null, id: userId },
+          data: { emailVerifiedAt: new Date() },
+        });
+        return userId;
+      },
+    );
   }
 
   private async consumeWith(
     token: string,
     type: AuthTokenType,
-    onConsume: (
-      transaction: Prisma.TransactionClient,
-      userId: string,
-    ) => Promise<string>,
+    onConsume: (transaction: Prisma.TransactionClient, userId: string) => Promise<string>,
   ): Promise<string | null> {
     if (!token || token.length > 512) {
       return null;
