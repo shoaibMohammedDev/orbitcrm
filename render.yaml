@@ -9,7 +9,7 @@ services:
     plan: free
     region: oregon
     branch: main
-    autoDeploy: false
+    autoDeploy: true
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /api/v1/health/ready
