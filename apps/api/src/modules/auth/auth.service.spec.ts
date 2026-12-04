@@ -328,6 +328,7 @@ describe("AuthService", () => {
   });
 
   it("hashes the password and directs registration to email verification without a session", async () => {
+    emails.configured = true;
     const result = await service.registerWithPassword({
       email: "person@example.com",
       name: "Person",
@@ -581,7 +582,7 @@ describe("AuthService", () => {
     expect(emails.sendEmailVerification).toHaveBeenCalled();
   });
 
-  it("does not establish a session when registration verification delivery fails", async () => {
+  it("rejects registration when the verification email cannot be sent", async () => {
     emails.configured = true;
     account.findUserForVerification.mockResolvedValue({
       email: "person@example.com",
@@ -590,13 +591,16 @@ describe("AuthService", () => {
     });
     emails.sendEmailVerification.mockRejectedValue(new Error("smtp unavailable"));
 
-    const result = await service.registerWithPassword({
-      email: "person@example.com",
-      name: "Person",
-      password: "correct horse battery staple",
+    await expect(
+      service.registerWithPassword({
+        email: "person@example.com",
+        name: "Person",
+        password: "correct horse battery staple",
+      }),
+    ).rejects.toMatchObject({
+      code: "email_delivery_failed",
+      message: "The verification email could not be sent",
     });
-
-    expect(result).toEqual({ redirectPath: "/verify-email?email=person%40example.com" });
     expect(sessions.create).not.toHaveBeenCalled();
   });
 

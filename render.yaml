@@ -51,7 +51,7 @@ services:
         sync: false
       # Email provider selection; "gmail" uses the Gmail API with the dedicated OAuth client below.
       - key: EMAIL_PROVIDER
-        value: smtp
+        value: gmail
       - key: GMAIL_CLIENT_ID
         sync: false
       - key: GMAIL_CLIENT_SECRET

@@ -205,15 +205,7 @@ export class AuthService {
 
     void this.audit.security({ action: "auth.register", actorId: userId });
 
-    if (this.authEmails.configured) {
-      try {
-        await this.requestEmailVerification(input.email);
-      } catch {
-        this.logger.warn("Registration verification email delivery failed");
-      }
-    } else {
-      this.logger.warn("Registration verification email delivery is not configured");
-    }
+    await this.requestEmailVerification(input.email);
 
     return { redirectPath: `/verify-email?email=${encodeURIComponent(input.email)}` };
   }
