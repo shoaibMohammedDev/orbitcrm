@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 
 import { Inject, Injectable } from "@nestjs/common";
-import type { AuthTokenType } from "@orbitcrm/database";
+import { AuthTokenType, type Prisma } from "@orbitcrm/database";
 
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 
@@ -35,6 +35,27 @@ export class AuthTokenService {
   }
 
   async consume(token: string, type: AuthTokenType): Promise<string | null> {
+    return this.consumeWith(token, type, async (_transaction, userId) => userId);
+  }
+
+  async consumeEmailVerification(token: string): Promise<string | null> {
+    return this.consumeWith(token, AuthTokenType.EMAIL_VERIFICATION, async (transaction, userId) => {
+      await transaction.user.updateMany({
+        where: { emailVerifiedAt: null, id: userId },
+        data: { emailVerifiedAt: new Date() },
+      });
+      return userId;
+    });
+  }
+
+  private async consumeWith(
+    token: string,
+    type: AuthTokenType,
+    onConsume: (
+      transaction: Prisma.TransactionClient,
+      userId: string,
+    ) => Promise<string>,
+  ): Promise<string | null> {
     if (!token || token.length > 512) {
       return null;
     }
@@ -62,7 +83,7 @@ export class AuthTokenService {
         data: { usedAt: now },
       });
 
-      return claimed.count === 1 ? record.userId : null;
+      return claimed.count === 1 ? onConsume(transaction, record.userId) : null;
     });
   }
 }

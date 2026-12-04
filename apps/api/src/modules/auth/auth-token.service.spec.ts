@@ -9,7 +9,8 @@ describe("AuthTokenService", () => {
     findUnique: jest.Mock;
     updateMany: jest.Mock;
   };
-  let prisma: { authToken: typeof authToken; $transaction: jest.Mock };
+  let user: { updateMany: jest.Mock };
+  let prisma: { authToken: typeof authToken; user: typeof user; $transaction: jest.Mock };
   let service: AuthTokenService;
 
   beforeEach(() => {
@@ -18,12 +19,17 @@ describe("AuthTokenService", () => {
       findUnique: jest.fn(),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     };
+    user = { updateMany: jest.fn().mockResolvedValue({ count: 1 }) };
     prisma = {
       authToken,
+      user,
       $transaction: jest.fn((argument: unknown) =>
         Array.isArray(argument)
           ? Promise.all(argument)
-          : (argument as (client: { authToken: typeof authToken }) => unknown)({ authToken }),
+          : (argument as (client: { authToken: typeof authToken; user: typeof user }) => unknown)({
+              authToken,
+              user,
+            }),
       ),
     };
     service = new AuthTokenService(prisma as unknown as PrismaService);
@@ -91,6 +97,40 @@ describe("AuthTokenService", () => {
     });
 
     await expect(service.consume("raw-token", AuthTokenType.PASSWORD_RESET)).resolves.toBeNull();
+  });
+
+  it("marks a verified account in the same transaction that consumes its token", async () => {
+    authToken.findUnique.mockResolvedValue({
+      expiresAt: new Date(Date.now() + 60_000),
+      id: "token-1",
+      type: AuthTokenType.EMAIL_VERIFICATION,
+      usedAt: null,
+      userId: "user-1",
+    });
+
+    await expect(service.consumeEmailVerification("raw-token")).resolves.toBe("user-1");
+    expect(authToken.updateMany).toHaveBeenCalledWith({
+      where: { id: "token-1", usedAt: null },
+      data: { usedAt: expect.any(Date) },
+    });
+    expect(user.updateMany).toHaveBeenCalledWith({
+      where: { emailVerifiedAt: null, id: "user-1" },
+      data: { emailVerifiedAt: expect.any(Date) },
+    });
+  });
+
+  it("does not verify an account if token consumption loses the race", async () => {
+    authToken.findUnique.mockResolvedValue({
+      expiresAt: new Date(Date.now() + 60_000),
+      id: "token-1",
+      type: AuthTokenType.EMAIL_VERIFICATION,
+      usedAt: null,
+      userId: "user-1",
+    });
+    authToken.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(service.consumeEmailVerification("raw-token")).resolves.toBeNull();
+    expect(user.updateMany).not.toHaveBeenCalled();
   });
 
   it("does not return a user when another request consumed the token first", async () => {

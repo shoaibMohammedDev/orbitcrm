@@ -43,9 +43,9 @@ export class SessionAuthGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<RequestWithSession>();
     const session = await this.sessions.validateCookieHeader(request.headers.cookie);
 
-    if (!session) {
-      // The cookie may outlive the server-side session (absolute vs idle expiry). Clear it so
-      // the browser stops replaying a credential that can never authenticate again.
+    if (!session || session.user.emailVerifiedAt === null) {
+      // The cookie may outlive the server-side session (absolute vs idle expiry), or belong to an
+      // account that has not verified its email. Clear it so the browser cannot replay it.
       const response = context.switchToHttp().getResponse<ServerResponse>();
       response.setHeader(
         "Set-Cookie",

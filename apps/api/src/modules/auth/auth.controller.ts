@@ -162,7 +162,7 @@ export class AuthController {
         ...parsed.data,
         ...this.requestContext(request),
       });
-      this.writePasswordAuthResult(response, result);
+      this.writeJson(response, 200, result);
     } catch (error) {
       this.handlePasswordError(response, error);
     }

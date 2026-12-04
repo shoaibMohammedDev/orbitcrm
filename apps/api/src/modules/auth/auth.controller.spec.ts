@@ -225,11 +225,9 @@ describe("AuthController", () => {
     expect(result).toEqual(authSession);
   });
 
-  it("registers with email and password, setting a session cookie without exposing the token", async () => {
+  it("registers with email and redirects to verification without setting a session cookie", async () => {
     auth.registerWithPassword.mockResolvedValue({
-      ...authSession,
-      redirectPath: "/dashboard",
-      sessionToken: "session-token",
+      redirectPath: "/verify-email?email=person%40example.com",
     });
     const request = createRequest();
     const { headers, response, responseObject } = createResponse();
@@ -249,11 +247,10 @@ describe("AuthController", () => {
     );
     expect(response.statusCode).toBe(200);
     expect(headers["Content-Type"]).toBe("application/json");
-    expect((headers["Set-Cookie"] as string[])[0]).toContain("orbitcrm_session=session-token");
+    expect(headers["Set-Cookie"]).toBeUndefined();
 
     const body = JSON.parse((responseObject.end as jest.Mock).mock.calls[0][0]);
-    expect(body).toMatchObject({ redirectPath: "/dashboard", user: authSession.user });
-    expect(body.sessionToken).toBeUndefined();
+    expect(body).toEqual({ redirectPath: "/verify-email?email=person%40example.com" });
   });
 
   it("rejects an invalid registration body before touching the service", async () => {

@@ -3,6 +3,7 @@ export const AUTH_ERROR_CODES = [
   "email_already_registered",
   "email_delivery_failed",
   "email_not_configured",
+  "email_not_verified",
   "google_not_configured",
   "invalid_credentials",
   "invalid_google_identity",

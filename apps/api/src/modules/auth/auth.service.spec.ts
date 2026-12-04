@@ -69,7 +69,6 @@ describe("AuthService", () => {
     findPasswordUser: jest.Mock;
     findUserForVerification: jest.Mock;
     linkGoogleIdentity: jest.Mock;
-    markEmailVerified: jest.Mock;
     registerWithPassword: jest.Mock;
     resolveGoogleLogin: jest.Mock;
     setPasswordHash: jest.Mock;
@@ -79,7 +78,7 @@ describe("AuthService", () => {
     sendEmailVerification: jest.Mock;
     sendPasswordReset: jest.Mock;
   };
-  let tokens: { consume: jest.Mock; issue: jest.Mock };
+  let tokens: { consume: jest.Mock; consumeEmailVerification: jest.Mock; issue: jest.Mock };
   let google: {
     createAuthorizationUrl: jest.Mock;
     exchangeCode: jest.Mock;
@@ -96,7 +95,6 @@ describe("AuthService", () => {
       findPasswordUser: jest.fn().mockResolvedValue(null),
       findUserForVerification: jest.fn().mockResolvedValue(null),
       linkGoogleIdentity: jest.fn().mockResolvedValue(undefined),
-      markEmailVerified: jest.fn().mockResolvedValue(undefined),
       registerWithPassword: jest.fn().mockResolvedValue({ userId: "user-1" }),
       resolveGoogleLogin: jest.fn().mockResolvedValue({ created: true, userId: "user-1" }),
       setPasswordHash: jest.fn().mockResolvedValue(undefined),
@@ -108,6 +106,7 @@ describe("AuthService", () => {
     };
     tokens = {
       consume: jest.fn().mockResolvedValue(null),
+      consumeEmailVerification: jest.fn().mockResolvedValue(null),
       issue: jest.fn().mockResolvedValue("raw-token"),
     };
     google = {
@@ -328,7 +327,7 @@ describe("AuthService", () => {
     expect(result).toMatchObject({ redirectPath: "/dashboard" });
   });
 
-  it("hashes the password and creates a session when registering with email", async () => {
+  it("hashes the password and directs registration to email verification without a session", async () => {
     const result = await service.registerWithPassword({
       email: "person@example.com",
       name: "Person",
@@ -341,8 +340,8 @@ describe("AuthService", () => {
       name: "Person",
       passwordHash: "hashed-password",
     });
-    expect(sessions.create).toHaveBeenCalledWith("user-1", {});
-    expect(result).toMatchObject({ redirectPath: "/dashboard", sessionToken: "session-token" });
+    expect(sessions.create).not.toHaveBeenCalled();
+    expect(result).toEqual({ redirectPath: "/verify-email?email=person%40example.com" });
   });
 
   it("propagates duplicate email errors from registration", async () => {
@@ -372,6 +371,7 @@ describe("AuthService", () => {
   it("rejects password login when the password does not match", async () => {
     account.findPasswordUser.mockResolvedValue({
       email: "person@example.com",
+      emailVerifiedAt: new Date(),
       id: "user-1",
       name: "Person",
       passwordHash: "hashed-password",
@@ -384,9 +384,30 @@ describe("AuthService", () => {
     expect(sessions.create).not.toHaveBeenCalled();
   });
 
+  it("rejects password login for an unverified account after checking the password", async () => {
+    account.findPasswordUser.mockResolvedValue({
+      email: "person@example.com",
+      emailVerifiedAt: null,
+      id: "user-1",
+      name: "Person",
+      passwordHash: "hashed-password",
+    });
+
+    await expect(
+      service.loginWithPassword({
+        email: "person@example.com",
+        password: "correct horse battery staple",
+      }),
+    ).rejects.toMatchObject({ code: "email_not_verified", status: 403 });
+
+    expect(sessions.create).not.toHaveBeenCalled();
+    expect(mfa.isEnabled).not.toHaveBeenCalled();
+  });
+
   it("verifies the password and reuses the workspace setup when signing in", async () => {
     account.findPasswordUser.mockResolvedValue({
       email: "person@example.com",
+      emailVerifiedAt: new Date(),
       id: "user-1",
       name: "Person",
       passwordHash: "hashed-password",
@@ -405,6 +426,7 @@ describe("AuthService", () => {
     );
     expect(account.ensurePersonalWorkspace).toHaveBeenCalledWith("user-1", {
       email: "person@example.com",
+      emailVerifiedAt: expect.any(Date),
       id: "user-1",
       name: "Person",
       passwordHash: "hashed-password",
@@ -419,6 +441,7 @@ describe("AuthService", () => {
   it("requires workspace selection for password users with multiple memberships", async () => {
     account.findPasswordUser.mockResolvedValue({
       email: "person@example.com",
+      emailVerifiedAt: new Date(),
       id: "user-1",
       name: "Person",
       passwordHash: "hashed-password",
@@ -454,6 +477,7 @@ describe("AuthService", () => {
     emails.configured = true;
     account.findPasswordUser.mockResolvedValue({
       email: "person@example.com",
+      emailVerifiedAt: new Date(),
       id: "user-1",
       name: "Person",
       passwordHash: "hashed-password",
@@ -494,15 +518,16 @@ describe("AuthService", () => {
       code: "invalid_verification_token",
     });
 
-    tokens.consume.mockResolvedValue("user-1");
+    tokens.consumeEmailVerification.mockResolvedValue("user-1");
     await service.verifyEmail("raw-token");
 
-    expect(account.markEmailVerified).toHaveBeenCalledWith("user-1");
+    expect(tokens.consumeEmailVerification).toHaveBeenCalledWith("raw-token");
   });
 
   it("returns an MFA challenge instead of a session when a factor is enrolled", async () => {
     account.findPasswordUser.mockResolvedValue({
       email: "person@example.com",
+      emailVerifiedAt: new Date(),
       id: "user-1",
       name: "Person",
       passwordHash: "hashed-password",
@@ -554,6 +579,25 @@ describe("AuthService", () => {
       86_400_000,
     );
     expect(emails.sendEmailVerification).toHaveBeenCalled();
+  });
+
+  it("does not establish a session when registration verification delivery fails", async () => {
+    emails.configured = true;
+    account.findUserForVerification.mockResolvedValue({
+      email: "person@example.com",
+      emailVerifiedAt: null,
+      id: "user-1",
+    });
+    emails.sendEmailVerification.mockRejectedValue(new Error("smtp unavailable"));
+
+    const result = await service.registerWithPassword({
+      email: "person@example.com",
+      name: "Person",
+      password: "correct horse battery staple",
+    });
+
+    expect(result).toEqual({ redirectPath: "/verify-email?email=person%40example.com" });
+    expect(sessions.create).not.toHaveBeenCalled();
   });
 
   it("returns a delivery failure when the verification email cannot be sent", async () => {

@@ -20,6 +20,7 @@ export interface PasswordRegistrationInput {
 
 export interface PasswordUser {
   email: string;
+  emailVerifiedAt: Date | null;
   id: string;
   name: string | null;
   passwordHash: string | null;
@@ -175,7 +176,7 @@ export class AccountService {
   async findPasswordUser(email: string): Promise<PasswordUser | null> {
     return this.prisma.user.findUnique({
       where: { email },
-      select: { email: true, id: true, name: true, passwordHash: true },
+      select: { email: true, emailVerifiedAt: true, id: true, name: true, passwordHash: true },
     });
   }
 

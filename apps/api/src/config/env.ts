@@ -118,6 +118,24 @@ const envSchema = z
       });
     }
 
+    if (env.NODE_ENV === "production") {
+      const webOrigin = new URL(env.WEB_ORIGIN);
+      if (
+        webOrigin.protocol !== "https:" ||
+        webOrigin.username ||
+        webOrigin.password ||
+        webOrigin.pathname !== "/" ||
+        webOrigin.search ||
+        webOrigin.hash
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "WEB_ORIGIN must be an HTTPS origin without credentials, path, query, or fragment in production",
+          path: ["WEB_ORIGIN"],
+        });
+      }
+    }
+
     if (env.NODE_ENV === "production" && !env.INTEGRATION_ENCRYPTION_KEY) {
       context.addIssue({
         code: "custom",

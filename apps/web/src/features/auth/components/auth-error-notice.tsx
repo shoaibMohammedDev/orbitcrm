@@ -8,6 +8,7 @@ const messages: Record<AuthErrorCode, string> = {
     "An account already exists for this email. Sign in instead, or use Google if that is how you created it.",
   email_delivery_failed: "We could not send the email. Please try again shortly.",
   email_not_configured: "Email delivery is not configured for this environment yet.",
+  email_not_verified: "Verify your email address before signing in. You can request a new link below.",
   google_not_configured:
     "Google sign-in is not configured on this environment yet. Add the Google OAuth settings to the API environment.",
   invalid_credentials: "The email or password is incorrect. Please try again.",

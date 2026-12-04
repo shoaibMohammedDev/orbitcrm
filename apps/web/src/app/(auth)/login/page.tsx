@@ -4,14 +4,16 @@ import { AuthDivider } from "@/features/auth/components/auth-divider";
 import { AuthErrorNotice } from "@/features/auth/components/auth-error-notice";
 import { AuthHeading } from "@/features/auth/components/auth-heading";
 import { CredentialsForm } from "@/features/auth/components/credentials-form";
+import { ResendVerificationForm } from "@/features/auth/components/resend-verification-form";
 import { GoogleSignInButton } from "@/features/auth/components/google-sign-in-button";
 
 type LoginPageProps = {
-  searchParams: Promise<{ error?: string | string[] }>;
+  searchParams: Promise<{ error?: string | string[]; email?: string | string[] }>;
 };
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams;
+  const email = Array.isArray(params.email) ? params.email[0] : params.email;
 
   return (
     <>
@@ -20,6 +22,11 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         title="Sign in to OrbitCRM"
       />
       <AuthErrorNotice code={params.error} />
+      {params.error === "email_not_verified" ? (
+        <div className="mt-4">
+          <ResendVerificationForm initialEmail={email ?? ""} />
+        </div>
+      ) : null}
 
       <div className="mt-6">
         <GoogleSignInButton />

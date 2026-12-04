@@ -103,11 +103,32 @@ describe("validateEnv", () => {
         SMTP_HOST: "smtp.example.com",
         UPSTASH_REDIS_REST_TOKEN: "token",
         UPSTASH_REDIS_REST_URL: "https://example.upstash.io",
+        WEB_ORIGIN: "https://app.example.com",
       }),
     );
 
     expect(env.SMTP_HOST).toBe("smtp.example.com");
     expect(env.UPSTASH_REDIS_REST_URL).toBe("https://example.upstash.io");
+  });
+
+  it("requires production WEB_ORIGIN to be a secure origin", () => {
+    expect(() =>
+      validateEnv(
+        baseEnv({
+          GOOGLE_CALLBACK_URL: "https://app.example.com/api/v1/auth/google/callback",
+          GOOGLE_CLIENT_ID: "client-id",
+          GOOGLE_CLIENT_SECRET: "client-secret",
+          INTEGRATION_ENCRYPTION_KEY: "a-stable-production-encryption-key",
+          NODE_ENV: "production",
+          REDIS_URL: "redis://localhost:6379",
+          SMTP_FROM: "OrbitCRM <no-reply@example.com>",
+          SMTP_HOST: "smtp.example.com",
+          UPSTASH_REDIS_REST_TOKEN: "token",
+          UPSTASH_REDIS_REST_URL: "https://example.upstash.io",
+          WEB_ORIGIN: "http://app.example.com",
+        }),
+      ),
+    ).toThrow("WEB_ORIGIN");
   });
 
   it("defaults to the SMTP provider", () => {
@@ -165,6 +186,7 @@ describe("validateEnv", () => {
         REDIS_URL: "redis://localhost:6379",
         UPSTASH_REDIS_REST_TOKEN: "token",
         UPSTASH_REDIS_REST_URL: "https://example.upstash.io",
+        WEB_ORIGIN: "https://app.example.com",
       }),
     );
 

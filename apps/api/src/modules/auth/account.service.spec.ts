@@ -233,6 +233,7 @@ describe("AccountService", () => {
   it("looks up a password user by email without selecting unrelated fields", async () => {
     const record = {
       email: "person@example.com",
+      emailVerifiedAt: null,
       id: "user-1",
       name: "Person",
       passwordHash: "hash",
@@ -242,7 +243,7 @@ describe("AccountService", () => {
     await expect(service.findPasswordUser("person@example.com")).resolves.toEqual(record);
     expect(mocks.prismaObject.user.findUnique).toHaveBeenCalledWith({
       where: { email: "person@example.com" },
-      select: { email: true, id: true, name: true, passwordHash: true },
+      select: { email: true, emailVerifiedAt: true, id: true, name: true, passwordHash: true },
     });
   });
 });

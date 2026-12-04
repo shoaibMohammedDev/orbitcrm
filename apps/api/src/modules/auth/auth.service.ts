@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { PasswordAuthResponse } from "@orbitcrm/contracts";
 import { AuthTokenType } from "@orbitcrm/database";
 import { sanitizeRedirectPath, type LoginInput, type RegisterInput } from "@orbitcrm/validation";
@@ -67,6 +67,10 @@ export interface LoginWithPasswordInput extends LoginInput {
 
 export type PasswordAuthResult = PasswordAuthResponse & { sessionToken: string };
 
+export interface RegisterResult {
+  redirectPath: string;
+}
+
 export interface MfaChallengeResult {
   challenge: string;
   mfaRequired: true;
@@ -76,6 +80,8 @@ export type LoginResult = PasswordAuthResult | MfaChallengeResult;
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     @Inject(AccountService) private readonly account: AccountService,
     @Inject(AuthAuditService) private readonly audit: AuthAuditService,
@@ -189,7 +195,7 @@ export class AuthService {
     };
   }
 
-  async registerWithPassword(input: RegisterWithPasswordInput): Promise<PasswordAuthResult> {
+  async registerWithPassword(input: RegisterWithPasswordInput): Promise<RegisterResult> {
     const passwordHash = await this.passwords.hash(input.password);
     const { userId } = await this.account.registerWithPassword({
       email: input.email,
@@ -197,19 +203,19 @@ export class AuthService {
       passwordHash,
     });
 
-    const result = await this.createPasswordSession(userId, this.sessionContext(input));
     void this.audit.security({ action: "auth.register", actorId: userId });
 
-    // Verification is best-effort: registration must succeed even if delivery is temporarily down.
     if (this.authEmails.configured) {
       try {
         await this.requestEmailVerification(input.email);
       } catch {
-        // The user can request another link from the verification page.
+        this.logger.warn("Registration verification email delivery failed");
       }
+    } else {
+      this.logger.warn("Registration verification email delivery is not configured");
     }
 
-    return result;
+    return { redirectPath: `/verify-email?email=${encodeURIComponent(input.email)}` };
   }
 
   async loginWithPassword(input: LoginWithPasswordInput): Promise<LoginResult> {
@@ -217,6 +223,14 @@ export class AuthService {
 
     if (!user?.passwordHash || !(await this.passwords.verify(input.password, user.passwordHash))) {
       throw new AuthError("invalid_credentials", "The email or password is incorrect", 401);
+    }
+
+    if (!user.emailVerifiedAt) {
+      throw new AuthError(
+        "email_not_verified",
+        "Verify your email address before signing in.",
+        403,
+      );
     }
 
     await this.account.ensurePersonalWorkspace(user.id, user);
@@ -326,7 +340,7 @@ export class AuthService {
   }
 
   async verifyEmail(token: string): Promise<void> {
-    const userId = await this.tokens.consume(token, AuthTokenType.EMAIL_VERIFICATION);
+    const userId = await this.tokens.consumeEmailVerification(token);
 
     if (!userId) {
       throw new AuthError(
@@ -336,7 +350,6 @@ export class AuthService {
       );
     }
 
-    await this.account.markEmailVerified(userId);
     void this.audit.security({ action: "auth.email_verified", actorId: userId });
   }
 
