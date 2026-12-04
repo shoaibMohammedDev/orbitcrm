@@ -6,12 +6,14 @@ import { Public } from "../common/auth/public.decorator";
 import { SkipPermissions } from "../common/authorization/decorators/skip-permissions.decorator";
 import { PrismaService } from "../infrastructure/database/prisma.service";
 import { RedisHealthService } from "./redis-health.service";
+import { WorkerHealthService } from "./worker-health.service";
 
 type CheckResult = "ok" | "error";
 
 type ReadinessPayload = {
   status: "ok" | "degraded";
   checks: { database: CheckResult; redis: CheckResult; upstash: CheckResult };
+  background: { status: "ok" | "degraded"; worker: CheckResult; ai: CheckResult };
 };
 
 @SkipPermissions()
@@ -21,6 +23,7 @@ export class HealthController {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(RedisHealthService) private readonly redisHealth: RedisHealthService,
+    @Inject(WorkerHealthService) private readonly workerHealth: WorkerHealthService,
   ) {}
 
   @Get()
@@ -30,19 +33,23 @@ export class HealthController {
 
   @Get("ready")
   async readiness(@Res({ passthrough: true }) response: ServerResponse): Promise<ReadinessPayload> {
-    const [database, redisChecks] = await Promise.all([
+    const [database, redisChecks, worker, ai] = await Promise.all([
       this.checkDatabase(),
       this.redisHealth.check(),
+      this.workerHealth.check(),
+      this.workerHealth.checkAi(),
     ]);
-    const status: "ok" | "degraded" =
-      database === "ok" && redisChecks.redis === "ok" && redisChecks.upstash === "ok"
-        ? "ok"
-        : "degraded";
 
-    response.statusCode = status === "ok" ? 200 : 503;
+    const infrastructureReady =
+      database === "ok" && redisChecks.redis === "ok" && redisChecks.upstash === "ok";
+    const backgroundReady = worker.status === "ok" && ai === "ok";
+    const status = infrastructureReady && backgroundReady ? "ok" : "degraded";
+
+    response.statusCode = infrastructureReady ? 200 : 503;
     return {
       status,
       checks: { database, redis: redisChecks.redis, upstash: redisChecks.upstash },
+      background: { status: backgroundReady ? "ok" : "degraded", worker: worker.status, ai },
     };
   }
 

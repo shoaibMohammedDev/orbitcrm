@@ -2,7 +2,7 @@ import { Injectable, type OnModuleDestroy } from "@nestjs/common";
 import { Queue } from "bullmq";
 
 import { loadWorkerEnv } from "../config/env";
-import { closeWithTimeout, parseBullMQConnection } from "../infrastructure/bullmq.connection";
+import { clientConnectionOptions, closeWithTimeout } from "../infrastructure/bullmq.connection";
 import {
   WEBHOOK_DELIVERY_RESULT_JOB_NAME,
   type WebhookDeliveryResultData,
@@ -16,7 +16,7 @@ export class WebhookDeliveryResultQueue implements OnModuleDestroy {
   constructor() {
     const env = loadWorkerEnv();
     this.queue = new Queue<WebhookDeliveryResultData>(QUEUE_NAMES.WEBHOOK_DELIVERY_RESULTS, {
-      connection: parseBullMQConnection(env.redisUrl),
+      connection: clientConnectionOptions(env.redisUrl),
       defaultJobOptions: { attempts: 1, removeOnComplete: 1000, removeOnFail: 1000 },
     });
   }

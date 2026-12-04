@@ -20,6 +20,7 @@ import {
 export class WebhookDeliveryResultConsumer implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(WebhookDeliveryResultConsumer.name);
   private readonly connection: ReturnType<typeof redisConnectionOptions>;
+  private readonly concurrency: number;
   private worker: Worker<WebhookDeliveryResultData> | null = null;
 
   constructor(
@@ -27,6 +28,8 @@ export class WebhookDeliveryResultConsumer implements OnModuleInit, OnModuleDest
     @Inject(ConfigService) config: ConfigService,
   ) {
     this.connection = redisConnectionOptions(config);
+    const configured = Number(config.get("WEBHOOK_RESULT_CONCURRENCY"));
+    this.concurrency = Number.isSafeInteger(configured) && configured > 0 ? configured : 3;
   }
 
   async onModuleInit(): Promise<void> {
@@ -35,7 +38,7 @@ export class WebhookDeliveryResultConsumer implements OnModuleInit, OnModuleDest
       async (job) => {
         await this.record(job.data);
       },
-      { connection: this.connection, concurrency: 10 },
+      { connection: this.connection, concurrency: this.concurrency },
     );
 
     this.worker.on("completed", (job) => {

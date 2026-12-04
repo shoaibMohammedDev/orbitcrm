@@ -9,7 +9,11 @@ services:
     plan: free
     region: oregon
     branch: main
-    autoDeploy: true
+    # Deploys are driven exclusively by the GitHub Actions CD pipeline
+    # (.github/workflows/deploy.yml), which gates on CI success, runs migrations,
+    # and verifies the deployed commit SHA. autoDeploy must stay false so Render
+    # cannot bypass those gates by deploying untested pushes on its own.
+    autoDeploy: false
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /api/v1/health/ready
@@ -23,6 +27,14 @@ services:
         value: info
       - key: TRUST_PROXY
         value: "1"
+      - key: WORKER_CONCURRENCY
+        value: "2"
+      - key: WEBHOOK_RESULT_CONCURRENCY
+        value: "3"
+      - key: WORKER_HEARTBEAT_INTERVAL_MS
+        value: "10000"
+      - key: WORKER_HEARTBEAT_TTL_SECONDS
+        value: "30"
       - key: WEB_ORIGIN
         sync: false
       - key: REDIS_URL

@@ -25,6 +25,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Test process supervisor
+        run: pnpm test:supervisor
       - run: pnpm build
       - name: Dependency audit (critical findings block merge)
         run: pnpm audit --audit-level=critical

@@ -334,11 +334,12 @@ one Google AI Studio key covers both embeddings and generation.
 1. Create a free key at <https://aistudio.google.com/apikey>.
 2. Set `GEMINI_API_KEY` and a random `AI_INTERNAL_TOKEN` in `.env` (both are required
    by the Python service; `AI_INTERNAL_TOKEN` must match the NestJS proxy).
-3. Install dependencies and start the service:
+3. Install dependencies and start the service from the repo root, in a second
+   terminal alongside `pnpm dev` (which runs only the Node apps):
 
    ```bash
    python3 -m pip install -r apps/ai-copilot/requirements.txt
-   cd apps/ai-copilot && python3 -m uvicorn main:app --port 8000
+   pnpm dev:copilot
    ```
 
 4. Ingest content through the service's `POST /api/v1/ai/ingest` endpoint, then ask
@@ -401,7 +402,7 @@ Authenticated requests use the `orbitcrm_session` cookie. Browser clients must s
 - **Cookies:** `HttpOnly`, `SameSite=Lax`, and `Secure` in production.
 - **OAuth:** Google sign-in with a short-lived AES-256-GCM encrypted state carrying the PKCE transaction.
 - **Authorization:** Role-based access control with a role ceiling and permission guards.
-- **Tenant isolation:** Workspace scoping is enforced in application code. Leads additionally use PostgreSQL RLS; other tenant tables do not yet.
+- **Tenant isolation:** Workspace scoping is enforced in application code. All business tables (leads, companies, contacts, deals, pipelines, tasks, activities, notifications, teams, custom fields, integrations, import jobs) additionally use PostgreSQL RLS as a database-level backstop; tables written before a workspace is active (users, sessions, memberships, invitations, audit events) and `ai_knowledge_base` are application-scoped only.
 - **Audit:** Append-only audit events with single-level metadata redaction.
 - **Integration tokens:** Encrypted at rest with AES-256-GCM.
 - **Webhooks:** SSRF-guarded outbound URLs; HTTPS is required in production.
@@ -420,13 +421,25 @@ Authenticated requests use the `orbitcrm_session` cookie. Browser clients must s
 
 ### Render
 
-- One web service (`runtime: docker`) built from the root `Dockerfile` runs the API in the
-  foreground, the BullMQ worker, and the AI copilot (uvicorn on `127.0.0.1:8000`), supervised
-  by `scripts/start-all.sh`.
+- One web service (`runtime: docker`) built from the root `Dockerfile` runs the API, the BullMQ
+  worker, and the AI copilot (uvicorn on `127.0.0.1:8000`) as **separate processes inside one
+  container**. This is not a separate Render worker service.
+- `tini` is PID 1 and forwards signals to `scripts/start-all.sh`, the process supervisor. It
+  restarts the worker (max 5) and copilot (max 3) with bounded exponential backoff; an API exit
+  stops the container so Render replaces it. On SIGTERM all children get a bounded grace period,
+  then are force-stopped and reaped.
 - Docker ignores the render.yaml build/start commands; the health check
   `/api/v1/health/ready` targets the API.
 - Migrations: the CD workflow runs `pnpm db:deploy` before triggering the deploy hook
-- Health check: `/api/v1/health/ready`
+- Health check: `/api/v1/health/ready`. Liveness is `/api/v1/health`; readiness adds a
+  `background` section reporting worker heartbeat and AI status. Worker unavailability marks it
+  `degraded` but keeps HTTP 200, so a Redis blip does not restart the container. Detailed state
+  is at `/api/v1/health/worker` and `/api/v1/health/ai` (Bearer `METRICS_TOKEN`; hidden in
+  production when unset), and gauges at `/api/v1/metrics`.
+- Worker writes a Redis heartbeat (10s refresh, 30s TTL); stale means unhealthy. BullMQ uses
+  explicit stalled/lock settings and a per-attempt claim plus short-lived outcome cache to avoid
+  duplicate webhook deliveries; processing remains at-least-once.
+- Operational details, failure policy, test results and rollback: `docs/audit/ORB-007A-WORKER-RELIABILITY.md`.
 - Keep-warm: the `Keep warm` workflow pings the health endpoint every 10 minutes so the
   free instance does not spin down; the auth forms also retry when a request arrives
   during a cold start.
@@ -471,11 +484,11 @@ pnpm test
 pnpm build
 ```
 
-The API has 50 Jest suites with 315 passing tests and an enforced coverage floor (30% lines, 25% branches/functions). The AI copilot has a Python unittest suite covering chunking, prompt injection boundaries, settings, request validation, provider failures, and workspace isolation; CI runs it alongside the Node quality gates. CI also applies every Prisma migration to a clean PostgreSQL database, verifies no migrations are pending, and blocks critical dependency advisories. There is no browser e2e runner yet; that is future work.
+The API has 50 Jest suites with 320 passing tests and an enforced coverage floor (30% lines, 25% branches/functions). The AI copilot has a Python unittest suite covering chunking, prompt injection boundaries, settings, request validation, provider failures, and workspace isolation; CI runs it alongside the Node quality gates. CI also applies every Prisma migration to a clean PostgreSQL database, verifies no migrations are pending, and blocks critical dependency advisories. There is no browser e2e runner yet; that is future work.
 
 ## Known Limitations
 
-- Tenant isolation is application-level for most tables; leads use PostgreSQL RLS. `ai_knowledge_base` has no RLS.
+- Tenant isolation is application-level for tables written before a workspace is active (users, sessions, memberships, invitations, audit events) and for `ai_knowledge_base`; all other business tables use PostgreSQL RLS.
 - The AI copilot has no embedding-model versioning, chunk deduplication, or similarity threshold; CRM knowledge is a snapshot, not live tool-calling.
 - The deploy workflow runs on `main` or manual dispatch; preview environments and automated promotion are not configured.
 - Render's free tier spins the single container down after 15 minutes without traffic (~1 minute cold start on the next request) and blocks outbound SMTP ports, so account emails do not send from the free deployment; Google OAuth and demo credentials still work.
@@ -484,6 +497,9 @@ The API has 50 Jest suites with 315 passing tests and an enforced coverage floor
 - Password reset and email verification require a configured email provider (SMTP by default, or the Gmail API); without one those endpoints return `email_not_configured`.
 - Gmail delivery can only send from the authenticated mailbox or a verified alias, and is subject to Gmail API quotas; there is no durable outbox or retry queue.
 - No billing, passkeys, enterprise SSO, native mobile app, or browser e2e runner is implemented.
+- The API, worker and AI copilot share one free instance's memory and CPU; concurrency is kept low
+  for stability. Online webhook deliveries are at-least-once, not exactly-once. If paid Render
+  infrastructure becomes available, the worker can move to a dedicated Background Worker service.
 - No production topology, SLO, or load test is committed; the live deployment is a portfolio demo.
 
 ## License

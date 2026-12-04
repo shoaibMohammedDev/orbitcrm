@@ -12,9 +12,11 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev --parallel",
+    "dev:copilot": "python3 -m uvicorn main:app --host 127.0.0.1 --port 8000 --app-dir apps/ai-copilot",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "test:supervisor": "node --test scripts/tests/*.test.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:generate": "pnpm --filter @orbitcrm/database generate",

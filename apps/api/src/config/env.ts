@@ -22,6 +22,8 @@ const envSchema = z
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
     TRUST_PROXY: z.coerce.number().int().nonnegative().default(1),
     REDIS_URL: z.string().min(1).optional(),
+    WORKER_HEARTBEAT_TTL_SECONDS: z.coerce.number().int().min(10).max(300).default(30),
+    WEBHOOK_RESULT_CONCURRENCY: z.coerce.number().int().positive().max(20).default(3),
     UPSTASH_REDIS_REST_URL: z.string().url().optional(),
     UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
     WEB_ORIGIN: z.string().url(),

@@ -3,9 +3,20 @@ import type { ServerResponse } from "node:http";
 import { NotFoundException, UnauthorizedException } from "@nestjs/common";
 
 import { MetricsController } from "./metrics.controller";
+import type { WorkerHealthService } from "./worker-health.service";
 
 function buildController(values: Record<string, string | undefined>): MetricsController {
-  return new MetricsController({ get: (key: string) => values[key] } as never);
+  const workerHealth = {
+    check: jest.fn().mockResolvedValue({
+      status: "ok",
+      stale: false,
+      heartbeat: null,
+      ageMs: 100,
+      reason: null,
+    }),
+    counts: jest.fn().mockResolvedValue({ waiting: 0, active: 0, failed: 0, delayed: 0 }),
+  } as unknown as WorkerHealthService;
+  return new MetricsController({ get: (key: string) => values[key] } as never, workerHealth);
 }
 
 function buildResponse(): { end: jest.Mock; setHeader: jest.Mock; response: ServerResponse } {
