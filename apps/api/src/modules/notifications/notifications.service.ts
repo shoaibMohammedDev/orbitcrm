@@ -4,13 +4,13 @@ import type { Notification } from "@orbitcrm/database";
 
 import { EmailService } from "../../common/email/email.service";
 import { boundedTake } from "../../common/pagination";
-import { PrismaService } from "../../infrastructure/database/prisma.service";
+import { TenantPrisma } from "../../infrastructure/database/tenant-prisma.service";
 import { scopedWhere } from "../../infrastructure/database/workspace-scope";
 
 @Injectable()
 export class NotificationsService {
   constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(TenantPrisma) private readonly prisma: TenantPrisma,
     @Inject(EmailService) private readonly email: EmailService,
   ) {}
 

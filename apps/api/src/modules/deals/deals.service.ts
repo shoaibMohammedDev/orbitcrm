@@ -14,7 +14,7 @@ import { DealStatus, Prisma, type Deal, type PipelineStage } from "@orbitcrm/dat
 import { AuditService } from "../../common/audit/audit.service";
 import { pageResponse, parseSort, resolvePagination } from "../../common/pagination";
 import { WorkspaceRelationChecks } from "../../common/tenancy/workspace-relation-checks";
-import { PrismaService } from "../../infrastructure/database/prisma.service";
+import { TenantPrisma } from "../../infrastructure/database/tenant-prisma.service";
 import { scopedCreate, scopedWhere } from "../../infrastructure/database/workspace-scope";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PipelinesService } from "../pipelines/pipelines.service";
@@ -33,7 +33,7 @@ const DEAL_SORT_FIELDS = [
 @Injectable()
 export class DealsService {
   constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(TenantPrisma) private readonly prisma: TenantPrisma,
     @Inject(PipelinesService) private readonly pipelines: PipelinesService,
     @Inject(WorkspaceRelationChecks) private readonly relations: WorkspaceRelationChecks,
     @Inject(AuditService) private readonly audit: AuditService,

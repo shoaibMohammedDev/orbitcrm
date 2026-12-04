@@ -19,13 +19,13 @@ import {
   WorkspaceRelationChecks,
   type WorkspaceRelation,
 } from "../../common/tenancy/workspace-relation-checks";
-import { PrismaService } from "../../infrastructure/database/prisma.service";
+import { TenantPrisma } from "../../infrastructure/database/tenant-prisma.service";
 import { scopedCreate, scopedWhere } from "../../infrastructure/database/workspace-scope";
 
 @Injectable()
 export class CustomFieldsService {
   constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(TenantPrisma) private readonly prisma: TenantPrisma,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(WorkspaceRelationChecks) private readonly relations: WorkspaceRelationChecks,
   ) {}

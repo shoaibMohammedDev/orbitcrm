@@ -2,13 +2,13 @@ import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { CreateTeamInput, TeamDto, TeamMemberDto } from "@orbitcrm/contracts";
 import { AuditService } from "../../common/audit/audit.service";
 import { boundedTake } from "../../common/pagination";
-import { PrismaService } from "../../infrastructure/database/prisma.service";
+import { TenantPrisma } from "../../infrastructure/database/tenant-prisma.service";
 import { scopedCreate, scopedWhere } from "../../infrastructure/database/workspace-scope";
 
 @Injectable()
 export class TeamsService {
   constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(TenantPrisma) private readonly prisma: TenantPrisma,
     @Inject(AuditService) private readonly audit: AuditService,
   ) {}
 

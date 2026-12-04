@@ -6,14 +6,13 @@ import {
   type WorkspaceRole,
 } from "@orbitcrm/contracts";
 
-import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { TenantPrisma } from "../../infrastructure/database/tenant-prisma.service";
 import { scopedWhere } from "../../infrastructure/database/workspace-scope";
 
 @Injectable()
 export class SearchService {
   constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(TenantPrisma) private readonly prisma: TenantPrisma,
     @Inject(TenantPrisma) private readonly tenant: TenantPrisma,
   ) {}
 

@@ -11,7 +11,7 @@ import type { Prisma, Task, TaskStatus } from "@orbitcrm/database";
 import { AuditService } from "../../common/audit/audit.service";
 import { pageResponse, parseSort, resolvePagination } from "../../common/pagination";
 import { WorkspaceRelationChecks } from "../../common/tenancy/workspace-relation-checks";
-import { PrismaService } from "../../infrastructure/database/prisma.service";
+import { TenantPrisma } from "../../infrastructure/database/tenant-prisma.service";
 import { scopedCreate, scopedWhere } from "../../infrastructure/database/workspace-scope";
 
 const TASK_SORT_FIELDS = [
@@ -26,7 +26,7 @@ const TASK_SORT_FIELDS = [
 @Injectable()
 export class TasksService {
   constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(TenantPrisma) private readonly prisma: TenantPrisma,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(WorkspaceRelationChecks) private readonly relations: WorkspaceRelationChecks,
   ) {}

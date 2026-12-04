@@ -1,8 +1,8 @@
 /*
- * Tenant isolation is enforced in application code, not by the database. These helpers are
- * the single point where a workspace scope is attached to a Prisma filter or create payload.
- * Callers must apply them deliberately: there is no global query guard and no row-level
- * security.
+ * Tenant isolation is enforced in application code and, for the business tables, by PostgreSQL
+ * row-level security. These helpers are the single point where a workspace scope is attached to a
+ * Prisma filter or create payload. Callers must apply them deliberately: there is no global query
+ * guard. RLS (via TenantPrisma) is the database-level backstop for tables that carry a workspaceId.
  */
 
 /**

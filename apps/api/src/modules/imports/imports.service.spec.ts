@@ -1,4 +1,3 @@
-import type { PrismaService } from "../../infrastructure/database/prisma.service";
 import type { TenantPrisma } from "../../infrastructure/database/tenant-prisma.service";
 import { ImportsService } from "./imports.service";
 
@@ -41,7 +40,7 @@ describe("ImportsService", () => {
     prisma = createPrismaMock();
     tenant = { lead: { create: jest.fn().mockResolvedValue({}) } };
     service = new ImportsService(
-      prisma as unknown as PrismaService,
+      prisma as unknown as TenantPrisma,
       tenant as unknown as TenantPrisma,
     );
   });

@@ -177,7 +177,10 @@ model AuthToken {
   @@map("auth_tokens")
 }
 
-/// Tenant isolation is enforced in application code, not by the database.
+/// Tenant isolation is enforced in application code and, for the business tables, by PostgreSQL
+/// row-level security (see migrations 20261130120000_add_leads_rls and
+/// 20261204120000_add_rls_all_tenant_tables). This table itself is the tenant root and is not
+/// covered by RLS.
 model Workspace {
   id          String   @id @default(uuid()) @db.Uuid
   name        String   @db.VarChar(200)
