@@ -8,11 +8,11 @@ import {
   Button,
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
   EmptyState,
   PageHeader,
+  Textarea,
 } from "@orbitcrm/ui";
 
 import { API_BASE_URL } from "@/lib/api-base-url";
@@ -94,7 +94,7 @@ export function CopilotPage() {
                 <Textarea
                   id="copilot-question"
                   maxLength={4000}
-                  onChange={(event) => setQuestion(event.target.value)}
+                  onChange={(event: React.ChangeEvent<HTMLTextAreaElement>) => setQuestion(event.target.value)}
                   placeholder="Ask about leads, deals, contacts, or anything in this workspace..."
                   rows={3}
                   value={question}
