@@ -8,7 +8,7 @@ import type { Integration, WebhookDelivery } from "@orbitcrm/database";
 
 import { boundedTake } from "../../common/pagination";
 import { TokenCipher } from "../../common/security/token-cipher";
-import { PrismaService } from "../../infrastructure/database/prisma.service";
+import { TenantPrisma } from "../../infrastructure/database/tenant-prisma.service";
 import { scopedCreate, scopedWhere } from "../../infrastructure/database/workspace-scope";
 import { WebhookDeliveryQueue } from "../../infrastructure/queue/webhook-delivery.queue";
 import {
@@ -20,7 +20,7 @@ import {
 @Injectable()
 export class IntegrationsService {
   constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(TenantPrisma) private readonly prisma: TenantPrisma,
     @Inject(TokenCipher) private readonly cipher: TokenCipher,
     @Inject(WebhookDeliveryQueue) private readonly deliveryQueue: WebhookDeliveryQueue,
   ) {}

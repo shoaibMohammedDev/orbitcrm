@@ -4,7 +4,6 @@ import type { ImportJob } from "@orbitcrm/database";
 import { createCompanySchema, createContactSchema, createLeadSchema } from "@orbitcrm/validation";
 
 import { boundedTake } from "../../common/pagination";
-import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { TenantPrisma } from "../../infrastructure/database/tenant-prisma.service";
 import { scopedWhere } from "../../infrastructure/database/workspace-scope";
 import { CsvParseError, MAX_IMPORT_CELL_LENGTH, parseImportCsv } from "./csv-parser";
@@ -14,7 +13,7 @@ type SupportedEntity = "lead" | "company" | "contact";
 @Injectable()
 export class ImportsService {
   constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(TenantPrisma) private readonly prisma: TenantPrisma,
     @Inject(TenantPrisma) private readonly tenant: TenantPrisma,
   ) {}
 

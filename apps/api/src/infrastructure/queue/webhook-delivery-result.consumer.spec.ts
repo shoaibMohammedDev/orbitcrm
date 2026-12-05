@@ -54,6 +54,7 @@ describe("WebhookDeliveryResultConsumer", () => {
     await consumer.onModuleInit();
 
     const worker = registeredHandler();
+    expect((Worker as unknown as jest.Mock).mock.calls[0][2].concurrency).toBe(3);
     expect(worker.on).toHaveBeenCalledWith("failed", expect.any(Function));
     expect(worker.on).toHaveBeenCalledWith("error", expect.any(Function));
 

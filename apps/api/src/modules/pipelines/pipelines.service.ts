@@ -3,7 +3,7 @@ import type { PipelineDto, ReorderStagesInput } from "@orbitcrm/contracts";
 import type { Pipeline, PipelineStage } from "@orbitcrm/database";
 
 import { boundedTake } from "../../common/pagination";
-import { PrismaService } from "../../infrastructure/database/prisma.service";
+import { TenantPrisma } from "../../infrastructure/database/tenant-prisma.service";
 import { scopedWhere } from "../../infrastructure/database/workspace-scope";
 
 const DEFAULT_STAGES = ["Qualification", "Discovery", "Proposal", "Negotiation", "Closing"];
@@ -12,7 +12,7 @@ type PipelineWithStages = Pipeline & { stages: PipelineStage[] };
 
 @Injectable()
 export class PipelinesService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(@Inject(TenantPrisma) private readonly prisma: TenantPrisma) {}
 
   async list(workspaceId: string): Promise<PipelineDto[]> {
     await this.ensureDefault(workspaceId);
@@ -61,11 +61,11 @@ export class PipelinesService {
     }
 
     // WARNING: Sequential position updates can transiently violate UNIQUE(pipelineId, position) when stages swap.
-    await this.prisma.$transaction(
-      input.stageIds.map((id, index) =>
-        this.prisma.pipelineStage.update({ data: { position: index + 1 }, where: { id } }),
-      ),
-    );
+    await this.prisma.$transaction(async (tx) => {
+      for (const [index, id] of input.stageIds.entries()) {
+        await tx.pipelineStage.update({ data: { position: index + 1 }, where: { id } });
+      }
+    });
 
     const updated = await this.prisma.pipeline.findFirstOrThrow({
       include: { stages: { orderBy: { position: "asc" } } },

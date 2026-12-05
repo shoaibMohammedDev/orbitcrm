@@ -1,6 +1,5 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 
-import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { TenantPrisma } from "../../infrastructure/database/tenant-prisma.service";
 import { scopedWhere } from "../../infrastructure/database/workspace-scope";
 
@@ -10,15 +9,12 @@ export type WorkspaceRelationRefs = Partial<Record<WorkspaceRelation, string | n
 
 /*
  * Every foreign key a write may set must first be proven to resolve inside the active workspace.
- * Checks reuse the scoped Prisma helpers so the workspace condition cannot be bypassed; they do
- * not rely on the database.
+ * Checks reuse the scoped Prisma helpers and run through the tenant gateway so the workspace
+ * condition cannot be bypassed and, for RLS-backed tables, the database enforces it as well.
  */
 @Injectable()
 export class WorkspaceRelationChecks {
-  constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
-    @Inject(TenantPrisma) private readonly tenant: TenantPrisma,
-  ) {}
+  constructor(@Inject(TenantPrisma) private readonly tenant: TenantPrisma) {}
 
   /**
    * Asserts that every supplied relation reference resolves inside the active workspace.
@@ -49,21 +45,21 @@ export class WorkspaceRelationChecks {
     switch (relation) {
       case "company":
         return Boolean(
-          await this.prisma.company.findFirst({
+          await this.tenant.company.findFirst({
             where: scopedWhere(workspaceId, { id }),
             select: { id: true },
           }),
         );
       case "contact":
         return Boolean(
-          await this.prisma.contact.findFirst({
+          await this.tenant.contact.findFirst({
             where: scopedWhere(workspaceId, { id }),
             select: { id: true },
           }),
         );
       case "deal":
         return Boolean(
-          await this.prisma.deal.findFirst({
+          await this.tenant.deal.findFirst({
             where: scopedWhere(workspaceId, { id }),
             select: { id: true },
           }),
@@ -78,14 +74,14 @@ export class WorkspaceRelationChecks {
       case "pipelineStage":
         // Stages carry no workspaceId; ownership is proven through the parent pipeline.
         return Boolean(
-          await this.prisma.pipelineStage.findFirst({
+          await this.tenant.pipelineStage.findFirst({
             where: { id, pipeline: { workspaceId } },
             select: { id: true },
           }),
         );
       case "user":
         return Boolean(
-          await this.prisma.workspaceMembership.findFirst({
+          await this.tenant.workspaceMembership.findFirst({
             where: scopedWhere(workspaceId, { userId: id }),
             select: { id: true },
           }),

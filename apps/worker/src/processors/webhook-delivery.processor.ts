@@ -1,10 +1,12 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 
+import { DeliveryIdempotencyService } from "../infrastructure/delivery-idempotency.service";
 import type { JobEnvelope } from "../jobs/job-envelope";
 import {
   WEBHOOK_DELIVERY_MAX_ATTEMPTS,
   WEBHOOK_DELIVERY_TIMEOUT_MS,
   type WebhookDeliveryJobData,
+  type WebhookDeliveryResultData,
   type WebhookDeliveryResultStatus,
 } from "../jobs/webhook-delivery-job";
 import type { JobProcessor } from "../processors/job-processor";
@@ -17,6 +19,7 @@ export class WebhookDeliveryProcessor implements JobProcessor<WebhookDeliveryJob
 
   constructor(
     @Inject(WebhookDeliveryResultQueue) private readonly results: WebhookDeliveryResultQueue,
+    @Inject(DeliveryIdempotencyService) private readonly idempotency: DeliveryIdempotencyService,
   ) {}
 
   async process(envelope: JobEnvelope<WebhookDeliveryJobData>): Promise<void> {
@@ -25,6 +28,16 @@ export class WebhookDeliveryProcessor implements JobProcessor<WebhookDeliveryJob
     let status: WebhookDeliveryResultStatus = "FAILED";
     let responseCode: number | null = null;
     let error: string | null = null;
+
+    const claimed = await this.idempotency.claim(data.deliveryId, attempt);
+    if (!claimed) {
+      const previous = await this.idempotency.outcome(data.deliveryId);
+      if (previous) {
+        await this.results.publish(previous);
+        return;
+      }
+      await this.idempotency.takeover(data.deliveryId, attempt);
+    }
 
     try {
       await assertResolvablePublicUrl(data.url);
@@ -43,14 +56,17 @@ export class WebhookDeliveryProcessor implements JobProcessor<WebhookDeliveryJob
     }
 
     const final = status === "DELIVERED" || attempt >= WEBHOOK_DELIVERY_MAX_ATTEMPTS;
-    await this.results.publish({
+    const result: WebhookDeliveryResultData = {
       attempt,
       deliveryId: data.deliveryId,
       error,
       final,
       responseCode,
       status: final ? status : "PENDING",
-    });
+    };
+
+    await this.idempotency.saveOutcome(result);
+    await this.results.publish(result);
 
     if (!final) {
       throw new Error(error ?? "Delivery failed");

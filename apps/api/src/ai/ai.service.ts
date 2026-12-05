@@ -7,7 +7,7 @@ import {
 } from "@nestjs/common";
 import { z } from "zod";
 
-import { PrismaService } from "../infrastructure/database/prisma.service";
+import { TenantPrisma } from "../infrastructure/database/tenant-prisma.service";
 
 const aiQueryResponseSchema = z.object({
   answer: z.string(),
@@ -38,7 +38,7 @@ const AI_SYNC_TEXT_MAX = 200_000;
 export class AiService {
   private readonly logger = new Logger(AiService.name);
 
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(@Inject(TenantPrisma) private readonly prisma: TenantPrisma) {}
 
   async query(workspaceId: string, question: string): Promise<AiQueryResponse> {
     const { baseUrl, token } = this.connection();

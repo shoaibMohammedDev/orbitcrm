@@ -18,7 +18,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
  * Nest, so the global SessionAuthGuard has already attached authSession to the request.
  *
  * The PostgreSQL GUC is set transaction-locally by TenantPrisma immediately before each
- * Lead query, on the same pinned connection. Setting it here with $executeRaw would be
+ * tenant query, on the same pinned connection. Setting it here with $executeRaw would be
  * discarded when the pooled connection is returned to the pool.
  */
 @Injectable()
@@ -34,8 +34,8 @@ export class RlsContextInterceptor implements NestInterceptor {
     const workspaceId = request.authSession?.activeWorkspace?.id;
 
     // Public routes, unauthenticated requests, and the pre-workspace-selection state
-    // have no tenant context. No Lead route is reachable in those states: the
-    // @CurrentWorkspace decorator throws before the service is called.
+    // have no tenant context. No RLS-backed tenant route is reachable in those states:
+    // the @CurrentWorkspace decorator throws before the service is called.
     if (!workspaceId) {
       return next.handle();
     }

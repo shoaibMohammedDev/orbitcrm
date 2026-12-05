@@ -1,6 +1,6 @@
 import type { AuditService } from "../../common/audit/audit.service";
 import type { WorkspaceRelationChecks } from "../../common/tenancy/workspace-relation-checks";
-import type { PrismaService } from "../../infrastructure/database/prisma.service";
+import type { TenantPrisma } from "../../infrastructure/database/tenant-prisma.service";
 import { CustomFieldsService } from "./custom-fields.service";
 
 const DEFINITION_ID = "11111111-1111-4111-8111-111111111111";
@@ -31,7 +31,7 @@ describe("CustomFieldsService", () => {
     audit = { emit: jest.fn() };
     relations = { assertAll: jest.fn() };
     service = new CustomFieldsService(
-      prisma as unknown as PrismaService,
+      prisma as unknown as TenantPrisma,
       audit as unknown as AuditService,
       relations as unknown as WorkspaceRelationChecks,
     );

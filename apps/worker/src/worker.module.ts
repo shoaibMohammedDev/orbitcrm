@@ -4,6 +4,9 @@ import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 
 import { validateWorkerConfig } from "./config/env";
+import { DeliveryIdempotencyService } from "./infrastructure/delivery-idempotency.service";
+import { WorkerHeartbeatService } from "./infrastructure/worker-heartbeat.service";
+import { WorkerRedisService } from "./infrastructure/worker-redis.service";
 import { WorkerRuntime } from "./infrastructure/worker-runtime";
 import { WebhookDeliveryProcessor } from "./processors/webhook-delivery.processor";
 import { WebhookDeliveryResultQueue } from "./queues/webhook-delivery-result.queue";
@@ -17,6 +20,13 @@ import { WebhookDeliveryResultQueue } from "./queues/webhook-delivery-result.que
       validate: validateWorkerConfig,
     }),
   ],
-  providers: [WebhookDeliveryResultQueue, WebhookDeliveryProcessor, WorkerRuntime],
+  providers: [
+    WorkerRedisService,
+    WorkerHeartbeatService,
+    DeliveryIdempotencyService,
+    WebhookDeliveryResultQueue,
+    WebhookDeliveryProcessor,
+    WorkerRuntime,
+  ],
 })
 export class WorkerModule {}

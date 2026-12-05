@@ -3,7 +3,6 @@ import type { DuplicateCandidateDto, MergeRequestInput } from "@orbitcrm/contrac
 
 import { AuditService } from "../../common/audit/audit.service";
 import { boundedTake } from "../../common/pagination";
-import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { TenantPrisma } from "../../infrastructure/database/tenant-prisma.service";
 import { scopedWhere } from "../../infrastructure/database/workspace-scope";
 
@@ -13,7 +12,7 @@ type SupportedEntity = "lead" | "company" | "contact";
 @Injectable()
 export class DuplicatesService {
   constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(TenantPrisma) private readonly prisma: TenantPrisma,
     @Inject(TenantPrisma) private readonly tenant: TenantPrisma,
     @Inject(AuditService) private readonly audit: AuditService,
   ) {}

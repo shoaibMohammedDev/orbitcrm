@@ -50,7 +50,7 @@ ENV PATH="/opt/venv/bin:/usr/local/bin:$PATH" \
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates \
+    && apt-get install -y --no-install-recommends ca-certificates tini \
     && groupadd --system app \
     && useradd --system --gid app --home-dir /app --shell /usr/sbin/nologin app \
     && rm -rf /var/lib/apt/lists/*
@@ -79,6 +79,7 @@ USER app
 
 EXPOSE 8000
 
-# The API binds to ${PORT:-3001} (Render injects PORT); the worker consumes BullMQ
-# jobs and the copilot listens on 127.0.0.1:8000 inside the container.
+# tini is PID 1: it reaps orphaned grandchildren and forwards Render's SIGTERM
+# to the supervisor. The API binds to ${PORT:-3001}; worker and copilot stay private.
+ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["/usr/local/bin/start-all.sh"]

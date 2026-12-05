@@ -9,14 +9,13 @@ export interface BullMQConnection {
   username?: string;
 }
 
-/**
- * Parses a Redis URL into the connection descriptor BullMQ expects.
- *
- * @remarks The port defaults to 6379, credentials are percent-decoded, a pathname selects the
- * database, and `rediss://` enables TLS. This matters in production: Upstash and other managed
- * providers require TLS and may use a non-default username/database. The function opens no
- * socket and configures no retry/backoff policy.
- */
+export interface WorkerConnectionOptions extends BullMQConnection {
+  connectTimeout?: number;
+  enableOfflineQueue?: boolean;
+  maxRetriesPerRequest?: number | null;
+  retryStrategy?: (times: number) => number;
+}
+
 export function parseBullMQConnection(url: string): BullMQConnection {
   const parsed = new URL(url);
   const database = parsed.pathname.replace(/^\//, "");
@@ -28,6 +27,30 @@ export function parseBullMQConnection(url: string): BullMQConnection {
     ...(parsed.password ? { password: decodeURIComponent(parsed.password) } : {}),
     ...(database ? { db: Number(database) } : {}),
     ...(parsed.protocol === "rediss:" ? { tls: {} } : {}),
+  };
+}
+
+function boundedRetry(times: number): number {
+  return Math.min(500 * 2 ** Math.min(times, 5), 10_000);
+}
+
+export function workerConnectionOptions(url: string): WorkerConnectionOptions {
+  return {
+    ...parseBullMQConnection(url),
+    connectTimeout: 10_000,
+    enableOfflineQueue: true,
+    maxRetriesPerRequest: null,
+    retryStrategy: boundedRetry,
+  };
+}
+
+export function clientConnectionOptions(url: string): WorkerConnectionOptions {
+  return {
+    ...parseBullMQConnection(url),
+    connectTimeout: 5_000,
+    enableOfflineQueue: true,
+    maxRetriesPerRequest: 2,
+    retryStrategy: boundedRetry,
   };
 }
 
