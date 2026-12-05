@@ -42,7 +42,10 @@ export class HealthController {
     ]);
 
     const infrastructureReady =
-      database === "ok" && redisChecks.redis === "ok" && redisChecks.upstash === "ok" && copilot === "ok";
+      database === "ok" &&
+      redisChecks.redis === "ok" &&
+      redisChecks.upstash === "ok" &&
+      copilot === "ok";
     const backgroundReady = worker.status === "ok" && ai === "ok";
     const status = infrastructureReady && backgroundReady ? "ok" : "degraded";
 

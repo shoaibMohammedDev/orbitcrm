@@ -378,7 +378,7 @@ Base path: `/api/v1`
 | Data         | `/search`, `/duplicates`, `/imports`, `/custom-fields`, `/reports`, `/audit`                                                                                                                             |
 | Account      | `/account/profile`, `/account/password`, `/account/sessions`, `/account/preferences`                                                                                                                     |
 | Integrations | `/integrations`, `/integrations/:id/test`, `/integrations/:id/deliveries`                                                                                                                                |
-| AI           | `/ai/query` (proxied to the Python copilot), `/ai/ingest` (workspace notes)                                                                                                                                                              |
+| AI           | `/ai/query` (proxied to the Python copilot), `/ai/ingest` (workspace notes)                                                                                                                              |
 
 Authenticated requests use the `orbitcrm_session` cookie. Browser clients must send `credentials: "include"`.
 
