@@ -12,9 +12,7 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
-  Input,
   PageHeader,
-  Textarea,
 } from "@orbitcrm/ui";
 
 import { API_BASE_URL } from "@/lib/api-base-url";
@@ -35,11 +33,6 @@ export function CopilotPage() {
   const [answer, setAnswer] = useState<CopilotResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [knowledgeSource, setKnowledgeSource] = useState("Workspace note");
-  const [knowledgeText, setKnowledgeText] = useState("");
-  const [ingestMessage, setIngestMessage] = useState<string | null>(null);
-  const [ingestError, setIngestError] = useState<string | null>(null);
-  const [ingesting, setIngesting] = useState(false);
 
   async function ask(nextQuestion: string) {
     const trimmed = nextQuestion.trim();
@@ -77,43 +70,6 @@ export function CopilotPage() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void ask(question);
-  }
-
-  async function handleIngest(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    if (ingesting) {
-      return;
-    }
-
-    setIngesting(true);
-    setIngestError(null);
-    setIngestMessage(null);
-
-    try {
-      const response = await fetch(`${API_BASE_URL}/ai/ingest`, {
-        body: JSON.stringify({ source: knowledgeSource.trim(), text: knowledgeText }),
-        credentials: "include",
-        headers: { "content-type": "application/json" },
-        method: "POST",
-      });
-
-      if (!response.ok) {
-        throw new Error(`AI ingest failed with status ${response.status}`);
-      }
-
-      const data = (await response.json()) as { chunks_created: number };
-      setIngestMessage(
-        `Added ${data.chunks_created} chunk(s) to the knowledge base. Ask a question above.`,
-      );
-      setKnowledgeText("");
-    } catch {
-      setIngestError(
-        "Could not add this content. Check that the AI service is running and that you have permission to update this workspace.",
-      );
-    } finally {
-      setIngesting(false);
-    }
   }
 
   return (
@@ -226,69 +182,6 @@ export function CopilotPage() {
           </CardContent>
         </Card>
       </div>
-
-      <Card className="mt-6">
-        <CardHeader>
-          <CardTitle>Teach the copilot</CardTitle>
-          <CardDescription>
-            Add workspace knowledge, notes, or policies. The copilot answers using live CRM data plus
-            the notes you add here.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="pt-2">
-          <form className="space-y-3" onSubmit={handleIngest}>
-            <div>
-              <label className="block text-sm font-medium text-foreground" htmlFor="copilot-source">
-                Source
-              </label>
-              <Input
-                id="copilot-source"
-                maxLength={255}
-                onChange={(event) => setKnowledgeSource(event.target.value)}
-                placeholder="e.g. Sales playbook or Refund policy"
-                value={knowledgeSource}
-              />
-            </div>
-            <div>
-              <label
-                className="block text-sm font-medium text-foreground"
-                htmlFor="copilot-knowledge"
-              >
-                Content
-              </label>
-              <Textarea
-                id="copilot-knowledge"
-                maxLength={50_000}
-                minLength={10}
-                onChange={(event) => setKnowledgeText(event.target.value)}
-                placeholder="Paste the information the copilot should know..."
-                rows={5}
-                value={knowledgeText}
-              />
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-xs text-muted-foreground">{knowledgeText.length}/50000</p>
-              <Button
-                disabled={ingesting || knowledgeText.trim().length < 10 || !knowledgeSource.trim()}
-                type="submit"
-              >
-                {ingesting ? "Adding..." : "Add to knowledge base"}
-              </Button>
-            </div>
-          </form>
-
-          {ingestError ? (
-            <Alert className="mt-3" role="alert" variant="danger">
-              {ingestError}
-            </Alert>
-          ) : null}
-          {ingestMessage ? (
-            <Alert className="mt-3" variant="success">
-              {ingestMessage}
-            </Alert>
-          ) : null}
-        </CardContent>
-      </Card>
     </>
   );
 }
