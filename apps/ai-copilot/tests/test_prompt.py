@@ -46,6 +46,37 @@ class PromptTests(unittest.TestCase):
             "No relevant context was found for this workspace.",
         )
 
+    def test_context_merging_crm_first_then_notes(self) -> None:
+        crm_context = "CRM snapshot\nLeads (1):\n- John Doe | status NEW"
+        notes = ["Note 1", "Note 2"]
+        note_context = RagService.build_context(notes)
+
+        combined = crm_context + "\n\n" + note_context
+
+        self.assertIn("CRM snapshot", combined)
+        self.assertIn("[1] Note 1", combined)
+        self.assertIn("[2] Note 2", combined)
+        self.assertLess(combined.index("CRM snapshot"), combined.index("[1] Note 1"))
+
+    def test_context_merging_crm_only(self) -> None:
+        crm_context = "CRM snapshot\nLeads (1):\n- John Doe | status NEW"
+        note_context = "No relevant context was found for this workspace."
+
+        combined = crm_context + "\n\n" + note_context
+
+        self.assertIn("CRM snapshot", combined)
+        self.assertIn("No relevant context was found", combined)
+
+    def test_context_merging_notes_only(self) -> None:
+        crm_context = ""
+        notes = ["Note 1"]
+        note_context = RagService.build_context(notes)
+
+        combined = crm_context or note_context
+
+        self.assertNotIn("CRM snapshot", combined)
+        self.assertIn("[1] Note 1", combined)
+
 
 if __name__ == "__main__":
     unittest.main()

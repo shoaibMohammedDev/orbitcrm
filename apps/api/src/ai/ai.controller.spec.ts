@@ -14,7 +14,6 @@ describe("AiController", () => {
   let ai: {
     ingest: jest.Mock;
     query: jest.Mock;
-    syncCrm: jest.Mock;
   };
   let controller: AiController;
 
@@ -22,7 +21,6 @@ describe("AiController", () => {
     ai = {
       ingest: jest.fn(),
       query: jest.fn(),
-      syncCrm: jest.fn(),
     };
     controller = new AiController(ai as unknown as AiService);
   });
@@ -65,20 +63,5 @@ describe("AiController", () => {
       controller.ingest({ source: "note", text: "x".repeat(50_001) }, context),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(ai.ingest).not.toHaveBeenCalled();
-  });
-
-  it("syncs only the authenticated workspace", async () => {
-    ai.syncCrm.mockResolvedValue({
-      chunk_overlap: 50,
-      chunk_size: 500,
-      chunks_created: 1,
-      records: 3,
-      source: "CRM snapshot",
-      workspace_id: "session-workspace",
-    });
-
-    await controller.sync(context);
-
-    expect(ai.syncCrm).toHaveBeenCalledWith("session-workspace");
   });
 });

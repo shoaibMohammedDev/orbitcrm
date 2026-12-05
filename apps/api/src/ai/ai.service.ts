@@ -24,12 +24,9 @@ const aiIngestResponseSchema = z.object({
 
 export type AiQueryResponse = z.infer<typeof aiQueryResponseSchema>;
 export type AiIngestResponse = z.infer<typeof aiIngestResponseSchema>;
-export type AiSyncResponse = AiIngestResponse & { records: number };
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const INGEST_TIMEOUT_MS = 60_000;
-const SYNC_TIMEOUT_MS = 180_000;
-const CRM_SNAPSHOT_PREFIX = "CRM snapshot";
 const CRM_RECORD_LIMIT = 50;
 const AI_INGEST_TEXT_MAX = 50_000;
 const AI_SYNC_TEXT_MAX = 200_000;
@@ -44,8 +41,14 @@ export class AiService {
     const { baseUrl, token } = this.connection();
 
     try {
+      const crmSnapshot = await this.buildCrmSnapshot(workspaceId);
+
       const response = await fetch(`${baseUrl}/api/v1/ai/query`, {
-        body: JSON.stringify({ question, workspace_id: workspaceId }),
+        body: JSON.stringify({
+          question,
+          workspace_id: workspaceId,
+          context: crmSnapshot.text,
+        }),
         headers: {
           "content-type": "application/json",
           "x-ai-internal-token": token,
@@ -81,7 +84,7 @@ export class AiService {
     return this.ingestText(workspaceId, text, source, INGEST_TIMEOUT_MS, AI_INGEST_TEXT_MAX);
   }
 
-  async syncCrm(workspaceId: string): Promise<AiSyncResponse> {
+  private async buildCrmSnapshot(workspaceId: string): Promise<{ text: string; records: number }> {
     const [leads, companies, contacts, deals] = await Promise.all([
       this.prisma.lead.findMany({
         orderBy: { updatedAt: "desc" },
@@ -130,10 +133,6 @@ export class AiService {
 
     const records = leads.length + companies.length + contacts.length + deals.length;
 
-    if (records === 0) {
-      throw new BadRequestException("This workspace has no CRM records to sync yet");
-    }
-
     const lines = [
       `CRM snapshot for workspace ${workspaceId} generated ${new Date().toISOString()}.`,
       `Leads (${leads.length}):`,
@@ -167,27 +166,8 @@ export class AiService {
     ];
 
     const text = lines.join("\n");
-    if (text.length > AI_SYNC_TEXT_MAX) {
-      throw new BadRequestException("CRM snapshot is too large to sync");
-    }
 
-    const source = `${CRM_SNAPSHOT_PREFIX} ${new Date().toISOString()}`;
-    const result = await this.ingestText(
-      workspaceId,
-      text,
-      source,
-      SYNC_TIMEOUT_MS,
-      AI_SYNC_TEXT_MAX,
-    );
-
-    await this.prisma.aiKnowledgeBase.deleteMany({
-      where: {
-        source: { not: source, startsWith: `${CRM_SNAPSHOT_PREFIX} ` },
-        workspaceId,
-      },
-    });
-
-    return { ...result, records };
+    return { text: text.slice(0, AI_SYNC_TEXT_MAX), records };
   }
 
   private async ingestText(

@@ -36,3 +36,5 @@ pnpm-debug.log*
 node_modules/
 .env
 .next/
+apps/ai-copilot/venv/
+cookies.txt

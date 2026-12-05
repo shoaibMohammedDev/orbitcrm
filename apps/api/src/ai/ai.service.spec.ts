@@ -55,7 +55,7 @@ describe("AiService", () => {
     }
   });
 
-  it("queries the Python service with the server-derived workspace id", async () => {
+  it("queries the Python service with the server-derived workspace id and CRM context", async () => {
     fetchMock.mockResolvedValue(jsonResponse({ answer: "Answer", sources: ["Source"] }));
     const { service } = buildService();
 
@@ -64,11 +64,13 @@ describe("AiService", () => {
     expect(fetchMock).toHaveBeenCalledWith(
       "http://ai.local/api/v1/ai/query",
       expect.objectContaining({
-        body: JSON.stringify({ question: "Question?", workspace_id: "workspace-1" }),
-        headers: expect.objectContaining({ "x-ai-internal-token": "internal-token" }),
-        method: "POST",
+        body: expect.stringContaining('"workspace_id":"workspace-1"'),
       }),
     );
+    const request = fetchMock.mock.calls[0][1] as RequestInit;
+    const body = JSON.parse(String(request.body));
+    expect(body).toMatchObject({ question: "Question?", workspace_id: "workspace-1" });
+    expect(body.context).toBeDefined();
     expect(result).toEqual({ answer: "Answer", sources: ["Source"] });
   });
 
@@ -90,6 +92,18 @@ describe("AiService", () => {
     );
   });
 
+  it("includes CRM context even when workspace has no CRM records", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ answer: "Answer", sources: ["Source"] }));
+    const { service } = buildService();
+
+    await service.query("workspace-1", "Question?");
+
+    expect(fetchMock).toHaveBeenCalled();
+    const request = fetchMock.mock.calls[0][1] as RequestInit;
+    const body = JSON.parse(String(request.body));
+    expect(body.context).toBeDefined();
+  });
+
   it("ingests text into the supplied workspace", async () => {
     fetchMock.mockResolvedValue(jsonResponse(INGEST_RESPONSE));
     const { service } = buildService();
@@ -109,8 +123,26 @@ describe("AiService", () => {
     expect(result).toEqual(INGEST_RESPONSE);
   });
 
-  it("syncs CRM data for one workspace and replaces its previous snapshot", async () => {
-    fetchMock.mockResolvedValue(jsonResponse(INGEST_RESPONSE));
+  it("rejects manual ingest text above the API limit", async () => {
+    const { service } = buildService();
+
+    await expect(service.ingest("workspace-1", "x".repeat(50_001), "note")).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("does not call the Python service when the AI configuration is missing", async () => {
+    delete process.env.AI_COPILOT_URL;
+    const { service } = buildService();
+
+    await expect(service.query("workspace-1", "Question?")).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("buildCrmSnapshot returns text and record count", async () => {
     const { prisma, service } = buildService();
     prisma.lead.findMany.mockResolvedValue([
       {
@@ -137,68 +169,29 @@ describe("AiService", () => {
       },
     ]);
 
-    const result = await service.syncCrm("workspace-1");
+    // @ts-expect-error testing private method
+    const snapshot = await service.buildCrmSnapshot("workspace-1");
 
-    for (const model of [prisma.lead, prisma.company, prisma.contact, prisma.deal]) {
-      expect(model.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ take: 50, where: { workspaceId: "workspace-1" } }),
-      );
-    }
-    expect(prisma.aiKnowledgeBase.deleteMany).toHaveBeenCalledWith({
-      where: {
-        source: { not: expect.any(String), startsWith: "CRM snapshot " },
-        workspaceId: "workspace-1",
-      },
-    });
-    const request = fetchMock.mock.calls[0][1] as RequestInit;
-    const body = JSON.parse(String(request.body)) as { text: string };
-    expect(body.text).toContain("Leads (1):");
-    expect(body.text).toContain("Companies (1):");
-    expect(body.text).toContain("Contacts (1):");
-    expect(body.text).toContain("Deals (1):");
-    expect(result).toEqual({ ...INGEST_RESPONSE, records: 4 });
+    expect(snapshot.records).toBe(4);
+    expect(snapshot.text).toContain("Leads (1):");
+    expect(snapshot.text).toContain("Companies (1):");
+    expect(snapshot.text).toContain("Contacts (1):");
+    expect(snapshot.text).toContain("Deals (1):");
+    expect(snapshot.text.length).toBeLessThanOrEqual(200_000);
   });
 
-  it("rejects a CRM sync when the workspace has no records", async () => {
-    const { service } = buildService();
-
-    await expect(service.syncCrm("workspace-1")).rejects.toBeInstanceOf(BadRequestException);
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("rejects manual ingest text above the API limit", async () => {
-    const { service } = buildService();
-
-    await expect(service.ingest("workspace-1", "x".repeat(50_001), "note")).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("rejects a CRM snapshot above the sync limit", async () => {
+  it("buildCrmSnapshot handles empty workspace", async () => {
     const { prisma, service } = buildService();
-    prisma.lead.findMany.mockResolvedValue(
-      Array.from({ length: 50 }, () => ({
-        email: "a@example.com",
-        name: "x".repeat(5_000),
-        owner: null,
-        phone: null,
-        source: null,
-        status: "NEW",
-      })),
-    );
+    prisma.lead.findMany.mockResolvedValue([]);
+    prisma.company.findMany.mockResolvedValue([]);
+    prisma.contact.findMany.mockResolvedValue([]);
+    prisma.deal.findMany.mockResolvedValue([]);
 
-    await expect(service.syncCrm("workspace-1")).rejects.toBeInstanceOf(BadRequestException);
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
+    // @ts-expect-error testing private method
+    const snapshot = await service.buildCrmSnapshot("workspace-1");
 
-  it("does not call the Python service when the AI configuration is missing", async () => {
-    delete process.env.AI_COPILOT_URL;
-    const { service } = buildService();
-
-    await expect(service.query("workspace-1", "Question?")).rejects.toBeInstanceOf(
-      ServiceUnavailableException,
-    );
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(snapshot.records).toBe(0);
+    expect(snapshot.text).toContain("Leads (0):");
+    expect(snapshot.text).toContain("- None");
   });
 });

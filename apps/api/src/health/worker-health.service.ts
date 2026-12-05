@@ -18,6 +18,7 @@ const READ_TIMEOUT_MS = 2_000;
 const CLOSE_TIMEOUT_MS = 500;
 const DEFAULT_HEARTBEAT_TTL_SECONDS = 30;
 const AI_TIMEOUT_MS = 2_000;
+const COPILOT_TIMEOUT_MS = 3_000;
 
 @Injectable()
 export class WorkerHealthService {
@@ -112,6 +113,23 @@ export class WorkerHealthService {
       if (!response.ok) return "error";
       const payload = (await response.json()) as { status?: string };
       return payload.status === "healthy" ? "ok" : "error";
+    } catch {
+      return "error";
+    }
+  }
+
+  async checkCopilot(): Promise<"ok" | "error"> {
+    const baseUrl = process.env.AI_COPILOT_URL?.replace(/\/+$/, "");
+    if (!baseUrl) return "error";
+
+    try {
+      const response = await fetch(`${baseUrl}/health/ready`, {
+        headers: { "x-ai-internal-token": process.env.AI_INTERNAL_TOKEN ?? "" },
+        signal: AbortSignal.timeout(COPILOT_TIMEOUT_MS),
+      });
+      if (!response.ok) return "error";
+      const payload = (await response.json()) as { status?: string; database?: string };
+      return payload.status === "ok" && payload.database === "ok" ? "ok" : "error";
     } catch {
       return "error";
     }

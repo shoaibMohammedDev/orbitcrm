@@ -80,6 +80,7 @@ class Settings:
 class QueryRequest(BaseModel):
     question: str = Field(min_length=1, max_length=4000)
     workspace_id: str = Field(min_length=1)
+    context: str | None = Field(default=None, max_length=200_000)
 
 
 class QueryResponse(BaseModel):
@@ -322,9 +323,21 @@ def query(
         embedded = time.perf_counter()
         sources = rag.retrieve(workspace_id, embedding)
         retrieved = time.perf_counter()
+
+        # Merge CRM context (from API) with retrieved notes
+        crm_context = body.context or ""
+        note_context = rag.build_context(sources)
+
+        if crm_context and note_context != "No relevant context was found for this workspace.":
+            combined_context = crm_context + "\n\n" + note_context
+        elif crm_context:
+            combined_context = crm_context
+        else:
+            combined_context = note_context
+
         answer = rag.chat_provider.generate_completion(
             prompt=body.question,
-            context=rag.build_context(sources),
+            context=combined_context,
         )
         completed = time.perf_counter()
         logger.info(

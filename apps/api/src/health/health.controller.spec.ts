@@ -9,7 +9,7 @@ describe("HealthController", () => {
   let controller: HealthController;
   let prisma: { $queryRaw: jest.Mock };
   let redisHealth: { check: jest.Mock };
-  let workerHealth: { check: jest.Mock; checkAi: jest.Mock };
+  let workerHealth: { check: jest.Mock; checkAi: jest.Mock; checkCopilot: jest.Mock };
   let response: ServerResponse;
 
   const healthyWorker = {
@@ -26,6 +26,7 @@ describe("HealthController", () => {
     workerHealth = {
       check: jest.fn().mockResolvedValue(healthyWorker),
       checkAi: jest.fn().mockResolvedValue("ok"),
+      checkCopilot: jest.fn().mockResolvedValue("ok"),
     };
     response = { statusCode: 200 } as unknown as ServerResponse;
     controller = new HealthController(
@@ -40,7 +41,7 @@ describe("HealthController", () => {
 
     expect(payload).toEqual({
       status: "ok",
-      checks: { database: "ok", redis: "ok", upstash: "ok" },
+      checks: { database: "ok", redis: "ok", upstash: "ok", copilot: "ok" },
       background: { status: "ok", worker: "ok", ai: "ok" },
     });
     expect(response.statusCode).toBe(200);
@@ -48,6 +49,7 @@ describe("HealthController", () => {
     expect(redisHealth.check).toHaveBeenCalled();
     expect(workerHealth.check).toHaveBeenCalled();
     expect(workerHealth.checkAi).toHaveBeenCalled();
+    expect(workerHealth.checkCopilot).toHaveBeenCalled();
   });
 
   it("returns 503 when the database check fails", async () => {
@@ -74,6 +76,15 @@ describe("HealthController", () => {
     const payload = await controller.readiness(response);
 
     expect(payload.checks.upstash).toBe("error");
+    expect(response.statusCode).toBe(503);
+  });
+
+  it("returns 503 when the copilot check fails", async () => {
+    workerHealth.checkCopilot.mockResolvedValue("error");
+
+    const payload = await controller.readiness(response);
+
+    expect(payload.checks.copilot).toBe("error");
     expect(response.statusCode).toBe(503);
   });
 

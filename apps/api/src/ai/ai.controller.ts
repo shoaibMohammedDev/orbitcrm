@@ -5,12 +5,7 @@ import { SessionAuthGuard } from "../common/auth/session-auth.guard";
 import { RequirePermissions } from "../common/authorization/decorators/require-permissions.decorator";
 import { RateLimit } from "../common/decorators/rate-limit.decorator";
 import { CurrentWorkspace, type ActiveWorkspaceContext } from "../common/tenancy/workspace-context";
-import {
-  AiService,
-  type AiIngestResponse,
-  type AiQueryResponse,
-  type AiSyncResponse,
-} from "./ai.service";
+import { AiService, type AiIngestResponse, type AiQueryResponse } from "./ai.service";
 
 const aiQuerySchema = z.object({
   question: z.string().trim().min(1).max(4000),
@@ -56,12 +51,5 @@ export class AiController {
     }
 
     return this.ai.ingest(ctx.workspace.id, parsed.data.text, parsed.data.source);
-  }
-
-  @Post("sync")
-  @RateLimit(5, "1m")
-  @RequirePermissions("workspace:update")
-  async sync(@CurrentWorkspace() ctx: ActiveWorkspaceContext): Promise<AiSyncResponse> {
-    return this.ai.syncCrm(ctx.workspace.id);
   }
 }

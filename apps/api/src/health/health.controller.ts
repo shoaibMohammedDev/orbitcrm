@@ -12,7 +12,7 @@ type CheckResult = "ok" | "error";
 
 type ReadinessPayload = {
   status: "ok" | "degraded";
-  checks: { database: CheckResult; redis: CheckResult; upstash: CheckResult };
+  checks: { database: CheckResult; redis: CheckResult; upstash: CheckResult; copilot: CheckResult };
   background: { status: "ok" | "degraded"; worker: CheckResult; ai: CheckResult };
 };
 
@@ -33,22 +33,23 @@ export class HealthController {
 
   @Get("ready")
   async readiness(@Res({ passthrough: true }) response: ServerResponse): Promise<ReadinessPayload> {
-    const [database, redisChecks, worker, ai] = await Promise.all([
+    const [database, redisChecks, worker, ai, copilot] = await Promise.all([
       this.checkDatabase(),
       this.redisHealth.check(),
       this.workerHealth.check(),
       this.workerHealth.checkAi(),
+      this.workerHealth.checkCopilot(),
     ]);
 
     const infrastructureReady =
-      database === "ok" && redisChecks.redis === "ok" && redisChecks.upstash === "ok";
+      database === "ok" && redisChecks.redis === "ok" && redisChecks.upstash === "ok" && copilot === "ok";
     const backgroundReady = worker.status === "ok" && ai === "ok";
     const status = infrastructureReady && backgroundReady ? "ok" : "degraded";
 
     response.statusCode = infrastructureReady ? 200 : 503;
     return {
       status,
-      checks: { database, redis: redisChecks.redis, upstash: redisChecks.upstash },
+      checks: { database, redis: redisChecks.redis, upstash: redisChecks.upstash, copilot },
       background: { status: backgroundReady ? "ok" : "degraded", worker: worker.status, ai },
     };
   }

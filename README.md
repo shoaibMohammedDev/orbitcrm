@@ -327,37 +327,23 @@ to confirm delivery for any provider.
 
 ### AI copilot
 
-The Python RAG service in `apps/ai-copilot` answers questions from a workspace
-knowledge base using pgvector retrieval. Google Gemini is the recommended provider:
-one Google AI Studio key covers both embeddings and generation.
+The Python RAG service in `apps/ai-copilot` answers questions using **live CRM data** (read at query time from the database) plus **workspace notes** (stored in pgvector and retrieved via embeddings). Google Gemini is the recommended provider: one Google AI Studio key covers both embeddings and generation.
 
 1. Create a free key at <https://aistudio.google.com/apikey>.
-2. Set `GEMINI_API_KEY` and a random `AI_INTERNAL_TOKEN` in `.env` (both are required
-   by the Python service; `AI_INTERNAL_TOKEN` must match the NestJS proxy).
-3. Install dependencies and start the service from the repo root, in a second
-   terminal alongside `pnpm dev` (which runs only the Node apps):
+2. Set `GEMINI_API_KEY` and a random `AI_INTERNAL_TOKEN` in `.env` (both are required by the Python service; `AI_INTERNAL_TOKEN` must match the NestJS proxy).
+3. Install dependencies and start the service from the repo root, in a second terminal alongside `pnpm dev` (which runs only the Node apps):
 
    ```bash
    python3 -m pip install -r apps/ai-copilot/requirements.txt
    pnpm dev:copilot
    ```
 
-4. Ingest content through the service's `POST /api/v1/ai/ingest` endpoint, then ask
-   questions through `POST /api/v1/ai/query` (proxied by the NestJS API).
-5. Open <http://localhost:3000/copilot> and choose **AI Copilot** in the sidebar to use
-   it from the browser. Local FastAPI docs at <http://localhost:8000/docs> support direct
-   API testing after authorizing with `AI_INTERNAL_TOKEN`; docs are disabled when
-   `NODE_ENV=production`.
+4. Ingest workspace notes through the service's `POST /api/v1/ai/ingest` endpoint, then ask questions through `POST /api/v1/ai/query` (proxied by the NestJS API). The API automatically attaches a live CRM snapshot (up to 50 recent leads, companies, contacts, and deals) to every query.
+5. Open <http://localhost:3000/copilot> and choose **AI Copilot** in the sidebar to use it from the browser. Local FastAPI docs at <http://localhost:8000/docs> support direct API testing after authorizing with `AI_INTERNAL_TOKEN`; docs are disabled when `NODE_ENV=production`.
 
-`gemini-embedding-001` defaults to 3072 dimensions, so the provider explicitly
-requests `AI_EMBEDDING_DIMENSION=768` to match the `vector(768)` column. Switching to
-an embedding model with a different output size requires a matching migration.
+`gemini-embedding-001` defaults to 3072 dimensions, so the provider explicitly requests `AI_EMBEDDING_DIMENSION=768` to match the `vector(768)` column. Switching to an embedding model with a different output size requires a matching migration.
 
-The copilot is an internal service: keep it on `127.0.0.1` locally. In production it runs
-in the same container as the API (started by `scripts/start-all.sh` on port 8000) and is
-reachable only by the API. Use an `AI_INTERNAL_TOKEN` of at least 32 characters.
-`GET /health/ready` checks PostgreSQL availability. The API also runs a background worker
-that consumes webhook delivery jobs; without it, deliveries stay pending.
+The copilot is an internal service: keep it on `127.0.0.1` locally. In production it runs in the same container as the API (started by `scripts/start-all.sh` on port 8000) and is reachable only by the API. Use an `AI_INTERNAL_TOKEN` of at least 32 characters. `GET /health/ready` checks PostgreSQL availability and copilot reachability. The API also runs a background worker that consumes webhook delivery jobs; without it, deliveries stay pending.
 
 ## Available Scripts
 
@@ -392,7 +378,7 @@ Base path: `/api/v1`
 | Data         | `/search`, `/duplicates`, `/imports`, `/custom-fields`, `/reports`, `/audit`                                                                                                                             |
 | Account      | `/account/profile`, `/account/password`, `/account/sessions`, `/account/preferences`                                                                                                                     |
 | Integrations | `/integrations`, `/integrations/:id/test`, `/integrations/:id/deliveries`                                                                                                                                |
-| AI           | `/ai/query` (proxied to the Python copilot)                                                                                                                                                              |
+| AI           | `/ai/query` (proxied to the Python copilot), `/ai/ingest` (workspace notes)                                                                                                                                                              |
 
 Authenticated requests use the `orbitcrm_session` cookie. Browser clients must send `credentials: "include"`.
 
@@ -489,7 +475,7 @@ The API has 50 Jest suites with 320 passing tests and an enforced coverage floor
 ## Known Limitations
 
 - Tenant isolation is application-level for tables written before a workspace is active (users, sessions, memberships, invitations, audit events) and for `ai_knowledge_base`; all other business tables use PostgreSQL RLS.
-- The AI copilot has no embedding-model versioning, chunk deduplication, or similarity threshold; CRM knowledge is a snapshot, not live tool-calling.
+- The AI copilot has no embedding-model versioning, chunk deduplication, or similarity threshold; workspace notes use RAG, while CRM data is read live at query time.
 - The deploy workflow runs on `main` or manual dispatch; preview environments and automated promotion are not configured.
 - Render's free tier spins the single container down after 15 minutes without traffic (~1 minute cold start on the next request) and blocks outbound SMTP ports, so account emails do not send from the free deployment; Google OAuth and demo credentials still work.
 - The API allows one `WEB_ORIGIN` and one `GOOGLE_CALLBACK_URL`; each preview origin needs its own values.
