@@ -47,11 +47,13 @@ export function CopilotPage() {
       });
 
       if (!response.ok) {
-        throw new Error(`AI query failed with status ${response.status}`);
+        const detail = await response.text().catch(() => "");
+        throw new Error(`AI query failed with status ${response.status}: ${detail.slice(0, 300)}`);
       }
 
       setAnswer((await response.json()) as CopilotResponse);
-    } catch {
+    } catch (error) {
+      console.error("Copilot query failed", error);
       setAnswer(null);
       setError(
         "The copilot could not answer right now. Check that the AI service is running and try again.",
