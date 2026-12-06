@@ -76,7 +76,9 @@ export class AiService {
       this.logger.error(
         `AI copilot query failed: ${error instanceof Error ? error.message : "unknown error"}`,
       );
-      throw new ServiceUnavailableException("AI copilot is unavailable");
+      throw new ServiceUnavailableException(
+        `AI copilot is unavailable: ${error instanceof Error ? error.message : "unknown error"}`,
+      );
     }
   }
 
