@@ -5,7 +5,7 @@ export interface CookieOptions {
   httpOnly?: boolean;
   maxAge?: number;
   path?: string;
-  sameSite?: "Lax" | "Strict";
+  sameSite?: "Lax" | "None" | "Strict";
   secure?: boolean;
 }
 
@@ -81,6 +81,7 @@ export function clearCookie(name: string, path = "/", secure = false, domain?: s
     httpOnly: true,
     maxAge: 0,
     path,
+    sameSite: secure ? "None" : "Lax",
     secure,
     ...(domain ? { domain } : {}),
   });

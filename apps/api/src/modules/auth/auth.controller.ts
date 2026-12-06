@@ -471,15 +471,15 @@ export class AuthController {
   private setSessionCookie(response: ServerResponse, token: string): void {
     const cookieDomain = this.cookieDomain();
 
-    // HttpOnly, SameSite=Lax, and Secure in production keep the token out of scripts and
-    // cross-site requests.
+    // HttpOnly, SameSite=None in production (cross-site frontend/API), and Secure in production
+    // keep the token out of scripts while allowing credentialed cross-origin requests.
     appendCookies(
       response,
       serializeCookie(SESSION_COOKIE_NAME, token, {
         httpOnly: true,
         maxAge: SESSION_TTL_MS / 1000,
         path: "/",
-        sameSite: "Lax",
+        sameSite: this.isProduction() ? "None" : "Lax",
         secure: this.isProduction(),
         ...(cookieDomain ? { domain: cookieDomain } : {}),
       }),
