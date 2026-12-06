@@ -65,7 +65,7 @@ COPY --from=node-build --chown=app:app /app/packages /app/packages
 COPY --from=node-build --chown=app:app /app/tsconfig.base.json /app/tsconfig.base.json
 
 # bust cache
-ARG CACHEBUST=1
+ARG CACHEBUST=2
 RUN echo $CACHEBUST
 COPY apps/ai-copilot /app/apps/ai-copilot
 

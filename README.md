@@ -223,7 +223,7 @@ pnpm infra:down
 | `AI_PROVIDER`                                                                         | Optional    | ai-copilot   | `gemini` (default when `GEMINI_API_KEY` is set) or `openai`                 |
 | `GEMINI_API_KEY`                                                                      | AI          | ai-copilot   | Google AI Studio key for Gemini embeddings and chat                         |
 | `AI_EMBEDDING_MODEL`                                                                  | Optional    | ai-copilot   | Embedding model; defaults to `gemini-embedding-001`                         |
-| `AI_CHAT_MODEL`                                                                       | Optional    | ai-copilot   | Chat model; defaults to `gemini-3.5-flash-lite`                             |
+| `AI_CHAT_MODEL`                                                                       | Optional    | ai-copilot   | Chat model; defaults to `gemini-2.5-flash`                             |
 | `AI_EMBEDDING_DIMENSION`                                                              | Optional    | ai-copilot   | Vector size; must match `ai_knowledge_base.embedding` (768)                 |
 | `AI_TOP_K`                                                                            | Optional    | ai-copilot   | Chunks retrieved per question (1–10; default 3)                             |
 
