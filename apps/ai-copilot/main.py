@@ -19,6 +19,11 @@ from pgvector.psycopg2 import register_vector
 from psycopg2.extras import execute_values
 from pydantic import BaseModel, ConfigDict, Field
 
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 from providers.base import ChatProvider, EmbeddingProvider, ProviderError
 from providers.factory import get_chat_provider, get_embedding_provider
 from utils.chunker import chunk_text
