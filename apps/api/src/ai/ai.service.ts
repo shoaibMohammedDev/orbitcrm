@@ -74,10 +74,10 @@ export class AiService {
       return parsed.data;
     } catch (error) {
       this.logger.error(
-        `AI copilot query failed: ${error instanceof Error ? error.message : "unknown error"}`,
+        `AI copilot query failed: ${error instanceof Error ? error.message : "unknown error"}${error instanceof Error && "cause" in error ? ` (cause: ${String((error as { cause?: unknown }).cause)})` : ""}`,
       );
       throw new ServiceUnavailableException(
-        `AI copilot is unavailable: ${error instanceof Error ? error.message : "unknown error"}`,
+        `AI copilot is unavailable: ${error instanceof Error ? error.message : "unknown error"}${error instanceof Error && "cause" in error ? ` (cause: ${String((error as { cause?: unknown }).cause)})` : ""}`,
       );
     }
   }
