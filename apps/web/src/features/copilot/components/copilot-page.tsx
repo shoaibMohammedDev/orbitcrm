@@ -154,7 +154,6 @@ export function CopilotPage() {
           )}
         </div>
 
-        null
       </div>
     </>
   );
