@@ -22,12 +22,6 @@ type CopilotResponse = {
   sources: string[];
 };
 
-const SUGGESTIONS = [
-  "What is the Q4 Enterprise sales target?",
-  "Who is the main contact for the Enterprise account?",
-  "Summarize what you know about this workspace.",
-];
-
 export function CopilotPage() {
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState<CopilotResponse | null>(null);
@@ -80,7 +74,7 @@ export function CopilotPage() {
         title="Copilot"
       />
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="mt-6 space-y-6">
         <div className="space-y-6">
           <Card>
             <CardContent className="p-5">
@@ -160,27 +154,7 @@ export function CopilotPage() {
           )}
         </div>
 
-        <Card className="h-fit">
-          <CardHeader>
-            <CardTitle>Try asking</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2 pt-2">
-            {SUGGESTIONS.map((suggestion) => (
-              <button
-                className="w-full rounded-lg border border-border px-3 py-2 text-left text-sm text-foreground transition-colors hover:border-border hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-50"
-                disabled={loading}
-                key={suggestion}
-                onClick={() => {
-                  setQuestion(suggestion);
-                  void ask(suggestion);
-                }}
-                type="button"
-              >
-                {suggestion}
-              </button>
-            ))}
-          </CardContent>
-        </Card>
+        null
       </div>
     </>
   );
