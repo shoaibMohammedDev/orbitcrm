@@ -64,7 +64,9 @@ COPY --from=node-build --chown=app:app /app/node_modules /app/node_modules
 COPY --from=node-build --chown=app:app /app/packages /app/packages
 COPY --from=node-build --chown=app:app /app/tsconfig.base.json /app/tsconfig.base.json
 
-# ai-copilot is a Python app without a package.json; copy it directly from the context.
+# bust cache
+ARG CACHEBUST=1
+RUN echo $CACHEBUST
 COPY apps/ai-copilot/main.py apps/ai-copilot/utils apps/ai-copilot/providers ./apps/ai-copilot/
 
 # Trim build leftovers from the API/worker dists.
