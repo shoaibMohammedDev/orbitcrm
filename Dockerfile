@@ -67,7 +67,7 @@ COPY --from=node-build --chown=app:app /app/tsconfig.base.json /app/tsconfig.bas
 # bust cache
 ARG CACHEBUST=1
 RUN echo $CACHEBUST
-COPY apps/ai-copilot/main.py apps/ai-copilot/utils apps/ai-copilot/providers ./apps/ai-copilot/
+COPY apps/ai-copilot /app/apps/ai-copilot
 
 # Trim build leftovers from the API/worker dists.
 RUN rm -rf /app/apps/ai-copilot/tests \
