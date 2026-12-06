@@ -4,7 +4,7 @@
 
 A multi-tenant CRM for small sales teams — built to prove I can design and ship a secure, typed SaaS system end to end.
 
-[Live demo](https://orbitcrm-7lfr.vercel.app) ·
+[Live demo](https://orbitcrm-steel.vercel.app) ·
 [Demo account](#live-demo) ·
 [Report a bug](https://github.com/shoaibMohammedDev/orbitcrm/issues)
 
@@ -72,8 +72,8 @@ The project demonstrates:
 
 | Service    | URL                                                    |
 | ---------- | ------------------------------------------------------ |
-| Web app    | https://orbitcrm-7lfr.vercel.app                       |
-| API health | https://orbitcrm-99b9.onrender.com/api/v1/health/ready |
+| Web app    | https://orbitcrm-steel.vercel.app                       |
+| API health | https://orbitcrm-1.onrender.com/api/v1/health/ready |
 
 Sign in with Google, create an account, or use the pre-populated demo account:
 
@@ -440,8 +440,8 @@ project environment variables (including for each Preview deployment):
 
 ```text
 NEXT_PUBLIC_API_URL=/api/v1
-NEXT_PUBLIC_SITE_URL=https://orbitcrm-7lfr.vercel.app
-API_ORIGIN=https://orbitcrm-99b9.onrender.com
+NEXT_PUBLIC_SITE_URL=https://orbitcrm-steel.vercel.app
+API_ORIGIN=https://orbitcrm-1.onrender.com
 ```
 
 On the API, set `WEB_ORIGIN` to the same web origin and leave `COOKIE_DOMAIN` unset; `.vercel.app`
