@@ -4,7 +4,7 @@
 
 A multi-tenant CRM for small sales teams — built to prove I can design and ship a secure, typed SaaS system end to end.
 
-[Live demo](https://orbitcrm-steel.vercel.app) ·
+[Live demo](https://orbitcrm-um.vercel.app) ·
 [Demo account](#live-demo) ·
 [Report a bug](https://github.com/shoaibMohammedDev/orbitcrm/issues)
 
@@ -72,7 +72,7 @@ The project demonstrates:
 
 | Service    | URL                                                    |
 | ---------- | ------------------------------------------------------ |
-| Web app    | https://orbitcrm-steel.vercel.app                       |
+| Web app    | https://orbitcrm-um.vercel.app                       |
 | API health | https://orbitcrm-1.onrender.com/api/v1/health/ready |
 
 Sign in with Google, create an account, or use the pre-populated demo account:
@@ -440,7 +440,7 @@ project environment variables (including for each Preview deployment):
 
 ```text
 NEXT_PUBLIC_API_URL=/api/v1
-NEXT_PUBLIC_SITE_URL=https://orbitcrm-steel.vercel.app
+NEXT_PUBLIC_SITE_URL=https://orbitcrm-um.vercel.app
 API_ORIGIN=https://orbitcrm-1.onrender.com
 ```
 
