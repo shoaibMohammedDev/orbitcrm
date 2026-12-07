@@ -1,5 +1,5 @@
 const configuredApiUrl = (
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api/v1"
+  process.env.NEXT_PUBLIC_API_URL ?? "https://orbitcrm-1.onrender.com/api/v1"
 ).replace(/\/+$/, "");
 
 export const API_BASE_URL = configuredApiUrl;
