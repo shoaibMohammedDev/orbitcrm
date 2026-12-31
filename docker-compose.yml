@@ -19,7 +19,9 @@ services:
       start_period: 10s
 
   redis:
-    image: redis:7.4-alpine
+    # Pinned to REDIS_VERSION=7.4.12 (see .env) for a reproducible local image.
+    # REDIS_PASSWORD comes from .env; PATH is the image default (not overridden).
+    image: redis:7.4.12-alpine
     container_name: orbitcrm-redis
     restart: unless-stopped
     environment:

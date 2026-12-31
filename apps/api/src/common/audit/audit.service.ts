@@ -21,17 +21,24 @@ export class AuditService {
     resourceType: string;
     workspaceId: string;
   }): Promise<void> {
-    await this.prisma.auditEvent.create({
-      data: {
-        action: input.action,
-        actorId: input.actorId,
-        classification: input.classification ?? "BUSINESS",
-        correlationId: input.correlationId ?? currentRequestId() ?? null,
-        ...(input.metadata ? { metadata: redact(input.metadata) as Prisma.InputJsonValue } : {}),
-        resourceId: input.resourceId ?? null,
-        resourceType: input.resourceType,
-        workspaceId: input.workspaceId,
-      },
+    await this.prisma.$transaction(async (tx) => {
+      // audit_events is RLS-protected (see the add_audit_events_rls migration). Set the
+      // workspace GUC on this transaction so the policy evaluates against the audit row's
+      // workspace; the insert and the GUC share one transaction-local scope.
+      await tx.$executeRaw`SELECT set_config('app.current_workspace_id', ${input.workspaceId}, true)`;
+
+      await tx.auditEvent.create({
+        data: {
+          action: input.action,
+          actorId: input.actorId,
+          classification: input.classification ?? "BUSINESS",
+          correlationId: input.correlationId ?? currentRequestId() ?? null,
+          ...(input.metadata ? { metadata: redact(input.metadata) as Prisma.InputJsonValue } : {}),
+          resourceId: input.resourceId ?? null,
+          resourceType: input.resourceType,
+          workspaceId: input.workspaceId,
+        },
+      });
     });
   }
 }

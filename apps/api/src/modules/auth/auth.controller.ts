@@ -19,6 +19,7 @@ import {
   forgotPasswordSchema,
   loginSchema,
   mfaCodeSchema,
+  mfaDisableSchema,
   mfaVerifySchema,
   registerSchema,
   resetPasswordSchema,
@@ -38,6 +39,7 @@ import { SkipPermissions } from "../../common/authorization/decorators/skip-perm
 import { RateLimit } from "../../common/decorators/rate-limit.decorator";
 import { appendCookies, clearCookie, getCookie, serializeCookie } from "../../common/http/cookies";
 import { clientIp } from "../../common/http/request";
+import { RequireBrowserOrigin } from "../../common/security/csrf.decorator";
 import type { PasswordAuthResult } from "./auth.service";
 import { AuthService } from "./auth.service";
 import { MfaService } from "./mfa/mfa.service";
@@ -140,6 +142,7 @@ export class AuthController {
   // Registration also bounds the recipient: at most 2 verification emails per address per hour
   // across all IPs, preventing mailbox flooding from distributed sources.
   @Public()
+  @RequireBrowserOrigin()
   @RateLimit(5, "1m", { field: "email", limit: 2, duration: "1h" })
   @Post("register")
   async register(
@@ -169,6 +172,7 @@ export class AuthController {
   }
 
   @Public()
+  @RequireBrowserOrigin()
   @RateLimit(5, "1m")
   @Post("login")
   async login(
@@ -278,17 +282,17 @@ export class AuthController {
     @Body() body: unknown,
     @CurrentSession() session: AuthenticatedSession,
   ): Promise<void> {
-    const parsed = mfaCodeSchema.safeParse(body);
+    const parsed = mfaDisableSchema.safeParse(body);
 
     if (!parsed.success) {
       this.writeJson(response, 400, {
         code: "mfa_invalid_code",
-        message: "Enter the six-digit code from your authenticator app.",
+        message: "Enter the six-digit code and your password.",
       });
       return;
     }
 
-    await this.mfa.disable(session.user.id, parsed.data.code);
+    await this.mfa.disable(session.user.id, parsed.data.code, parsed.data.password);
     this.writeJson(response, 200, { message: "Two-factor authentication is disabled." });
   }
 
@@ -471,15 +475,16 @@ export class AuthController {
   private setSessionCookie(response: ServerResponse, token: string): void {
     const cookieDomain = this.cookieDomain();
 
-    // HttpOnly, SameSite=None in production (cross-site frontend/API), and Secure in production
-    // keep the token out of scripts while allowing credentialed cross-origin requests.
+    // HttpOnly keeps the token out of scripts; SameSite=Lax is the browser-level CSRF
+    // barrier for the same-site web/API deployment; Secure is required in production.
+    // COOKIE_DOMAIN is validated at startup and is only accepted for a parent of WEB_ORIGIN.
     appendCookies(
       response,
       serializeCookie(SESSION_COOKIE_NAME, token, {
         httpOnly: true,
         maxAge: SESSION_TTL_MS / 1000,
         path: "/",
-        sameSite: this.isProduction() ? "None" : "Lax",
+        sameSite: "Lax",
         secure: this.isProduction(),
         ...(cookieDomain ? { domain: cookieDomain } : {}),
       }),

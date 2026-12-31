@@ -70,9 +70,9 @@ The project demonstrates:
 
 ## Live Demo
 
-| Service    | URL                                                    |
-| ---------- | ------------------------------------------------------ |
-| Web app    | https://orbitcrm-um.vercel.app                       |
+| Service    | URL                                                 |
+| ---------- | --------------------------------------------------- |
+| Web app    | https://orbitcrm-um.vercel.app                      |
 | API health | https://orbitcrm-1.onrender.com/api/v1/health/ready |
 
 Sign in with Google, create an account, or use the pre-populated demo account:
@@ -83,31 +83,34 @@ Sign in with Google, create an account, or use the pre-populated demo account:
 
 Run `pnpm db:seed` locally to recreate the same demo workspace at any time.
 
+**Loom walkthrough:** _(Loom recording link to be added — cover workspace creation, a
+drag-and-drop deal move, and a workspace-isolated AI copilot query.)_
+
 ## Key decisions
 
-| Decision                       | Why                                                                                        | Trade-off                                                           |
-| ------------------------------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| Opaque DB-backed sessions      | Instant server-side revocation across devices; no JWT secret rotation problem.             | A session lookup on every request.                                  |
-| Single-origin cookie rewrite   | `.vercel.app` and `.onrender.com` cannot share a cookie domain.                            | One `WEB_ORIGIN` and callback per deployment.                       |
-| Shared schema + scoped helpers | Simpler migrations and queries for an SMB-scale tenant model.                              | Leads use PostgreSQL RLS; other tables rely on application scoping. |
-| Explicit CRM lifecycle rules   | Lead conversion and stage transitions are auditable and produce trustworthy pipeline data. | More code than freely editable status fields.                       |
-| No billing or enterprise SSO   | Keeps the portfolio focused on product correctness.                                        | Those remain future work. AI uses an internal Gemini service.       |
+| Decision                       | Why                                                                                                             | Trade-off                                                                                                        |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Redis-backed sessions          | Instant server-side revocation across devices; validity is decided in Redis with Postgres audit reconciliation. | A Redis session lookup on every request.                                                                         |
+| Single-origin cookie rewrite   | `.vercel.app` and `.onrender.com` cannot share a cookie domain.                                                 | One `WEB_ORIGIN` and callback per deployment.                                                                    |
+| Shared schema + scoped helpers | Simpler migrations and queries for an SMB-scale tenant model.                                                   | Tenant-owned business tables and the audit log use forced PostgreSQL RLS; identity and invitation tables rely on scoped helpers. |
+| Explicit CRM lifecycle rules   | Lead conversion and stage transitions are auditable and produce trustworthy pipeline data.                      | More code than freely editable status fields.                                                                    |
+| No billing or enterprise SSO   | Keeps the portfolio focused on product correctness.                                                             | Those remain future work. AI uses an internal Gemini service.                                                    |
 
 ## Features
 
-| Area            | Capabilities                                                                               |
-| --------------- | ------------------------------------------------------------------------------------------ |
-| Multi-tenancy   | Workspace-scoped data access, memberships, invitations, workspace switching                |
-| Authentication  | Password login, Google OAuth, TOTP MFA with recovery codes, opaque sessions, revocation    |
-| Authorization   | `OWNER`, `ADMIN`, `SALES_MANAGER`, `SALES_REP`, `VIEWER`; permission guards; role ceilings |
-| CRM             | Lead → contact/company/deal conversion, enforced deal stages with immutable history        |
-| Work management | 360° record pages, timelines and notes, tasks, notifications, teams                        |
-| Custom data     | Custom field definitions and values per workspace                                          |
-| Data operations | Server-side pagination/filter/sort, bulk actions, CSV import/export, duplicate detection   |
-| Reporting       | Dashboard metrics, rule-based insight cards, pipeline overview, activity reports           |
-| Governance      | Audit events with recursive redaction, account export/deletion, request IDs                |
-| Integrations    | HMAC-signed webhooks with retries, BullMQ worker, SSRF/DNS-rebinding checks                |
-| Platform        | Health checks, Prometheus metrics, structured logging, rate limiting, CI + CD              |
+| Area            | Capabilities                                                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Multi-tenancy   | Workspace-scoped data access, memberships, invitations, workspace switching                                                                             |
+| Authentication  | Password login, Google OAuth, TOTP MFA with recovery codes, opaque sessions, revocation                                                                 |
+| Authorization   | `OWNER`, `ADMIN`, `SALES_MANAGER`, `SALES_REP`, `VIEWER` mapped to `ADMIN`/`MEMBER`/`VIEWER` tiers; permission guards and matching UI capability checks |
+| CRM             | Lead → contact/company/deal conversion, enforced deal stages, drag-and-drop Kanban with optimistic stage moves, immutable history                       |
+| Work management | 360° record pages, timelines and notes, tasks, notifications, teams                                                                                     |
+| Custom data     | Custom field definitions and values per workspace                                                                                                       |
+| Data operations | Server-side pagination/filter/sort, bulk actions, CSV import/export, duplicate detection                                                                |
+| Reporting       | Dashboard metrics, rule-based insight cards, pipeline overview, activity reports                                                                        |
+| Governance      | Audit events with recursive redaction, account export/deletion, request IDs                                                                             |
+| Integrations    | HMAC-signed webhooks with retries, BullMQ worker, SSRF/DNS-rebinding checks                                                                             |
+| Platform        | Health checks, Prometheus metrics, structured logging, rate limiting, CI + CD                                                                           |
 
 ## Architecture
 
@@ -223,7 +226,7 @@ pnpm infra:down
 | `AI_PROVIDER`                                                                         | Optional    | ai-copilot   | `gemini` (default when `GEMINI_API_KEY` is set) or `openai`                 |
 | `GEMINI_API_KEY`                                                                      | AI          | ai-copilot   | Google AI Studio key for Gemini embeddings and chat                         |
 | `AI_EMBEDDING_MODEL`                                                                  | Optional    | ai-copilot   | Embedding model; defaults to `gemini-embedding-001`                         |
-| `AI_CHAT_MODEL`                                                                       | Optional    | ai-copilot   | Chat model; defaults to `gemini-2.5-flash`                             |
+| `AI_CHAT_MODEL`                                                                       | Optional    | ai-copilot   | Chat model; defaults to `gemini-2.5-flash`                                  |
 | `AI_EMBEDDING_DIMENSION`                                                              | Optional    | ai-copilot   | Vector size; must match `ai_knowledge_base.embedding` (768)                 |
 | `AI_TOP_K`                                                                            | Optional    | ai-copilot   | Chunks retrieved per question (1–10; default 3)                             |
 
@@ -330,7 +333,7 @@ to confirm delivery for any provider.
 The Python RAG service in `apps/ai-copilot` answers questions using **live CRM data** (read at query time from the database) plus **workspace notes** (stored in pgvector and retrieved via embeddings). Google Gemini is the recommended provider: one Google AI Studio key covers both embeddings and generation.
 
 1. Create a free key at <https://aistudio.google.com/apikey>.
-2. Set `GEMINI_API_KEY` and a random `AI_INTERNAL_TOKEN` in `.env` (both are required by the Python service; `AI_INTERNAL_TOKEN` must match the NestJS proxy).
+2. Set `GEMINI_API_KEY` and a random `AI_INTERNAL_TOKEN` in `.env` (both are required by the Python service; the API and copilot use `AI_INTERNAL_TOKEN` as an HMAC signing secret, not a static bearer token).
 3. Install dependencies and start the service from the repo root, in a second terminal alongside `pnpm dev` (which runs only the Node apps):
 
    ```bash
@@ -338,12 +341,12 @@ The Python RAG service in `apps/ai-copilot` answers questions using **live CRM d
    pnpm dev:copilot
    ```
 
-4. Ingest workspace notes through the service's `POST /api/v1/ai/ingest` endpoint, then ask questions through `POST /api/v1/ai/query` (proxied by the NestJS API). The API automatically attaches a live CRM snapshot (up to 50 recent leads, companies, contacts, and deals) to every query.
-5. Open <http://localhost:3000/copilot> and choose **AI Copilot** in the sidebar to use it from the browser. Local FastAPI docs at <http://localhost:8000/docs> support direct API testing after authorizing with `AI_INTERNAL_TOKEN`; docs are disabled when `NODE_ENV=production`.
+4. Ingest workspace notes through the service's `POST /api/v1/ai/ingest` endpoint, then ask questions through `POST /api/v1/ai/query` (both proxied by the NestJS API). For every call the API mints a short-lived, single-scope token bound to the session workspace; the Python service verifies it, derives the tenant only from the token, and rejects client-supplied workspace IDs. The API automatically attaches a live CRM snapshot (up to 50 recent leads, companies, contacts, and deals) to every query.
+5. Open <http://localhost:3000/copilot> and choose **AI Copilot** in the sidebar to use it from the browser. Local FastAPI docs at <http://localhost:8000/docs> show the schema, but protected AI endpoints require a signed `X-AI-Internal-Token` minted per request by the API — use the `/copilot` page or route through the API for live calls. Docs are disabled when `NODE_ENV=production`.
 
 `gemini-embedding-001` defaults to 3072 dimensions, so the provider explicitly requests `AI_EMBEDDING_DIMENSION=768` to match the `vector(768)` column. Switching to an embedding model with a different output size requires a matching migration.
 
-The copilot is an internal service: keep it on `127.0.0.1` locally. In production it runs in the same container as the API (started by `scripts/start-all.sh` on port 8000) and is reachable only by the API. Use an `AI_INTERNAL_TOKEN` of at least 32 characters. `GET /health/ready` checks PostgreSQL availability and copilot reachability. The API also runs a background worker that consumes webhook delivery jobs; without it, deliveries stay pending.
+The copilot is an internal service: keep it on `127.0.0.1` locally. In production it runs in the same container as the API (started by `scripts/start-all.sh` on port 8000) and is reachable only by the API. Use an `AI_INTERNAL_TOKEN` of at least 32 characters. Tokens are HMAC-signed, short-lived (60 seconds), scoped to `ai:query` or `ai:ingest`, and bound to one workspace; `/health` and `/health/ready` remain unauthenticated for probes. `GET /health/ready` checks PostgreSQL availability and copilot reachability. The API also runs a background worker that consumes webhook delivery jobs; without it, deliveries stay pending.
 
 ## Available Scripts
 
@@ -384,15 +387,17 @@ Authenticated requests use the `orbitcrm_session` cookie. Browser clients must s
 
 ## Security
 
-- **Sessions:** 32 random bytes encoded as base64url; only the SHA-256 hash is stored in PostgreSQL; 7-day TTL; server-side revocation.
-- **Cookies:** `HttpOnly`, `SameSite=Lax`, and `Secure` in production.
+- **Sessions:** 32 random bytes encoded as base64url; the SHA-256 hash is stored in PostgreSQL and used as the Redis key; 7-day absolute / 12-hour idle TTL; server-side revocation.
+- **Cookies:** `orbitcrm_session`, `HttpOnly`, `Secure` in production, `SameSite=Lax`; an optional `COOKIE_DOMAIN` is accepted only in production for a validated parent domain of `WEB_ORIGIN`.
+- **CSRF:** Origin/`Sec-Fetch-Site` validation for state-changing requests, with an explicit browser-origin requirement on login and register.
 - **OAuth:** Google sign-in with a short-lived AES-256-GCM encrypted state carrying the PKCE transaction.
 - **Authorization:** Role-based access control with a role ceiling and permission guards.
-- **Tenant isolation:** Workspace scoping is enforced in application code. All business tables (leads, companies, contacts, deals, pipelines, tasks, activities, notifications, teams, custom fields, integrations, import jobs) additionally use PostgreSQL RLS as a database-level backstop; tables written before a workspace is active (users, sessions, memberships, invitations, audit events) and `ai_knowledge_base` are application-scoped only.
+- **Tenant isolation:** Workspace scoping is enforced in application code. Tenant-owned business tables and `audit_events` additionally use forced PostgreSQL RLS with a transaction-local workspace GUC; identity, membership, and invitation tables remain outside RLS by design and use their own access controls. Seed scripts set the same GUC before writing tenant rows.
+- **AI tokens:** `AI_INTERNAL_TOKEN` is an HMAC signing secret. The API mints 60-second, single-scope tokens bound to the session workspace; the Python copilot rejects unsigned or static tokens and client-supplied workspace IDs, and derives tenant scope only from the verified token.
 - **Audit:** Append-only audit events with single-level metadata redaction.
 - **Integration tokens:** Encrypted at rest with AES-256-GCM.
 - **Webhooks:** SSRF-guarded outbound URLs; HTTPS is required in production.
-- **Rate limiting:** Redis-backed counters with an in-process fallback.
+- **Rate limiting:** Redis-backed counters that fail closed when the provider is unavailable.
 - **CORS:** Restricted to `WEB_ORIGIN` with credentials enabled.
 - **No JWT:** Authentication uses opaque, revocable session tokens.
 
@@ -470,16 +475,16 @@ pnpm test
 pnpm build
 ```
 
-The API has 50 Jest suites with 320 passing tests and an enforced coverage floor (30% lines, 25% branches/functions). The AI copilot has a Python unittest suite covering chunking, prompt injection boundaries, settings, request validation, provider failures, and workspace isolation; CI runs it alongside the Node quality gates. CI also applies every Prisma migration to a clean PostgreSQL database, verifies no migrations are pending, and blocks critical dependency advisories. There is no browser e2e runner yet; that is future work.
+The API has 58 Jest suites with 365 passing tests and an enforced coverage floor (30% lines, 25% branches/functions). The AI copilot has a Python unittest suite covering chunking, prompt injection boundaries, settings, request validation, provider failures, and workspace isolation; CI runs it alongside the Node quality gates. CI also applies every Prisma migration to a clean PostgreSQL database, verifies no migrations are pending, and blocks critical dependency advisories. There is no browser e2e runner yet; that is future work.
 
 ## Known Limitations
 
-- Tenant isolation is application-level for tables written before a workspace is active (users, sessions, memberships, invitations, audit events) and for `ai_knowledge_base`; all other business tables use PostgreSQL RLS.
+- Tenant isolation for `ai_knowledge_base`, `audit_events`, and the other tenant-owned business tables is enforced by forced PostgreSQL RLS with transaction-local workspace context. Identity, membership, and invitation tables are intentionally outside tenant RLS and rely on dedicated authorization rules; RLS effectiveness in production depends on the application connecting with a non-superuser, non-`BYPASSRLS` role.
 - The AI copilot has no embedding-model versioning, chunk deduplication, or similarity threshold; workspace notes use RAG, while CRM data is read live at query time.
 - The deploy workflow runs on `main` or manual dispatch; preview environments and automated promotion are not configured.
 - Render's free tier spins the single container down after 15 minutes without traffic (~1 minute cold start on the next request) and blocks outbound SMTP ports, so account emails do not send from the free deployment; Google OAuth and demo credentials still work.
 - The API allows one `WEB_ORIGIN` and one `GOOGLE_CALLBACK_URL`; each preview origin needs its own values.
-- The CSV importer handles simple comma/newline data and does not parse quoted fields; exports are RFC-style quoted.
+- The CSV importer supports quoted fields, embedded commas/newlines, CRLF, and a UTF-8 BOM, with 5,000-row and 50-column limits; it does not read `.xlsx` uploads or multi-sheet workbooks. Exports neutralize formula-leading text cells.
 - Password reset and email verification require a configured email provider (SMTP by default, or the Gmail API); without one those endpoints return `email_not_configured`.
 - Gmail delivery can only send from the authenticated mailbox or a verified alias, and is subject to Gmail API quotas; there is no durable outbox or retry queue.
 - No billing, passkeys, enterprise SSO, native mobile app, or browser e2e runner is implemented.

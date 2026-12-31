@@ -2,11 +2,12 @@
 
 import { type FormEvent, useEffect, useState } from "react";
 
-import type {
-  AuthSession,
-  WorkspaceInvitationDto,
-  WorkspaceMemberDto,
-  WorkspaceRole,
+import {
+  checkRoleChange,
+  type AuthSession,
+  type WorkspaceInvitationDto,
+  type WorkspaceMemberDto,
+  type WorkspaceRole,
 } from "@orbitcrm/contracts";
 import {
   Alert,
@@ -32,6 +33,7 @@ import {
 } from "@orbitcrm/ui";
 
 import { API_BASE_URL } from "@/lib/api-base-url";
+import { can } from "@/lib/permissions";
 
 const ROLE_LABELS: Record<WorkspaceRole, string> = {
   ADMIN: "Admin",
@@ -43,13 +45,29 @@ const ROLE_LABELS: Record<WorkspaceRole, string> = {
 
 const ASSIGNABLE_ROLES: WorkspaceRole[] = ["ADMIN", "SALES_MANAGER", "SALES_REP", "VIEWER"];
 
+// An inviter may only grant roles at or below their own; OWNER is never assignable via invitation.
+function assignableRolesFor(role: WorkspaceRole | undefined): WorkspaceRole[] {
+  if (!role) {
+    return [];
+  }
+
+  return ASSIGNABLE_ROLES.filter((candidate) => {
+    const denial = checkRoleChange(role, role, candidate);
+    return denial !== "OWNER_ONLY" && denial !== "ABOVE_OWN_ROLE";
+  });
+}
+
 type MembersSettingsPageProps = {
   session: AuthSession;
 };
 
 export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
   const role = session.activeWorkspace?.role;
-  const canManage = role === "OWNER" || role === "ADMIN";
+  const canManage = can(role, "members:manage");
+  const canReadMembers = can(role, "members:read");
+  const canInvite = can(role, "invitations:create");
+  const canManageInvitations = can(role, "invitations:manage");
+  const assignableRoles = assignableRolesFor(role);
 
   const [members, setMembers] = useState<WorkspaceMemberDto[]>([]);
   const [invitations, setInvitations] = useState<WorkspaceInvitationDto[]>([]);
@@ -74,21 +92,23 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
     setLoading(true);
     try {
       const [membersRes, invitesRes] = await Promise.all([
-        fetch(`${API_BASE_URL}/workspaces/current/members`, {
-          credentials: "include",
-        }),
-        canManage
+        canReadMembers
+          ? fetch(`${API_BASE_URL}/workspaces/current/members`, {
+              credentials: "include",
+            })
+          : Promise.resolve(null),
+        canManageInvitations
           ? fetch(`${API_BASE_URL}/workspaces/current/invitations`, {
               credentials: "include",
             })
           : Promise.resolve(null),
       ]);
 
-      if (!membersRes.ok) {
+      if (membersRes && !membersRes.ok) {
         throw new Error("Failed to load members");
       }
 
-      setMembers(await membersRes.json());
+      setMembers(membersRes?.ok ? await membersRes.json() : []);
 
       if (invitesRes?.ok) {
         setInvitations(await invitesRes.json());
@@ -227,7 +247,7 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
         </Alert>
       ) : null}
 
-      {canManage ? (
+      {canInvite ? (
         <Card className="mt-6">
           <CardHeader>
             <CardTitle>Invite a new member</CardTitle>
@@ -253,7 +273,7 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
                   onChange={(event) => setInviteRole(event.target.value as WorkspaceRole)}
                   value={inviteRole}
                 >
-                  {ASSIGNABLE_ROLES.map((r) => (
+                  {assignableRoles.map((r) => (
                     <option key={r} value={r}>
                       {ROLE_LABELS[r]}
                     </option>
@@ -315,7 +335,7 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
                           }
                           defaultValue={member.role}
                         >
-                          {ASSIGNABLE_ROLES.map((r) => (
+                          {assignableRoles.map((r) => (
                             <option key={r} value={r}>
                               {ROLE_LABELS[r]}
                             </option>
@@ -351,7 +371,7 @@ export function MembersSettingsPage({ session }: MembersSettingsPageProps) {
         </CardContent>
       </Card>
 
-      {canManage && invitations.length > 0 ? (
+      {canManageInvitations && invitations.length > 0 ? (
         <Card className="mt-6">
           <CardHeader>
             <CardTitle>Pending invitations</CardTitle>

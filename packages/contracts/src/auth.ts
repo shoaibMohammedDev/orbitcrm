@@ -1,5 +1,6 @@
 export const AUTH_ERROR_CODES = [
   "account_link_required",
+  "account_locked",
   "email_already_registered",
   "email_delivery_failed",
   "email_not_configured",
@@ -19,6 +20,7 @@ export const AUTH_ERROR_CODES = [
   "oauth_failed",
   "password_auth_failed",
   "session_expired",
+  "step_up_required",
   "workspace_forbidden",
   "workspace_not_found",
 ] as const;

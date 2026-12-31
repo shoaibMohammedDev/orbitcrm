@@ -66,6 +66,10 @@ jobs:
           --health-retries 5
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r apps/ai-copilot/requirements.txt
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -81,3 +85,17 @@ jobs:
         run: pnpm --filter @orbitcrm/database exec prisma migrate status
         env:
           DATABASE_URL: postgresql://orbitcrm:orbitcrm@localhost:5432/orbitcrm_test
+      - name: Create restricted AI copilot role
+        run: >-
+          psql postgresql://orbitcrm:orbitcrm@localhost:5432/orbitcrm_test
+          -c "CREATE ROLE orbitcrm_app LOGIN PASSWORD 'orbitcrm_app'"
+          -c "GRANT CONNECT ON DATABASE orbitcrm_test TO orbitcrm_app"
+          -c "GRANT USAGE ON SCHEMA public TO orbitcrm_app"
+          -c "GRANT SELECT, INSERT ON ai_knowledge_base TO orbitcrm_app"
+          -c "GRANT REFERENCES ON workspaces TO orbitcrm_app"
+          -c "GRANT SELECT ON pipelines, deals, teams, integrations TO orbitcrm_app"
+      - name: Test AI copilot database-enforced tenant isolation
+        run: python -m unittest discover -s apps/ai-copilot/tests -t apps/ai-copilot
+        env:
+          AI_COPILOT_INTEGRATION_DATABASE_URL: postgresql://orbitcrm:orbitcrm@localhost:5432/orbitcrm_test
+          AI_COPILOT_RLS_DATABASE_URL: postgresql://orbitcrm_app:orbitcrm_app@localhost:5432/orbitcrm_test

@@ -20,6 +20,7 @@ import {
 } from "@orbitcrm/ui";
 
 import { API_BASE_URL } from "@/lib/api-base-url";
+import { can } from "@/lib/permissions";
 
 type WorkspaceSettingsPageProps = {
   session: AuthSession;
@@ -28,8 +29,8 @@ type WorkspaceSettingsPageProps = {
 export function WorkspaceSettingsPage({ session }: WorkspaceSettingsPageProps) {
   const router = useRouter();
   const workspace = session.activeWorkspace as AuthSession["activeWorkspace"] & object;
-  const canUpdate = workspace?.role === "OWNER" || workspace?.role === "ADMIN";
-  const canDelete = workspace?.role === "OWNER";
+  const canUpdate = can(workspace?.role, "workspace:update");
+  const canDelete = can(workspace?.role, "workspace:delete");
 
   const [name, setName] = useState(workspace?.name ?? "");
   const [description, setDescription] = useState(

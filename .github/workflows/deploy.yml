@@ -43,6 +43,8 @@ jobs:
           DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
           API_DEPLOY_HOOK: ${{ secrets.API_DEPLOY_HOOK }}
           API_HEALTH_URL: ${{ secrets.API_HEALTH_URL }}
+          COPILOT_DEPLOY_HOOK: ${{ secrets.COPILOT_DEPLOY_HOOK }}
+          COPILOT_HEALTH_URL: ${{ secrets.COPILOT_HEALTH_URL }}
           WEB_DEPLOY_HOOK: ${{ secrets.WEB_DEPLOY_HOOK }}
         run: |
           missing=()
@@ -54,6 +56,12 @@ jobs:
           fi
           if [ -z "$API_HEALTH_URL" ]; then
             missing+=("API_HEALTH_URL")
+          fi
+          if [ -z "$COPILOT_DEPLOY_HOOK" ]; then
+            missing+=("COPILOT_DEPLOY_HOOK")
+          fi
+          if [ -z "$COPILOT_HEALTH_URL" ]; then
+            missing+=("COPILOT_HEALTH_URL")
           fi
           if [ -z "$WEB_DEPLOY_HOOK" ]; then
             missing+=("WEB_DEPLOY_HOOK")
@@ -87,6 +95,14 @@ jobs:
           --retry 5 --retry-delay 5 --retry-connrefused
           -X POST "$API_DEPLOY_HOOK"
 
+      - name: Trigger Render AI copilot deploy
+        env:
+          COPILOT_DEPLOY_HOOK: ${{ secrets.COPILOT_DEPLOY_HOOK }}
+        run: >
+          curl --fail --silent --show-error
+          --retry 5 --retry-delay 5 --retry-connrefused
+          -X POST "$COPILOT_DEPLOY_HOOK"
+
       - name: Wait for API readiness
         env:
           API_HEALTH_URL: ${{ secrets.API_HEALTH_URL }}
@@ -96,6 +112,19 @@ jobs:
               exit 0
             fi
             echo "API not ready yet (attempt ${attempt}/30)"
+            sleep 10
+          done
+          exit 1
+
+      - name: Wait for AI copilot readiness
+        env:
+          COPILOT_HEALTH_URL: ${{ secrets.COPILOT_HEALTH_URL }}
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error --max-time 10 "$COPILOT_HEALTH_URL"; then
+              exit 0
+            fi
+            echo "AI copilot not ready yet (attempt ${attempt}/30)"
             sleep 10
           done
           exit 1
@@ -148,10 +177,14 @@ jobs:
         if: failure()
         env:
           API_ROLLBACK_HOOK: ${{ secrets.API_ROLLBACK_HOOK }}
+          COPILOT_ROLLBACK_HOOK: ${{ secrets.COPILOT_ROLLBACK_HOOK }}
           WEB_ROLLBACK_HOOK: ${{ secrets.WEB_ROLLBACK_HOOK }}
         run: |
           if [ -n "$API_ROLLBACK_HOOK" ]; then
             curl --fail --silent --show-error -X POST "$API_ROLLBACK_HOOK" || true
+          fi
+          if [ -n "$COPILOT_ROLLBACK_HOOK" ]; then
+            curl --fail --silent --show-error -X POST "$COPILOT_ROLLBACK_HOOK" || true
           fi
           if [ -n "$WEB_ROLLBACK_HOOK" ]; then
             curl --fail --silent --show-error -X POST "$WEB_ROLLBACK_HOOK" || true

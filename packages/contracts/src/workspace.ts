@@ -10,6 +10,24 @@ export const ROLE_RANK: Record<WorkspaceRole, number> = {
   VIEWER: 0,
 };
 
+// Coarse RBAC tiers surfaced to users: Admin manages the workspace, Member edits CRM data, and
+// Viewer is read-only. The five canonical roles remain the source of truth for permissions.
+export type WorkspaceRoleTier = "ADMIN" | "MEMBER" | "VIEWER";
+
+export const WORKSPACE_ROLE_TIERS: readonly WorkspaceRoleTier[] = ["ADMIN", "MEMBER", "VIEWER"];
+
+export const ROLE_TIER: Record<WorkspaceRole, WorkspaceRoleTier> = {
+  OWNER: "ADMIN",
+  ADMIN: "ADMIN",
+  SALES_MANAGER: "MEMBER",
+  SALES_REP: "MEMBER",
+  VIEWER: "VIEWER",
+};
+
+export function roleTier(role: WorkspaceRole): WorkspaceRoleTier {
+  return ROLE_TIER[role] ?? "VIEWER";
+}
+
 export type RoleChangeDenial =
   "ABOVE_OWN_ROLE" | "OWNER_ONLY" | "SELF_MODIFICATION" | "PEER_OR_HIGHER" | null;
 

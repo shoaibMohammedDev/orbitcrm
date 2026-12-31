@@ -473,8 +473,10 @@ async function main(): Promise<void> {
       return { companies, contacts, leads, deals };
     });
 
-    // Audit events are not RLS-protected (security events are written before a
-    // workspace is active), so they are inserted outside the tenant transaction.
+    /*
+     * Audit events are workspace-scoped and RLS-protected (see the add_audit_events_rls
+     * migration), so they are inserted in a transaction that sets the workspace GUC first.
+     */
     const auditData = [
       {
         action: "auth.login",
@@ -550,21 +552,25 @@ async function main(): Promise<void> {
       },
     ];
 
-    for (const [index, event] of auditData.entries()) {
-      await prisma.auditEvent.create({
-        data: {
-          action: event.action,
-          actorId: index % 3 === 0 ? rep.id : owner.id,
-          classification: event.classification,
-          correlationId: `demo-${String(index + 1).padStart(4, "0")}`,
-          createdAt: daysAgo(9 - Math.floor(index / 2)),
-          metadata: { source: "seed" },
-          resourceId: event.resourceId ?? null,
-          resourceType: event.resourceType,
-          workspaceId: workspace.id,
-        },
-      });
-    }
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.current_workspace_id', ${workspace.id}, true)`;
+
+      for (const [index, event] of auditData.entries()) {
+        await tx.auditEvent.create({
+          data: {
+            action: event.action,
+            actorId: index % 3 === 0 ? rep.id : owner.id,
+            classification: event.classification,
+            correlationId: `demo-${String(index + 1).padStart(4, "0")}`,
+            createdAt: daysAgo(9 - Math.floor(index / 2)),
+            metadata: { source: "seed" },
+            resourceId: event.resourceId ?? null,
+            resourceType: event.resourceType,
+            workspaceId: workspace.id,
+          },
+        });
+      }
+    });
 
     console.log(`Seeded demo workspace "${workspace.name}" (${WORKSPACE_SLUG})`);
     console.log(`Demo login: ${DEMO_EMAIL} / ${DEMO_PASSWORD}`);

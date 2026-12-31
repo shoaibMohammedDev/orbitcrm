@@ -1,4 +1,11 @@
-import { ROLE_PERMISSIONS, WORKSPACE_ROLES, hasWorkspacePermission } from "@orbitcrm/contracts";
+import {
+  ROLE_PERMISSIONS,
+  ROLE_TIER,
+  WORKSPACE_ROLE_TIERS,
+  WORKSPACE_ROLES,
+  hasWorkspacePermission,
+  roleTier,
+} from "@orbitcrm/contracts";
 import { inviteMemberSchema, updateMemberRoleSchema } from "@orbitcrm/validation";
 
 import { toApplicationRole } from "./roles";
@@ -37,5 +44,43 @@ describe("canonical workspace roles", () => {
   it("maps the legacy MEMBER database value to VIEWER", () => {
     expect(toApplicationRole("MEMBER")).toBe("VIEWER");
     expect(toApplicationRole("OWNER")).toBe("OWNER");
+  });
+});
+
+describe("role tiers", () => {
+  it("collapses the canonical roles into Admin, Member, and Viewer", () => {
+    expect(ROLE_TIER).toEqual({
+      ADMIN: "ADMIN",
+      OWNER: "ADMIN",
+      SALES_MANAGER: "MEMBER",
+      SALES_REP: "MEMBER",
+      VIEWER: "VIEWER",
+    });
+  });
+
+  it("agrees with the permission matrix for each tier", () => {
+    expect(roleTier("OWNER")).toBe("ADMIN");
+    expect(roleTier("ADMIN")).toBe("ADMIN");
+    expect(roleTier("SALES_MANAGER")).toBe("MEMBER");
+    expect(roleTier("SALES_REP")).toBe("MEMBER");
+    expect(roleTier("VIEWER")).toBe("VIEWER");
+
+    for (const role of WORKSPACE_ROLES) {
+      expect(WORKSPACE_ROLE_TIERS).toContain(roleTier(role));
+    }
+  });
+
+  it("keeps Member roles able to edit deals and Viewer roles read-only", () => {
+    for (const role of WORKSPACE_ROLES) {
+      const tier = roleTier(role);
+      expect(hasWorkspacePermission(role, "deals:update")).toBe(tier !== "VIEWER");
+      expect(hasWorkspacePermission(role, "members:read")).toBe(tier !== "VIEWER");
+    }
+
+    expect(hasWorkspacePermission("OWNER", "members:manage")).toBe(true);
+    expect(hasWorkspacePermission("ADMIN", "members:manage")).toBe(true);
+    expect(hasWorkspacePermission("VIEWER", "deals:update")).toBe(false);
+    expect(hasWorkspacePermission("OWNER", "workspace:delete")).toBe(true);
+    expect(hasWorkspacePermission("ADMIN", "workspace:delete")).toBe(false);
   });
 });

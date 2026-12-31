@@ -1,6 +1,9 @@
 import { BadRequestException, ServiceUnavailableException } from "@nestjs/common";
 
 import { AiService } from "./ai.service";
+import { verifyAiToken } from "./ai-token";
+
+const TEST_SECRET = "internal-token-for-tests-0123456789abcdef";
 
 const INGEST_RESPONSE = {
   chunk_overlap: 50,
@@ -37,7 +40,7 @@ describe("AiService", () => {
 
   beforeEach(() => {
     process.env.AI_COPILOT_URL = "http://ai.local/";
-    process.env.AI_INTERNAL_TOKEN = "internal-token";
+    process.env.AI_INTERNAL_TOKEN = TEST_SECRET;
     fetchMock = jest.spyOn(globalThis, "fetch");
   });
 
@@ -55,7 +58,7 @@ describe("AiService", () => {
     }
   });
 
-  it("queries the Python service with the server-derived workspace id and CRM context", async () => {
+  it("queries the Python service with a workspace-bound token and CRM context", async () => {
     fetchMock.mockResolvedValue(jsonResponse({ answer: "Answer", sources: ["Source"] }));
     const { service } = buildService();
 
@@ -63,15 +66,44 @@ describe("AiService", () => {
 
     expect(fetchMock).toHaveBeenCalledWith(
       "http://ai.local/api/v1/ai/query",
-      expect.objectContaining({
-        body: expect.stringContaining('"workspace_id":"workspace-1"'),
-      }),
+      expect.objectContaining({ method: "POST" }),
     );
     const request = fetchMock.mock.calls[0][1] as RequestInit;
     const body = JSON.parse(String(request.body));
-    expect(body).toMatchObject({ question: "Question?", workspace_id: "workspace-1" });
+    expect(body).toMatchObject({ question: "Question?" });
     expect(body.context).toBeDefined();
+    expect(body).not.toHaveProperty("workspace_id");
+
+    const headers = request.headers as Record<string, string>;
+    const claims = verifyAiToken(TEST_SECRET, headers["x-ai-internal-token"] ?? "", "ai:query");
+    expect(claims).toMatchObject({ scope: "ai:query", workspace_id: "workspace-1" });
+    expect(claims?.exp).toBeGreaterThan(claims?.iat ?? 0);
     expect(result).toEqual({ answer: "Answer", sources: ["Source"] });
+  });
+
+  it("mints a distinct signed token for every request", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ answer: "Answer", sources: [] }));
+    const { service } = buildService();
+
+    await service.query("workspace-1", "First?");
+    await service.query("workspace-1", "Second?");
+
+    const firstHeaders = fetchMock.mock.calls[0][1]?.headers as Record<string, string>;
+    const secondHeaders = fetchMock.mock.calls[1][1]?.headers as Record<string, string>;
+    expect(firstHeaders["x-ai-internal-token"]).not.toBe(secondHeaders["x-ai-internal-token"]);
+  });
+
+  it("does not accept a query token for ingest", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ answer: "Answer", sources: [] }));
+    const { service } = buildService();
+
+    await service.query("workspace-1", "Question?");
+
+    const request = fetchMock.mock.calls[0][1] as RequestInit;
+    const headers = request.headers as Record<string, string>;
+    expect(
+      verifyAiToken(TEST_SECRET, headers["x-ai-internal-token"] ?? "", "ai:ingest"),
+    ).toBeNull();
   });
 
   it("returns a safe service error when the query fails", async () => {
@@ -104,7 +136,7 @@ describe("AiService", () => {
     expect(body.context).toBeDefined();
   });
 
-  it("ingests text into the supplied workspace", async () => {
+  it("ingests text into the workspace bound by the signed token", async () => {
     fetchMock.mockResolvedValue(jsonResponse(INGEST_RESPONSE));
     const { service } = buildService();
 
@@ -116,10 +148,13 @@ describe("AiService", () => {
         body: JSON.stringify({
           source: "note",
           text: "Some workspace knowledge.",
-          workspaceId: "workspace-1",
         }),
       }),
     );
+    const request = fetchMock.mock.calls[0][1] as RequestInit;
+    const headers = request.headers as Record<string, string>;
+    const claims = verifyAiToken(TEST_SECRET, headers["x-ai-internal-token"] ?? "", "ai:ingest");
+    expect(claims).toMatchObject({ scope: "ai:ingest", workspace_id: "workspace-1" });
     expect(result).toEqual(INGEST_RESPONSE);
   });
 

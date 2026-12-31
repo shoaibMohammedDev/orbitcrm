@@ -13,7 +13,9 @@ import {
   PASSWORD_RESET_TTL_MS,
 } from "./auth-token.service";
 import { GoogleOAuthClient } from "./google/google-oauth.client";
+import { LOGIN_ATTEMPT_LIMIT, LoginAttemptService, lockoutError } from "./login-attempt.service";
 import { MFA_CHALLENGE_TTL_MS, MfaService } from "./mfa/mfa.service";
+import { OAuthStateService } from "./oauth-state.service";
 import { PasswordService } from "./password.service";
 import {
   createCodeChallenge,
@@ -88,7 +90,9 @@ export class AuthService {
     @Inject(AuthEmailService) private readonly authEmails: AuthEmailService,
     @Inject(AuthTokenService) private readonly tokens: AuthTokenService,
     @Inject(GoogleOAuthClient) private readonly google: GoogleOAuthClient,
+    @Inject(LoginAttemptService) private readonly loginAttempts: LoginAttemptService,
     @Inject(MfaService) private readonly mfa: MfaService,
+    @Inject(OAuthStateService) private readonly oauthStates: OAuthStateService,
     @Inject(PasswordService) private readonly passwords: PasswordService,
     @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(OAuthTransactionService) private readonly transactions: OAuthTransactionService,
@@ -128,7 +132,7 @@ export class AuthService {
 
     const transaction = this.transactions.parseState(input.state);
 
-    if (!transaction) {
+    if (!transaction || !(await this.oauthStates.consume(input.state))) {
       throw new AuthError("invalid_oauth_state", "OAuth state validation failed", 400);
     }
 
@@ -205,24 +209,28 @@ export class AuthService {
 
     void this.audit.security({ action: "auth.register", actorId: userId });
 
-    await this.requestEmailVerification(input.email);
-
-    return { redirectPath: `/verify-email?email=${encodeURIComponent(input.email)}` };
+    return { redirectPath: "/login" };
   }
 
   async loginWithPassword(input: LoginWithPasswordInput): Promise<LoginResult> {
+    await this.loginAttempts.assertNotLocked(input.email);
+
     const user = await this.account.findPasswordUser(input.email);
 
     if (!user?.passwordHash || !(await this.passwords.verify(input.password, user.passwordHash))) {
+      const attempts = await this.loginAttempts.recordFailure(input.email);
+
+      if (attempts >= LOGIN_ATTEMPT_LIMIT) {
+        throw lockoutError();
+      }
+
       throw new AuthError("invalid_credentials", "The email or password is incorrect", 401);
     }
 
-    if (!user.emailVerifiedAt) {
-      throw new AuthError(
-        "email_not_verified",
-        "Verify your email address before signing in.",
-        403,
-      );
+    await this.loginAttempts.clear(input.email);
+
+    if (this.passwords.needsRehash(user.passwordHash)) {
+      await this.account.setPasswordHash(user.id, await this.passwords.hash(input.password));
     }
 
     await this.account.ensurePersonalWorkspace(user.id, user);

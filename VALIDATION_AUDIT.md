@@ -35,7 +35,7 @@ All identified gaps have been addressed with server-side validation and regressi
 - Custom-field values are validated per field type. SELECT/MULTI_SELECT membership is enforced when options are configured.
 - CSV exports neutralize formula-leading text cells while leaving numeric values unchanged.
 - Manual AI ingest is limited to 50,000 characters; internal CRM sync snapshots are limited to 200,000 characters.
-- Normal API JSON bodies are limited to 100 KB by `Content-Length` guard; the JSON parser itself is bounded at 3 MB so 2 MB CSV imports can reach validation.
+- Normal API JSON bodies are limited to 100 KB by a declared-length check and by a parser-level byte check; the JSON parser itself is bounded at 3 MB so 2 MB CSV imports can reach validation.
 
 ## Changes by Area
 
@@ -122,6 +122,7 @@ Added `apps/api/src/modules/imports/csv-parser.ts`:
 
 - Disables the default body parser.
 - Applies a 100 KB `Content-Length` guard to non-import routes.
+- Verifies the parsed byte length in the JSON parser's `verify` hook, so chunked requests cannot bypass the 100 KB limit.
 - Registers JSON and URL-encoded parsers with a 3 MB global bound.
 - Allows import routes to carry the 2 MB CSV payload.
 
@@ -146,8 +147,8 @@ The Python service remains unchanged; its 200,000-character ingest cap is compat
 
 ## Residual Risks and Intentional Behavior
 
-- Non-import requests without a `Content-Length` header can reach the 3 MB parser; field-level schemas still cap accepted values.
-- The 100 KB guard is based on `Content-Length`; chunked requests are bounded by the parser and schemas.
+- Non-import requests without a `Content-Length` header are capped at 100 KB by the parser-level byte check; field-level schemas still cap accepted values.
+- Import routes are matched on the exact `/api/v1/imports` path or its children, so a similarly prefixed path does not inherit the 3 MB allowance.
 - SELECT/MULTI_SELECT fields without configured options accept any bounded string value.
 - Import processing remains sequential and capped at 5,000 rows per request.
 - Search queries shorter than two characters return an empty result set by design.

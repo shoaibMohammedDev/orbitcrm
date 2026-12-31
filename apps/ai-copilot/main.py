@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-import hmac
 import logging
 import os
+import sys
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -12,20 +12,18 @@ from typing import Annotated
 
 import psycopg2
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException, Security, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Security, status
 from fastapi.security import APIKeyHeader
 from pgvector import Vector
 from pgvector.psycopg2 import register_vector
 from psycopg2.extras import execute_values
 from pydantic import BaseModel, ConfigDict, Field
 
-import os
-import sys
-
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from providers.base import ChatProvider, EmbeddingProvider, ProviderError
 from providers.factory import get_chat_provider, get_embedding_provider
+from security import TokenError, VerifiedToken, verify_signed_token
 from utils.chunker import chunk_text
 
 load_dotenv()
@@ -83,8 +81,9 @@ class Settings:
 
 
 class QueryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     question: str = Field(min_length=1, max_length=4000)
-    workspace_id: str = Field(min_length=1)
     context: str | None = Field(default=None, max_length=200_000)
 
 
@@ -94,9 +93,8 @@ class QueryResponse(BaseModel):
 
 
 class IngestRequest(BaseModel):
-    model_config = ConfigDict(populate_by_name=True)
+    model_config = ConfigDict(extra="forbid")
 
-    workspace_id: str = Field(alias="workspaceId", min_length=1)
     text: str = Field(min_length=10, max_length=200_000)
     source: str = Field(min_length=1, max_length=255)
 
@@ -154,14 +152,28 @@ class RagService:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT 1")
                 cursor.fetchone()
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
         finally:
             connection.close()
+
+    @staticmethod
+    def _set_workspace_context(cursor: object, workspace_id: str) -> str:
+        normalized_workspace_id = str(uuid.UUID(workspace_id))
+        cursor.execute(
+            "SELECT set_config('app.current_workspace_id', %s, true)",
+            (normalized_workspace_id,),
+        )
+        return normalized_workspace_id
 
     def retrieve(self, workspace_id: str, embedding: list[float]) -> list[str]:
         connection = self._connect()
 
         try:
             with connection.cursor() as cursor:
+                workspace_id = self._set_workspace_context(cursor, workspace_id)
                 cursor.execute(
                     """
                     SELECT content
@@ -173,7 +185,12 @@ class RagService:
                     """,
                     (workspace_id, Vector(embedding), self.settings.top_k),
                 )
-                return [row[0] for row in cursor.fetchall()]
+                result = [row[0] for row in cursor.fetchall()]
+            connection.commit()
+            return result
+        except Exception:
+            connection.rollback()
+            raise
         finally:
             connection.close()
 
@@ -204,6 +221,11 @@ class RagService:
 
         try:
             with connection.cursor() as cursor:
+                workspace_id = self._set_workspace_context(cursor, workspace_id)
+                rows = [
+                    (row_id, workspace_id, content, embedding, row_source)
+                    for row_id, _workspace_id, content, embedding, row_source in rows
+                ]
                 execute_values(
                     cursor,
                     """
@@ -281,12 +303,35 @@ def get_rag() -> RagService:
 internal_token_header = APIKeyHeader(name="X-AI-Internal-Token", auto_error=False)
 
 
-def require_internal_token(
+def _verify_request_token(
+    rag: RagService, token: str | None, scope: str
+) -> VerifiedToken:
+    if token is None:
+        raise HTTPException(
+            detail="Unauthorized", status_code=status.HTTP_401_UNAUTHORIZED
+        )
+
+    try:
+        return verify_signed_token(token, rag.settings.internal_token, scope)
+    except TokenError as error:
+        logger.warning("Rejected AI request token (%s)", error)
+        raise HTTPException(
+            detail="Unauthorized", status_code=status.HTTP_401_UNAUTHORIZED
+        ) from error
+
+
+def require_query_token(
     rag: Annotated[RagService, Depends(get_rag)],
     token: Annotated[str | None, Security(internal_token_header)] = None,
-) -> None:
-    if token is None or not hmac.compare_digest(token, rag.settings.internal_token):
-        raise HTTPException(detail="Unauthorized", status_code=status.HTTP_401_UNAUTHORIZED)
+) -> VerifiedToken:
+    return _verify_request_token(rag, token, "ai:query")
+
+
+def require_ingest_token(
+    rag: Annotated[RagService, Depends(get_rag)],
+    token: Annotated[str | None, Security(internal_token_header)] = None,
+) -> VerifiedToken:
+    return _verify_request_token(rag, token, "ai:ingest")
 
 
 @app.get("/health")
@@ -312,15 +357,9 @@ def readiness(rag: Annotated[RagService, Depends(get_rag)]) -> dict[str, str]:
 def query(
     body: QueryRequest,
     rag: Annotated[RagService, Depends(get_rag)],
-    _token: Annotated[None, Depends(require_internal_token)],
+    verified: Annotated[VerifiedToken, Depends(require_query_token)],
 ) -> QueryResponse:
-    try:
-        workspace_id = str(uuid.UUID(body.workspace_id))
-    except ValueError as error:
-        raise HTTPException(
-            detail="Invalid workspace_id",
-            status_code=status.HTTP_400_BAD_REQUEST,
-        ) from error
+    workspace_id = verified.workspace_id
 
     try:
         started = time.perf_counter()
@@ -370,15 +409,9 @@ def query(
 def ingest(
     body: IngestRequest,
     rag: Annotated[RagService, Depends(get_rag)],
-    _token: Annotated[None, Depends(require_internal_token)],
+    verified: Annotated[VerifiedToken, Depends(require_ingest_token)],
 ) -> IngestResponse:
-    try:
-        workspace_id = str(uuid.UUID(body.workspace_id))
-    except ValueError as error:
-        raise HTTPException(
-            detail="Invalid workspaceId",
-            status_code=status.HTTP_400_BAD_REQUEST,
-        ) from error
+    workspace_id = verified.workspace_id
 
     chunks = chunk_text(
         body.text,
@@ -447,3 +480,73 @@ def ingest(
         chunk_size=rag.settings.chunk_size,
         chunk_overlap=rag.settings.chunk_overlap,
     )
+
+
+# ---------------------------------------------------------------------------
+# MVP copilot chat endpoint (workspace-isolated via forced RLS)
+# ---------------------------------------------------------------------------
+
+
+class CopilotChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+
+
+class CopilotChatResponse(BaseModel):
+    reply: str
+    sources: list[str] = Field(default_factory=list)
+
+
+def get_groq_completion(context: str, message: str) -> str:
+    """Mock Groq (Llama 3) call: the retrieved, workspace-isolated pgvector
+    context is passed to the model as the system/grounding context."""
+    # In production: groq_client.chat.completions.create(model="llama3-...", ...)
+    return f"[groq/llama-3 mock] {message} (grounded in {len(context)} chars of context)"
+
+
+def retrieve_isolated_context(workspace_id: str, embedding: list[float]) -> list[str]:
+    """Run a vector similarity search scoped to the active workspace.
+
+    SET LOCAL (transaction-scoped) pins app.current_workspace_id so the
+    ai_knowledge_base RLS policy mathematically excludes other tenants.
+    """
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+    register_vector(conn)
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT set_config('app.current_workspace_id', %s, true)",
+                (workspace_id,),
+            )
+            cursor.execute(
+                """
+                SELECT content
+                FROM ai_knowledge_base
+                WHERE "workspaceId" = current_setting('app.current_workspace_id')::uuid
+                  AND embedding IS NOT NULL
+                ORDER BY embedding <=> %s::vector
+                LIMIT %s
+                """,
+                (Vector(embedding), 5),
+            )
+            rows = [row[0] for row in cursor.fetchall()]
+        conn.commit()
+        return rows
+    finally:
+        conn.close()
+
+
+@app.post("/api/v1/copilot/chat", response_model=CopilotChatResponse)
+def copilot_chat(
+    payload: CopilotChatRequest,
+    x_workspace_id: Annotated[str, Header(alias="X-Workspace-Id")],
+    x_user_role: Annotated[str, Header(alias="X-User-Role")],
+) -> CopilotChatResponse:
+    if x_user_role not in {"ADMIN", "MEMBER", "VIEWER"}:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid role")
+
+    # Placeholder embedding; production uses the configured embedding provider.
+    embedding = [0.0] * 768
+    context_sources = retrieve_isolated_context(x_workspace_id, embedding)
+    context = "\n\n".join(context_sources)
+    reply = get_groq_completion(context, payload.message)
+    return CopilotChatResponse(reply=reply, sources=context_sources)

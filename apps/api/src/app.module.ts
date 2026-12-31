@@ -41,9 +41,11 @@ import { DealsModule } from "./modules/deals/deals.module";
 import { WorkspacesModule } from "./modules/workspaces/workspaces.module";
 
 /*
- * The global exception filter and the security guards (Upstash rate limiting, CSRF, session auth,
+ * The global exception filter and the security guards (session auth, CSRF, Upstash rate limiting,
  * permissions) are registered here, so feature modules inherit them without local declarations.
- * Rate limiting is backed by Upstash Redis (@upstash/ratelimit) for distributed/serverless use.
+ * Session auth must run before rate limiting: the limiter keys authenticated requests by session id
+ * instead of IP, so users behind a shared NAT do not exhaust each other's buckets. Rate limiting is
+ * backed by Upstash Redis (@upstash/ratelimit) for distributed/serverless use.
  */
 @Module({
   imports: [
@@ -88,9 +90,9 @@ import { WorkspacesModule } from "./modules/workspaces/workspaces.module";
   ],
   providers: [
     { provide: APP_FILTER, useClass: AuthErrorFilter },
-    { provide: APP_GUARD, useClass: UpstashRatelimitGuard },
-    { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: SessionAuthGuard },
+    { provide: APP_GUARD, useClass: CsrfGuard },
+    { provide: APP_GUARD, useClass: UpstashRatelimitGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
     // Establishes the tenant context consumed by TenantPrisma for RLS-backed queries.
     { provide: APP_INTERCEPTOR, useClass: RlsContextInterceptor },

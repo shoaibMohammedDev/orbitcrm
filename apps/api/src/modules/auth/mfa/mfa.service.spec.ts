@@ -16,6 +16,8 @@ describe("MfaService", () => {
     mfaRecoveryCode: { createMany: jest.Mock; deleteMany: jest.Mock; updateMany: jest.Mock };
     $transaction: jest.Mock;
   };
+  let account: { findPasswordHash: jest.Mock };
+  let passwords: { verify: jest.Mock };
   let totp: { generateSecret: jest.Mock; otpauthUri: jest.Mock; verify: jest.Mock };
   let service: MfaService;
 
@@ -38,6 +40,8 @@ describe("MfaService", () => {
       },
       $transaction: jest.fn((operations: unknown[]) => Promise.all(operations)),
     };
+    account = { findPasswordHash: jest.fn().mockResolvedValue(null) };
+    passwords = { verify: jest.fn().mockResolvedValue(true) };
     totp = {
       generateSecret: jest.fn().mockReturnValue("SECRET"),
       otpauthUri: jest.fn().mockReturnValue("otpauth://totp/OrbitCRM"),
@@ -45,6 +49,8 @@ describe("MfaService", () => {
     };
     service = new MfaService(
       prisma as unknown as PrismaService,
+      account as never,
+      passwords as never,
       {
         decrypt: (value: string) => value.replace(/^enc:/, ""),
         encrypt: (value: string) => `enc:${value}`,

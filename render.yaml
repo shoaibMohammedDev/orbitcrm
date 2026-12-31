@@ -1,8 +1,7 @@
 services:
-  # API, BullMQ worker and AI copilot share one container so the whole backend fits
-  # on a single free web service (worker/pserv types require a paid plan). The API
-  # runs in the foreground and is the health-check target; start-all.sh supervises
-  # the worker and the copilot on 127.0.0.1:8000.
+  # API and BullMQ worker share one container. The API runs in the foreground
+  # and is the health-check target; start-all.sh supervises the worker. The AI
+  # copilot now runs as a separate Render web service (orbitcrm-ai-copilot).
   - type: web
     name: orbitcrm-api
     runtime: docker
@@ -78,9 +77,28 @@ services:
         generateValue: true
       - key: INTEGRATION_ENCRYPTION_KEY_PREVIOUS
         sync: false
-      # Copilot listens on loopback inside the shared container, no external ingress.
+      # AI copilot now lives on a separate Render web service; the API reaches it
+      # over the public URL instead of loopback.
       - key: AI_COPILOT_URL
-        value: http://127.0.0.1:8000
+        value: https://orbitcrm-ai-copilot.onrender.com
+      - key: METRICS_TOKEN
+        sync: false
+
+  # AI copilot (Python RAG service) as a standalone Render web service.
+  # Shares DATABASE_URL and AI_INTERNAL_TOKEN with the API via the shared env group,
+  # so the internal token matches exactly across both services.
+  - type: web
+    name: orbitcrm-ai-copilot
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: main
+    autoDeploy: false
+    dockerfilePath: ./Dockerfile
+    dockerContext: ./apps/ai-copilot
+    healthCheckPath: /health/ready
+    envVars:
+      - fromGroup: orbitcrm-shared
       - key: AI_PROVIDER
         value: gemini
       - key: GEMINI_API_KEY
@@ -97,8 +115,8 @@ services:
         value: "500"
       - key: CHUNK_OVERLAP
         value: "50"
-      - key: METRICS_TOKEN
-        sync: false
+      - key: LOG_LEVEL
+        value: info
 
 envVarGroups:
   - name: orbitcrm-shared

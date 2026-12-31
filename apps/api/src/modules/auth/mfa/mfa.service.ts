@@ -5,6 +5,8 @@ import { Inject, Injectable } from "@nestjs/common";
 import { AuthError } from "../../../common/auth/auth.error";
 import { TokenCipher } from "../../../common/security/token-cipher";
 import { PrismaService } from "../../../infrastructure/database/prisma.service";
+import { AccountService } from "../account.service";
+import { PasswordService } from "../password.service";
 import { TotpService } from "./totp.service";
 
 export const MFA_CHALLENGE_TTL_MS = 5 * 60 * 1000;
@@ -14,6 +16,8 @@ const RECOVERY_CODE_COUNT = 8;
 export class MfaService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(AccountService) private readonly account: AccountService,
+    @Inject(PasswordService) private readonly passwords: PasswordService,
     @Inject(TokenCipher) private readonly cipher: TokenCipher,
     @Inject(TotpService) private readonly totp: TotpService,
   ) {}
@@ -86,8 +90,19 @@ export class MfaService {
     }
   }
 
-  async disable(userId: string, code: string): Promise<void> {
+  async disable(userId: string, code: string, password?: string): Promise<void> {
     await this.verify(userId, code);
+
+    // Disabling MFA removes the second factor, so require a fresh password check as step-up.
+    // Accounts created through Google OAuth have no password and rely on the Google login.
+    const passwordHash = await this.account.findPasswordHash(userId);
+    if (passwordHash && (!password || !(await this.passwords.verify(password, passwordHash)))) {
+      throw new AuthError(
+        "step_up_required",
+        "Enter your password to disable two-factor authentication",
+        401,
+      );
+    }
 
     await this.prisma.$transaction([
       this.prisma.mfaRecoveryCode.deleteMany({ where: { userId } }),

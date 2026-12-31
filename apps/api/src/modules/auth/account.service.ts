@@ -136,6 +136,7 @@ export class AccountService {
         const user = await transaction.user.create({
           data: {
             email: input.email,
+            emailVerifiedAt: new Date(),
             memberships: {
               create: {
                 role: WorkspaceRole.OWNER,
@@ -178,6 +179,15 @@ export class AccountService {
       where: { email },
       select: { email: true, emailVerifiedAt: true, id: true, name: true, passwordHash: true },
     });
+  }
+
+  async findPasswordHash(userId: string): Promise<string | null> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { passwordHash: true },
+    });
+
+    return user?.passwordHash ?? null;
   }
 
   async findUserForVerification(email: string): Promise<{

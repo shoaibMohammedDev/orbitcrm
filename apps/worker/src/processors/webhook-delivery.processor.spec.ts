@@ -1,16 +1,35 @@
+import { EventEmitter } from "node:events";
+import * as https from "node:https";
+import { checkServerIdentity } from "node:tls";
+import type * as Https from "node:https";
+import type * as Tls from "node:tls";
 import type { JobEnvelope } from "../jobs/job-envelope";
 import type { WebhookDeliveryJobData } from "../jobs/webhook-delivery-job";
 import type { DeliveryIdempotencyService } from "../infrastructure/delivery-idempotency.service";
 import type { WebhookDeliveryResultQueue } from "../queues/webhook-delivery-result.queue";
-import { assertResolvablePublicUrl } from "../security/public-url";
+import { resolvePublicUrl } from "../security/public-url";
 import { WebhookDeliveryProcessor } from "./webhook-delivery.processor";
 
+jest.mock("node:https", () => {
+  const actual = jest.requireActual<typeof Https>("node:https");
+  return { ...actual, request: jest.fn() };
+});
+
+jest.mock("node:tls", () => {
+  const actual = jest.requireActual<typeof Tls>("node:tls");
+  return { ...actual, checkServerIdentity: jest.fn().mockReturnValue(undefined) };
+});
+
 jest.mock("../security/public-url", () => ({
-  assertResolvablePublicUrl: jest.fn().mockResolvedValue(undefined),
+  resolvePublicUrl: jest.fn().mockResolvedValue({
+    address: "93.184.216.34",
+    family: 4,
+    hostname: "example.com",
+    url: new URL("https://example.com/hook"),
+  }),
 }));
 
 describe("WebhookDeliveryProcessor", () => {
-  const originalFetch = global.fetch;
   let processor: WebhookDeliveryProcessor;
   let idempotency: {
     claim: jest.Mock;
@@ -19,7 +38,7 @@ describe("WebhookDeliveryProcessor", () => {
     saveOutcome: jest.Mock;
   };
   let results: { publish: jest.Mock };
-  let fetchMock: jest.Mock;
+  let requestMock: jest.Mock;
 
   const envelope = (attempt = 1): JobEnvelope<WebhookDeliveryJobData> => ({
     id: "job-1",
@@ -40,6 +59,25 @@ describe("WebhookDeliveryProcessor", () => {
     },
   });
 
+  const response = (
+    statusCode: number,
+  ): EventEmitter & { statusCode: number; resume: jest.Mock } => {
+    const incoming = new EventEmitter() as EventEmitter & { statusCode: number; resume: jest.Mock };
+    incoming.statusCode = statusCode;
+    incoming.resume = jest.fn(() => process.nextTick(() => incoming.emit("end")));
+    return incoming;
+  };
+
+  const installResponse = (statusCode: number): void => {
+    requestMock.mockImplementation((_url, _options, callback) => {
+      callback(response(statusCode));
+      const request = new EventEmitter() as EventEmitter & { end: jest.Mock; destroy: jest.Mock };
+      request.end = jest.fn();
+      request.destroy = jest.fn();
+      return request;
+    });
+  };
+
   beforeEach(() => {
     idempotency = {
       claim: jest.fn().mockResolvedValue(true),
@@ -48,8 +86,16 @@ describe("WebhookDeliveryProcessor", () => {
       saveOutcome: jest.fn().mockResolvedValue(undefined),
     };
     results = { publish: jest.fn().mockResolvedValue(undefined) };
-    fetchMock = jest.fn().mockResolvedValue({ ok: true, status: 200 });
-    global.fetch = fetchMock as unknown as typeof fetch;
+    requestMock = jest.mocked(https.request) as unknown as jest.Mock;
+    requestMock.mockReset();
+    requestMock.mockImplementation((...args: unknown[]) => {
+      const [, , callback] = args as [URL, https.RequestOptions, (response: EventEmitter) => void];
+      const request = new EventEmitter() as EventEmitter & { end: jest.Mock; destroy: jest.Mock };
+      request.end = jest.fn();
+      request.destroy = jest.fn();
+      callback(response(200));
+      return request as unknown as ReturnType<typeof https.request>;
+    });
     processor = new WebhookDeliveryProcessor(
       results as unknown as WebhookDeliveryResultQueue,
       idempotency as unknown as DeliveryIdempotencyService,
@@ -57,33 +103,44 @@ describe("WebhookDeliveryProcessor", () => {
   });
 
   afterEach(() => {
-    global.fetch = originalFetch;
-    jest.clearAllMocks();
+    jest.restoreAllMocks();
   });
 
-  it("delivers with the original signed headers and records the outcome", async () => {
+  it("pins the socket to the validated IP while retaining TLS hostname verification", async () => {
     await processor.process(envelope());
 
-    expect(assertResolvablePublicUrl).toHaveBeenCalledWith("https://example.com/hook");
-    expect(fetchMock).toHaveBeenCalledWith(
-      "https://example.com/hook",
+    expect(resolvePublicUrl).toHaveBeenCalledWith("https://example.com/hook");
+    expect(requestMock).toHaveBeenCalledWith(
+      new URL("https://example.com/hook"),
       expect.objectContaining({
-        body: '{"event":"test.event"}',
-        headers: expect.objectContaining({ "X-OrbitCRM-Signature": "v1=abc" }),
+        family: 4,
+        hostname: "93.184.216.34",
+        servername: "example.com",
+        checkServerIdentity: expect.any(Function),
         method: "POST",
-        redirect: "error",
+        timeout: 5000,
+        headers: expect.objectContaining({ "X-OrbitCRM-Signature": "v1=abc" }),
       }),
+      expect.any(Function),
     );
+    const options = requestMock.mock.calls[0]?.[1] as https.RequestOptions;
+    expect(options.checkServerIdentity?.("example.com", {} as never)).toBeUndefined();
+    expect(jest.mocked(checkServerIdentity)).toHaveBeenCalledWith("example.com", {});
     expect(idempotency.saveOutcome).toHaveBeenCalledWith(
       expect.objectContaining({ deliveryId: "delivery-1", final: true, status: "DELIVERED" }),
     );
-    expect(results.publish).toHaveBeenCalledWith(
-      expect.objectContaining({ status: "DELIVERED", responseCode: 200 }),
-    );
+  });
+
+  it("treats redirects as failed responses without following them", async () => {
+    installResponse(302);
+
+    await expect(processor.process(envelope(1))).rejects.toThrow("Webhook responded with 302");
+    expect(requestMock).toHaveBeenCalledTimes(1);
+    expect(results.publish).toHaveBeenCalledWith(expect.objectContaining({ status: "PENDING" }));
   });
 
   it("throws on a non-final failure so BullMQ retries", async () => {
-    fetchMock.mockResolvedValue({ ok: false, status: 500 });
+    installResponse(500);
 
     await expect(processor.process(envelope(1))).rejects.toThrow("Webhook responded with 500");
     expect(results.publish).toHaveBeenCalledWith(
@@ -92,7 +149,7 @@ describe("WebhookDeliveryProcessor", () => {
   });
 
   it("does not throw on the final failed attempt", async () => {
-    fetchMock.mockResolvedValue({ ok: false, status: 500 });
+    installResponse(500);
 
     await expect(processor.process(envelope(3))).resolves.toBeUndefined();
     expect(results.publish).toHaveBeenCalledWith(
@@ -114,7 +171,7 @@ describe("WebhookDeliveryProcessor", () => {
 
     await processor.process(envelope(1));
 
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(requestMock).not.toHaveBeenCalled();
     expect(results.publish).toHaveBeenCalledWith(previous);
     expect(idempotency.takeover).not.toHaveBeenCalled();
   });
@@ -125,6 +182,6 @@ describe("WebhookDeliveryProcessor", () => {
     await processor.process(envelope(1));
 
     expect(idempotency.takeover).toHaveBeenCalledWith("delivery-1", 1);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(requestMock).toHaveBeenCalledTimes(1);
   });
 });

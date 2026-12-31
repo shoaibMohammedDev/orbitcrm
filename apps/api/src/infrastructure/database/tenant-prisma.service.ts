@@ -17,8 +17,7 @@ import { PrismaService } from "./prisma.service";
  *
  * Only models whose rows are always accessed inside an active workspace context are exposed here.
  * Tables written before a workspace exists (users, sessions, workspace_memberships,
- * workspace_invitations, audit_events) and the AI knowledge base (written by the Python copilot
- * over raw SQL) deliberately stay on PrismaService and are not covered by RLS.
+ * workspace_invitations, audit_events) deliberately stay on PrismaService and are not covered by RLS.
  */
 @Injectable()
 export class TenantPrisma {
@@ -110,10 +109,6 @@ export class TenantPrisma {
 
   get workspaceMembership(): PrismaService["workspaceMembership"] {
     return this.delegate("workspaceMembership");
-  }
-
-  get aiKnowledgeBase(): PrismaService["aiKnowledgeBase"] {
-    return this.delegate("aiKnowledgeBase");
   }
 
   $transaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;

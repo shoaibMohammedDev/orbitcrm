@@ -6,8 +6,13 @@ import os
 import sys
 import urllib.error
 import urllib.request
+import uuid
 from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from security import sign_token
 
 CASES_PATH = Path(__file__).with_name("eval_cases.json")
 
@@ -47,14 +52,20 @@ def evaluate(case: dict[str, Any], answer: str) -> list[str]:
 
 def main() -> int:
     base_url = os.environ.get("AI_COPILOT_URL", "http://127.0.0.1:8000").rstrip("/")
-    token = os.environ.get("AI_INTERNAL_TOKEN")
+    secret = os.environ.get("AI_INTERNAL_TOKEN")
     workspace_id = os.environ.get("AI_EVAL_WORKSPACE_ID")
 
-    if not token or not workspace_id:
+    if not secret or not workspace_id:
         print(
             "Set AI_INTERNAL_TOKEN and AI_EVAL_WORKSPACE_ID before running evaluations.",
             file=sys.stderr,
         )
+        return 2
+
+    try:
+        workspace_id = str(uuid.UUID(workspace_id))
+    except ValueError:
+        print("AI_EVAL_WORKSPACE_ID must be a valid UUID.", file=sys.stderr)
         return 2
 
     cases = json.loads(CASES_PATH.read_text(encoding="utf-8"))
@@ -64,8 +75,8 @@ def main() -> int:
         try:
             response = post_query(
                 base_url,
-                token,
-                {"question": case["question"], "workspace_id": workspace_id},
+                sign_token(secret, workspace_id, "ai:query"),
+                {"question": case["question"]},
             )
             answer = str(response.get("answer", ""))
         except (urllib.error.URLError, TimeoutError, ValueError) as error:

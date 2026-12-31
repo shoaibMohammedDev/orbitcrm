@@ -70,21 +70,29 @@ async function main(): Promise<void> {
 
     const embedding = await createEmbedding(CONTENT);
 
-    await prisma.$executeRaw`
-      DELETE FROM "ai_knowledge_base"
-      WHERE "workspaceId" = ${workspace.id}::uuid AND content = ${CONTENT}
-    `;
+    /*
+     * ai_knowledge_base is RLS-protected (see the add_ai_knowledge_base_rls migration), so
+     * the delete and insert run in one transaction that sets the workspace GUC first.
+     */
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.current_workspace_id', ${workspace.id}, true)`;
 
-    await prisma.$executeRaw`
-      INSERT INTO "ai_knowledge_base" ("id", "workspaceId", "content", "embedding", "updatedAt")
-      VALUES (
-        ${randomUUID()}::uuid,
-        ${workspace.id}::uuid,
-        ${CONTENT},
-        ${embedding}::vector(768),
-        now()
-      )
-    `;
+      await tx.$executeRaw`
+        DELETE FROM "ai_knowledge_base"
+        WHERE "workspaceId" = ${workspace.id}::uuid AND content = ${CONTENT}
+      `;
+
+      await tx.$executeRaw`
+        INSERT INTO "ai_knowledge_base" ("id", "workspaceId", "content", "embedding", "updatedAt")
+        VALUES (
+          ${randomUUID()}::uuid,
+          ${workspace.id}::uuid,
+          ${CONTENT},
+          ${embedding}::vector(768),
+          now()
+        )
+      `;
+    });
 
     console.log(`AI knowledge base seeded for workspace ${workspace.slug}`);
   } finally {

@@ -137,6 +137,11 @@ export const mfaCodeSchema = z.object({
   code: authenticatorCodeSchema,
 });
 
+export const mfaDisableSchema = z.object({
+  code: authenticatorCodeSchema,
+  password: z.string().min(1).max(200).optional(),
+});
+
 export const mfaVerifySchema = z
   .object({
     challenge: z.string().min(20).max(512),

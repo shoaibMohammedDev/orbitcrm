@@ -8,6 +8,7 @@ import type { AccountService } from "./account.service";
 import { AuthService } from "./auth.service";
 import type { GoogleIdentityProfile } from "./google/google-profile";
 import type { GoogleOAuthClient } from "./google/google-oauth.client";
+import { LOGIN_ATTEMPT_LIMIT } from "./login-attempt.service";
 import { OAuthTransactionService } from "./oauth-transaction.service";
 import type { CreatedSession, SessionService } from "./session.service";
 
@@ -84,8 +85,10 @@ describe("AuthService", () => {
     exchangeCode: jest.Mock;
     isConfigured: boolean;
   };
+  let loginAttempts: { assertNotLocked: jest.Mock; clear: jest.Mock; recordFailure: jest.Mock };
   let mfa: { isEnabled: jest.Mock; useRecoveryCode: jest.Mock; verify: jest.Mock };
-  let passwords: { hash: jest.Mock; verify: jest.Mock };
+  let oauthStates: { consume: jest.Mock };
+  let passwords: { hash: jest.Mock; needsRehash: jest.Mock; verify: jest.Mock };
   let sessions: { create: jest.Mock; revokeAllForUser: jest.Mock; toContract: jest.Mock };
   let service: AuthService;
 
@@ -116,13 +119,20 @@ describe("AuthService", () => {
       exchangeCode: jest.fn(),
       isConfigured: true,
     };
+    loginAttempts = {
+      assertNotLocked: jest.fn().mockResolvedValue(undefined),
+      clear: jest.fn().mockResolvedValue(undefined),
+      recordFailure: jest.fn().mockResolvedValue(1),
+    };
     mfa = {
       isEnabled: jest.fn().mockResolvedValue(false),
       useRecoveryCode: jest.fn().mockResolvedValue(undefined),
       verify: jest.fn().mockResolvedValue(undefined),
     };
+    oauthStates = { consume: jest.fn().mockResolvedValue(true) };
     passwords = {
       hash: jest.fn().mockResolvedValue("hashed-password"),
+      needsRehash: jest.fn().mockReturnValue(false),
       verify: jest.fn().mockResolvedValue(true),
     };
     sessions = {
@@ -136,7 +146,9 @@ describe("AuthService", () => {
       emails as never,
       tokens as never,
       google as unknown as GoogleOAuthClient,
+      loginAttempts as never,
       mfa as never,
+      oauthStates as never,
       passwords as never,
       sessions as unknown as SessionService,
       transactions,
@@ -383,6 +395,67 @@ describe("AuthService", () => {
       service.loginWithPassword({ email: "person@example.com", password: "wrong" }),
     ).rejects.toMatchObject({ code: "invalid_credentials" });
     expect(sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("blocks a locked account before checking the password", async () => {
+    loginAttempts.assertNotLocked.mockRejectedValue(new AuthError("account_locked", "Locked", 423));
+
+    await expect(
+      service.loginWithPassword({ email: "person@example.com", password: "wrong" }),
+    ).rejects.toMatchObject({ code: "account_locked", status: 423 });
+    expect(account.findPasswordUser).not.toHaveBeenCalled();
+  });
+
+  it("records a failed password attempt", async () => {
+    account.findPasswordUser.mockResolvedValue({
+      email: "person@example.com",
+      emailVerifiedAt: new Date(),
+      id: "user-1",
+      name: "Person",
+      passwordHash: "hashed-password",
+    });
+    passwords.verify.mockResolvedValue(false);
+
+    await expect(
+      service.loginWithPassword({ email: "person@example.com", password: "wrong" }),
+    ).rejects.toMatchObject({ code: "invalid_credentials" });
+    expect(loginAttempts.recordFailure).toHaveBeenCalledWith("person@example.com");
+  });
+
+  it("locks the account based on the atomic failure counter", async () => {
+    account.findPasswordUser.mockResolvedValue({
+      email: "person@example.com",
+      emailVerifiedAt: new Date(),
+      id: "user-1",
+      name: "Person",
+      passwordHash: "hashed-password",
+    });
+    passwords.verify.mockResolvedValue(false);
+    loginAttempts.recordFailure.mockResolvedValue(LOGIN_ATTEMPT_LIMIT);
+
+    await expect(
+      service.loginWithPassword({ email: "person@example.com", password: "wrong" }),
+    ).rejects.toMatchObject({ code: "account_locked", status: 423 });
+    expect(loginAttempts.recordFailure).toHaveBeenCalledWith("person@example.com");
+  });
+
+  it("rehashes a legacy password on successful sign-in", async () => {
+    account.findPasswordUser.mockResolvedValue({
+      email: "person@example.com",
+      emailVerifiedAt: new Date(),
+      id: "user-1",
+      name: "Person",
+      passwordHash: "legacy-hash",
+    });
+    passwords.needsRehash.mockReturnValue(true);
+
+    await service.loginWithPassword({
+      email: "person@example.com",
+      password: "correct horse battery staple",
+    });
+
+    expect(account.setPasswordHash).toHaveBeenCalledWith("user-1", "hashed-password");
+    expect(loginAttempts.clear).toHaveBeenCalledWith("person@example.com");
   });
 
   it("rejects password login for an unverified account after checking the password", async () => {

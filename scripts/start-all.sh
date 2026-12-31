@@ -3,16 +3,11 @@ set -uo pipefail
 
 API_CMD="${API_CMD:-node apps/api/dist/main.js}"
 WORKER_CMD="${WORKER_CMD:-node apps/worker/dist/main.js}"
-COPILOT_HOST="${AI_COPILOT_LISTEN_HOST:-127.0.0.1}"
-COPILOT_PORT="${AI_COPILOT_PORT:-8000}"
-COPILOT_CMD="${COPILOT_CMD:-uvicorn main:app --host $COPILOT_HOST --port $COPILOT_PORT}"
 
 API_WORKDIR="${API_WORKDIR:-/app}"
 WORKER_WORKDIR="${WORKER_WORKDIR:-/app}"
-COPILOT_WORKDIR="${COPILOT_WORKDIR:-/app/apps/ai-copilot}"
 
 WORKER_MAX_RESTARTS="${WORKER_MAX_RESTARTS:-5}"
-COPILOT_MAX_RESTARTS="${COPILOT_MAX_RESTARTS:-3}"
 RESTART_WINDOW_SECONDS="${RESTART_WINDOW_SECONDS:-600}"
 RESTART_RESET_SECONDS="${RESTART_RESET_SECONDS:-300}"
 BACKOFF_BASE_SECONDS="${BACKOFF_BASE_SECONDS:-1}"
@@ -22,8 +17,8 @@ SHUTDOWN_GRACE_SECONDS="${SHUTDOWN_GRACE_SECONDS:-12}"
 declare -A PID_NAME=()
 declare -A PID_CMD=()
 declare -A PID_WORKDIR=()
-declare -A RESTART_COUNT=([worker]=0 [ai-copilot]=0)
-declare -A FIRST_RESTART_AT=([worker]=0 [ai-copilot]=0)
+declare -A RESTART_COUNT=([worker]=0)
+declare -A FIRST_RESTART_AT=([worker]=0)
 
 shutting_down=0
 force_shutdown=0
@@ -81,7 +76,6 @@ restart_child() {
   local limit=0
   case "$name" in
     worker) limit=$WORKER_MAX_RESTARTS ;;
-    ai-copilot) limit=$COPILOT_MAX_RESTARTS ;;
   esac
 
   local count=${RESTART_COUNT[$name]}
@@ -109,7 +103,6 @@ restart_child() {
 
   case "$name" in
     worker) launch "$name" "$WORKER_CMD" "$WORKER_WORKDIR" ;;
-    ai-copilot) launch "$name" "$COPILOT_CMD" "$COPILOT_WORKDIR" ;;
   esac
 }
 
@@ -171,14 +164,13 @@ trap 'on_signal TERM' TERM
 trap 'on_signal INT' INT
 
 launch "worker" "$WORKER_CMD" "$WORKER_WORKDIR"
-launch "ai-copilot" "$COPILOT_CMD" "$COPILOT_WORKDIR"
 launch "api" "$API_CMD" "$API_WORKDIR"
 
 while [ "${#PID_NAME[@]}" -gt 0 ]; do
   [ "$shutting_down" -eq 1 ] && break
 
   local_now=$(date +%s)
-  for name in worker ai-copilot; do
+  for name in worker; do
     reset_restart_count "$name" "$local_now"
   done
 

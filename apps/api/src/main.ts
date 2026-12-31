@@ -1,3 +1,5 @@
+// apps/api/src/main.ts
+// Import necessary modules and types
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -8,23 +10,36 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Logger } from "nestjs-pino";
 
 import { AppModule } from "./app.module";
+import { httpRequestsTotal, httpRequestDurationSeconds } from "./health/metrics";
 import { runWithRequestContext } from "./common/context/request-context";
-import { httpRequestDurationSeconds, httpRequestsTotal } from "./health/metrics";
+import {
+  assertBodySize,
+  BodyTooLargeError,
+  isImportPath,
+  STANDARD_BODY_LIMIT_BYTES,
+} from "./common/http/body-limit";
 
-const STANDARD_BODY_LIMIT_BYTES = 100 * 1024;
+// The JSON parser allows 3 MB so 2 MB CSV imports can reach validation; the
+// per-request policy below caps ordinary API bodies at 100 KB.
 const IMPORT_BODY_LIMIT = "3mb";
 
+// Bootstrap function to set up the NestJS application
 async function bootstrap(): Promise<void> {
+  // Create the NestJS application instance
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-    bodyParser: false,
-    bufferLogs: true,
+    bodyParser: false, // Disable built-in body parser
+    bufferLogs: true, // Buffer logs for better performance
   });
+
+  // Get the ConfigService and Logger instances
   const config = app.get(ConfigService);
   const logger = app.get(Logger);
-  app.useLogger(logger);
+  app.useLogger(logger); // Use the custom logger
 
+  // Enable graceful shutdown hooks
   app.enableShutdownHooks();
 
+  // Middleware to measure request duration and log metrics
   app.use((request: IncomingMessage, response: ServerResponse, next: () => void) => {
     const started = process.hrtime.bigint();
     response.once("finish", () => {
@@ -40,6 +55,7 @@ async function bootstrap(): Promise<void> {
     next();
   });
 
+  // Middleware to add a unique request ID to each request
   app.use((request: IncomingMessage, response: ServerResponse, next: () => void) => {
     const contextual = request as IncomingMessage & { id?: string; requestId?: string };
     const requestId = contextual.id ?? contextual.requestId ?? randomUUID();
@@ -48,10 +64,14 @@ async function bootstrap(): Promise<void> {
     runWithRequestContext({ requestId }, next);
   });
 
+  // Configure trust proxy settings
   const trustProxy = config.get<number>("TRUST_PROXY") ?? 1;
   app.getHttpAdapter().getInstance().set("trust proxy", trustProxy);
 
+  // Set global prefix for all routes
   app.setGlobalPrefix("api/v1");
+
+  // Configure CORS settings
   app.enableCors({
     allowedHeaders: ["Content-Type"],
     credentials: true,
@@ -59,13 +79,16 @@ async function bootstrap(): Promise<void> {
     origin: config.getOrThrow<string>("WEB_ORIGIN"),
   });
 
-  // Import payloads legitimately carry up to 2 MB of CSV, while every other route should reject
-  // oversized bodies before they reach a controller. The parser itself remains bounded at 3 MB.
+  // Fast rejection based on the declared length. The parser-level check below is
+  // authoritative because chunked requests do not carry Content-Length.
   app.use((request: IncomingMessage, response: ServerResponse, next: () => void) => {
-    const isImport = request.url?.startsWith("/api/v1/imports") ?? false;
     const contentLength = Number(request.headers["content-length"] ?? 0);
 
-    if (!isImport && Number.isFinite(contentLength) && contentLength > STANDARD_BODY_LIMIT_BYTES) {
+    if (
+      !isImportPath(request.url) &&
+      Number.isFinite(contentLength) &&
+      contentLength > STANDARD_BODY_LIMIT_BYTES
+    ) {
       response.statusCode = 413;
       response.setHeader("Content-Type", "application/json");
       response.end(JSON.stringify({ message: "Payload Too Large", statusCode: 413 }));
@@ -74,9 +97,36 @@ async function bootstrap(): Promise<void> {
 
     next();
   });
-  app.useBodyParser("json", { limit: IMPORT_BODY_LIMIT });
+
+  // Configure body parsers for JSON and URL-encoded data
+  app.useBodyParser("json", {
+    limit: IMPORT_BODY_LIMIT,
+    verify: (request: IncomingMessage, _response: ServerResponse, buffer: Buffer) => {
+      assertBodySize(request.url, buffer.length);
+    },
+  });
   app.useBodyParser("urlencoded", { extended: true, limit: "100kb" });
 
+  // Map parser-level size rejections to the same response shape as the fast path.
+  app.use(
+    (
+      error: unknown,
+      _request: IncomingMessage,
+      response: ServerResponse,
+      next: (error?: unknown) => void,
+    ) => {
+      if (error instanceof BodyTooLargeError) {
+        response.statusCode = 413;
+        response.setHeader("Content-Type", "application/json");
+        response.end(JSON.stringify({ message: "Payload Too Large", statusCode: 413 }));
+        return;
+      }
+
+      next(error);
+    },
+  );
+
+  // Set security headers
   const production = config.get<string>("NODE_ENV") === "production";
   app.use((_request: IncomingMessage, response: ServerResponse, next: () => void) => {
     response.setHeader("Cache-Control", "no-store");
@@ -96,9 +146,11 @@ async function bootstrap(): Promise<void> {
     next();
   });
 
+  // Start the server on the specified port
   const port = Number(process.env.PORT || config.getOrThrow<number>("API_PORT"));
   await app.listen(port, "0.0.0.0");
 
+  // Graceful shutdown handling
   let closing = false;
   const shutdown = async (signal: string): Promise<void> => {
     if (closing) {
@@ -125,4 +177,8 @@ async function bootstrap(): Promise<void> {
   });
 }
 
-void bootstrap();
+// Bootstrap the application
+bootstrap().catch((error: unknown) => {
+  console.error("API bootstrap failed", error instanceof Error ? error.message : error);
+  process.exit(1);
+});

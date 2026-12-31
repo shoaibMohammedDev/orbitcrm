@@ -4,6 +4,7 @@ import { isAuthErrorCode, type AuthErrorCode } from "@orbitcrm/contracts";
 const messages: Record<AuthErrorCode, string> = {
   account_link_required:
     "An OrbitCRM account already exists for this email. Sign in to that account and link Google from your account settings.",
+  account_locked: "Too many failed sign-in attempts. Try again in 15 minutes.",
   email_already_registered:
     "An account already exists for this email. Sign in instead, or use Google if that is how you created it.",
   email_delivery_failed: "We could not send the email. Please try again shortly.",
@@ -31,6 +32,7 @@ const messages: Record<AuthErrorCode, string> = {
   oauth_failed: "Google sign-in could not be completed. Please try again.",
   password_auth_failed: "Sign-in is temporarily unavailable. Please try again shortly.",
   session_expired: "Your session has expired. Sign in again to continue.",
+  step_up_required: "Confirm your password before changing this security setting.",
   workspace_forbidden: "Your account does not have access to that workspace.",
   workspace_not_found: "That workspace could not be found.",
 };

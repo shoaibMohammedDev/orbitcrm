@@ -1,3 +1,5 @@
+import { isIP } from "node:net";
+
 import type { ConfigService } from "@nestjs/config";
 import { z } from "zod";
 
@@ -135,6 +137,28 @@ const envSchema = z
           message:
             "WEB_ORIGIN must be an HTTPS origin without credentials, path, query, or fragment in production",
           path: ["WEB_ORIGIN"],
+        });
+      }
+    }
+
+    // A session cookie scoped to a shared parent domain is exposed to every sibling
+    // subdomain, so allow it only in production and only for the web origin's own domain.
+    if (env.COOKIE_DOMAIN) {
+      const domain = env.COOKIE_DOMAIN.replace(/^\./, "").toLowerCase();
+      const webHost = new URL(env.WEB_ORIGIN).hostname.toLowerCase();
+      const shapeIsValid =
+        domain.length <= 253 &&
+        !isIP(domain) &&
+        /^(?!-)[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(domain) &&
+        !domain.split(".").some((label) => label.endsWith("-"));
+      const isWebHostOrParent = webHost === domain || webHost.endsWith(`.${domain}`);
+
+      if (env.NODE_ENV !== "production" || !shapeIsValid || !isWebHostOrParent) {
+        context.addIssue({
+          code: "custom",
+          message:
+            "COOKIE_DOMAIN must be a valid parent domain of WEB_ORIGIN and is only allowed in production",
+          path: ["COOKIE_DOMAIN"],
         });
       }
     }

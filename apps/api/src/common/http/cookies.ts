@@ -76,12 +76,18 @@ export function serializeCookie(name: string, value: string, options: CookieOpti
   return parts.join("; ");
 }
 
-export function clearCookie(name: string, path = "/", secure = false, domain?: string): string {
+export function clearCookie(
+  name: string,
+  path = "/",
+  secure = false,
+  domain?: string,
+  sameSite: "Lax" | "None" | "Strict" = "Lax",
+): string {
   return serializeCookie(name, "", {
     httpOnly: true,
     maxAge: 0,
     path,
-    sameSite: secure ? "None" : "Lax",
+    sameSite,
     secure,
     ...(domain ? { domain } : {}),
   });

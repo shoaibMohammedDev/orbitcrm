@@ -10,6 +10,23 @@ function baseEnv(overrides: Record<string, unknown> = {}): Record<string, unknow
 }
 
 describe("validateEnv", () => {
+  function productionEnv(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+    return baseEnv({
+      GOOGLE_CALLBACK_URL: "https://app.example.com/api/v1/auth/google/callback",
+      GOOGLE_CLIENT_ID: "client-id",
+      GOOGLE_CLIENT_SECRET: "client-secret",
+      INTEGRATION_ENCRYPTION_KEY: "a-stable-production-encryption-key",
+      NODE_ENV: "production",
+      REDIS_URL: "redis://localhost:6379",
+      SMTP_FROM: "OrbitCRM <no-reply@example.com>",
+      SMTP_HOST: "smtp.example.com",
+      UPSTASH_REDIS_REST_TOKEN: "token",
+      UPSTASH_REDIS_REST_URL: "https://example.upstash.io",
+      WEB_ORIGIN: "https://app.example.com",
+      ...overrides,
+    });
+  }
+
   it("accepts a development environment with no Google settings", () => {
     expect(validateEnv(baseEnv()).GOOGLE_CLIENT_ID).toBeUndefined();
   });
@@ -129,6 +146,24 @@ describe("validateEnv", () => {
         }),
       ),
     ).toThrow("WEB_ORIGIN");
+  });
+
+  it("rejects COOKIE_DOMAIN outside production", () => {
+    expect(() => validateEnv(baseEnv({ COOKIE_DOMAIN: "example.com" }))).toThrow("COOKIE_DOMAIN");
+  });
+
+  it("rejects a COOKIE_DOMAIN that is not a parent of WEB_ORIGIN", () => {
+    expect(() => validateEnv(productionEnv({ COOKIE_DOMAIN: "evil.example" }))).toThrow(
+      "COOKIE_DOMAIN",
+    );
+    expect(() => validateEnv(productionEnv({ COOKIE_DOMAIN: "127.0.0.1" }))).toThrow(
+      "COOKIE_DOMAIN",
+    );
+  });
+
+  it("accepts a valid parent COOKIE_DOMAIN in production", () => {
+    const env = validateEnv(productionEnv({ COOKIE_DOMAIN: ".example.com" }));
+    expect(env.COOKIE_DOMAIN).toBe(".example.com");
   });
 
   it("defaults to the SMTP provider", () => {

@@ -3,7 +3,7 @@ name: Keep warm
 on:
   schedule:
     # Render free instances spin down after 15 minutes without traffic; pinging the
-    # health endpoint every 10 minutes keeps the single container warm for demos.
+    # health endpoints every 10 minutes keeps both services warm for demos.
     - cron: "*/10 * * * *"
   workflow_dispatch:
 
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   ping:
-    name: Ping Render health endpoint
+    name: Ping Render health endpoints
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 3
@@ -27,3 +27,13 @@ jobs:
             exit 0
           fi
           curl --fail --silent --show-error --max-time 90 "$API_HEALTH_URL"
+
+      - name: Wake the AI copilot
+        env:
+          COPILOT_HEALTH_URL: ${{ secrets.COPILOT_HEALTH_URL }}
+        run: |
+          if [ -z "$COPILOT_HEALTH_URL" ]; then
+            echo "COPILOT_HEALTH_URL is not configured; skipping"
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 90 "$COPILOT_HEALTH_URL"

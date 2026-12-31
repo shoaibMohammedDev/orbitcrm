@@ -68,7 +68,11 @@ function createGuard(
 function createContext(
   body: unknown,
   ip = "1.2.3.4",
-): { context: ExecutionContext; responseObject: { setHeader: jest.Mock } } {
+): {
+  context: ExecutionContext;
+  request: IncomingMessage & { authSession?: { sessionId?: string } };
+  responseObject: { setHeader: jest.Mock };
+} {
   const headers: Record<string, string> = {};
   const responseObject = {
     end: jest.fn(),
@@ -95,7 +99,7 @@ function createContext(
     })),
   } as unknown as ExecutionContext;
 
-  return { context, responseObject };
+  return { context, request, responseObject };
 }
 
 function recipientOptions(limit = 2, duration = "1h"): RateLimitOptions {
@@ -105,6 +109,21 @@ function recipientOptions(limit = 2, duration = "1h"): RateLimitOptions {
 describe("UpstashRatelimitGuard", () => {
   beforeEach(() => {
     limitBehavior = null;
+  });
+
+  it("keys authenticated requests by session id instead of client IP", async () => {
+    const calls: string[] = [];
+    limitBehavior = (identifier) => {
+      calls.push(identifier);
+      return defaultResult;
+    };
+    const { guard } = createGuard();
+    const { context, request } = createContext(undefined);
+    request.authSession = { sessionId: "session-42" };
+
+    await guard.canActivate(context);
+
+    expect(calls).toEqual(["session:session-42"]);
   });
 
   it("derives domain-separated HMAC recipient identifiers without exposing the email", async () => {

@@ -42,6 +42,7 @@ describe("cookie helpers", () => {
 
     expect(cookie).toContain("Max-Age=0");
     expect(cookie).toContain("Secure");
+    expect(cookie).toContain("SameSite=Lax");
     expect(cookie).toContain("Domain=.example.com");
   });
 });

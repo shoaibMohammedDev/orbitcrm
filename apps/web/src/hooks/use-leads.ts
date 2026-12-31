@@ -13,7 +13,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { useToast } from "@orbitcrm/ui";
 
-import { API_BASE_URL } from "@/lib/api-base-url";
+import { requestJson } from "@/lib/api-request";
 import { DEFAULT_PAGE_SIZE, fetchList, syncListParams } from "@/lib/pagination";
 
 type LeadListData = PaginatedResponse<LeadDto>;
@@ -55,35 +55,6 @@ export const leadsKeys = {
   lists: () => [...leadsKeys.all, "list"] as const,
   list: (params: LeadsListParams) => [...leadsKeys.lists(), params] as const,
 };
-
-async function requestJson<T>(path: string, body: unknown, method: "POST" | "PATCH"): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    body: JSON.stringify(body),
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    method,
-  });
-
-  let payload: unknown;
-  try {
-    payload = await response.json();
-  } catch {
-    payload = undefined;
-  }
-
-  if (!response.ok) {
-    const message =
-      typeof payload === "object" &&
-      payload !== null &&
-      "message" in payload &&
-      typeof payload.message === "string"
-        ? payload.message
-        : `Request failed (${response.status})`;
-    throw new Error(message);
-  }
-
-  return payload as T;
-}
 
 function restoreLists(queryClient: QueryClient, previous: ListSnapshot): void {
   for (const [key, data] of previous) {

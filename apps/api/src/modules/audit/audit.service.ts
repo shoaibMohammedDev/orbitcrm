@@ -23,15 +23,23 @@ export class AuditServiceQueries {
       ...(input.resourceType ? { resourceType: input.resourceType } : {}),
     });
 
-    const [records, total] = await Promise.all([
-      this.prisma.auditEvent.findMany({
-        orderBy: { createdAt: "desc" },
-        skip: (input.page - 1) * input.pageSize,
-        take: input.pageSize,
-        where,
-      }),
-      this.prisma.auditEvent.count({ where }),
-    ]);
+    const [records, total] = await this.prisma.$transaction(async (tx) => {
+      // audit_events is RLS-protected (see the add_audit_events_rls migration). Set the
+      // workspace GUC on this transaction so the policy applies to the list and count.
+      await tx.$executeRaw`SELECT set_config('app.current_workspace_id', ${input.workspaceId}, true)`;
+
+      const [records, total] = await Promise.all([
+        tx.auditEvent.findMany({
+          orderBy: { createdAt: "desc" },
+          skip: (input.page - 1) * input.pageSize,
+          take: input.pageSize,
+          where,
+        }),
+        tx.auditEvent.count({ where }),
+      ]);
+
+      return [records, total] as const;
+    });
 
     return {
       items: records.map(toDto),

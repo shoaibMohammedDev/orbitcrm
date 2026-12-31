@@ -13,7 +13,7 @@ target="$directory/$filename"
 
 pg_dump "$DATABASE_URL" --no-owner --no-privileges \
   | gzip \
-  | openssl enc -aes-256-cbc -pbkdf2 -pass env:BACKUP_PASSPHRASE -out "$target"
+  | node "$(dirname "$0")/backup-crypto.mjs" encrypt > "$target"
 
 find "$directory" -name 'orbitcrm-*.sql.gz.enc' -mtime "+$retention_days" -delete
 

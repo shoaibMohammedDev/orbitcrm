@@ -1,3 +1,8 @@
+import { request as httpRequest } from "node:http";
+import type { IncomingMessage } from "node:http";
+import { isIP } from "node:net";
+import { request as httpsRequest } from "node:https";
+import { checkServerIdentity } from "node:tls";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 
 import { DeliveryIdempotencyService } from "../infrastructure/delivery-idempotency.service";
@@ -11,7 +16,7 @@ import {
 } from "../jobs/webhook-delivery-job";
 import type { JobProcessor } from "../processors/job-processor";
 import { WebhookDeliveryResultQueue } from "../queues/webhook-delivery-result.queue";
-import { assertResolvablePublicUrl } from "../security/public-url";
+import { resolvePublicUrl } from "../security/public-url";
 
 @Injectable()
 export class WebhookDeliveryProcessor implements JobProcessor<WebhookDeliveryJobData> {
@@ -21,6 +26,42 @@ export class WebhookDeliveryProcessor implements JobProcessor<WebhookDeliveryJob
     @Inject(WebhookDeliveryResultQueue) private readonly results: WebhookDeliveryResultQueue,
     @Inject(DeliveryIdempotencyService) private readonly idempotency: DeliveryIdempotencyService,
   ) {}
+
+  private postToResolvedUrl(
+    resolved: Awaited<ReturnType<typeof resolvePublicUrl>>,
+    body: string,
+    headers: Record<string, string>,
+    signal: AbortSignal,
+  ): Promise<number> {
+    return new Promise((resolve, reject) => {
+      const { address, family, hostname, url } = resolved;
+      const request = (url.protocol === "https:" ? httpsRequest : httpRequest)(
+        url,
+        {
+          family,
+          headers: { ...headers, host: url.host },
+          hostname: address,
+          method: "POST",
+          servername: isIP(hostname) ? undefined : hostname,
+          timeout: WEBHOOK_DELIVERY_TIMEOUT_MS,
+          checkServerIdentity: (_serverName, certificate) =>
+            checkServerIdentity(hostname, certificate),
+        },
+        (response: IncomingMessage) => {
+          response.resume();
+          response.once("end", () => resolve(response.statusCode ?? 0));
+          response.once("error", reject);
+        },
+      );
+      const abort = () => request.destroy(new Error("The operation was aborted"));
+      if (signal.aborted) abort();
+      else signal.addEventListener("abort", abort, { once: true });
+      request.once("close", () => signal.removeEventListener("abort", abort));
+      request.once("timeout", () => request.destroy(new Error("The operation was aborted")));
+      request.once("error", reject);
+      request.end(body);
+    });
+  }
 
   async process(envelope: JobEnvelope<WebhookDeliveryJobData>): Promise<void> {
     const data = envelope.payload;
@@ -40,17 +81,11 @@ export class WebhookDeliveryProcessor implements JobProcessor<WebhookDeliveryJob
     }
 
     try {
-      await assertResolvablePublicUrl(data.url);
-      const response = await fetch(data.url, {
-        body: data.body,
-        headers: data.headers,
-        method: "POST",
-        redirect: "error",
-        signal: AbortSignal.timeout(WEBHOOK_DELIVERY_TIMEOUT_MS),
-      });
-      responseCode = response.status;
-      status = response.ok ? "DELIVERED" : "FAILED";
-      if (!response.ok) error = `Webhook responded with ${response.status}`;
+      const resolved = await resolvePublicUrl(data.url);
+      const signal = AbortSignal.timeout(WEBHOOK_DELIVERY_TIMEOUT_MS);
+      responseCode = await this.postToResolvedUrl(resolved, data.body, data.headers, signal);
+      status = responseCode >= 200 && responseCode < 300 ? "DELIVERED" : "FAILED";
+      if (status === "FAILED") error = `Webhook responded with ${responseCode}`;
     } catch (cause) {
       error = cause instanceof Error ? cause.message : "Delivery failed";
     }

@@ -8,8 +8,10 @@ import { AuthTokenService } from "./auth-token.service";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
 import { GoogleOAuthClient } from "./google/google-oauth.client";
+import { LoginAttemptService } from "./login-attempt.service";
 import { MfaService } from "./mfa/mfa.service";
 import { TotpService } from "./mfa/totp.service";
+import { OAuthStateService } from "./oauth-state.service";
 import { OAuthTransactionService } from "./oauth-transaction.service";
 import { PasswordService } from "./password.service";
 import { SessionService } from "./session.service";
@@ -26,7 +28,9 @@ import { SessionService } from "./session.service";
     AuthService,
     AuthTokenService,
     GoogleOAuthClient,
+    LoginAttemptService,
     MfaService,
+    OAuthStateService,
     OAuthTransactionService,
     PasswordService,
     PermissionsGuard,

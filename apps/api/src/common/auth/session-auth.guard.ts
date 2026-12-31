@@ -35,15 +35,26 @@ export class SessionAuthGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
+    const request = context.switchToHttp().getRequest<RequestWithSession>();
 
     if (isPublic) {
+      // Public handlers still benefit from session-keyed rate limiting when the caller has a
+      // valid, verified session. Validation is best-effort here: an expired cookie or a Redis
+      // outage must never block login, registration or health checks.
+      try {
+        const session = await this.sessions.validateCookieHeader(request.headers.cookie);
+        if (session) {
+          request.authSession = session;
+        }
+      } catch {
+        // Deliberately ignored; the downstream limiter falls back to an IP bucket.
+      }
       return true;
     }
 
-    const request = context.switchToHttp().getRequest<RequestWithSession>();
     const session = await this.sessions.validateCookieHeader(request.headers.cookie);
 
-    if (!session || session.user.emailVerifiedAt === null) {
+    if (!session) {
       // The cookie may outlive the server-side session (absolute vs idle expiry), or belong to an
       // account that has not verified its email. Clear it so the browser cannot replay it.
       const response = context.switchToHttp().getResponse<ServerResponse>();

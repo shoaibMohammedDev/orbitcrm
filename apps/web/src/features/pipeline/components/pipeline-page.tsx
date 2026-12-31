@@ -1,11 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { type FormEvent, useState } from "react";
 
-import type { PipelineDto } from "@orbitcrm/contracts";
 import {
   Alert,
-  Badge,
   Button,
   Card,
   CardContent,
@@ -15,72 +13,59 @@ import {
   Skeleton,
 } from "@orbitcrm/ui";
 
-import { API_BASE_URL } from "@/lib/api-base-url";
+import { useDealsBoard } from "@/hooks/use-deals-board";
 
-export function PipelinePage({ canManage }: { canManage: boolean }) {
-  const [pipelines, setPipelines] = useState<PipelineDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+import { KanbanBoard } from "./kanban-board";
+
+export function PipelinePage({ canDrag, canManage }: { canDrag: boolean; canManage: boolean }) {
+  const board = useDealsBoard();
+  const [selectedPipelineId, setSelectedPipelineId] = useState<string | null>(null);
   const [name, setName] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/pipelines`, { credentials: "include" });
+  const activePipeline =
+    board.pipelines.find((pipeline) => pipeline.id === selectedPipelineId) ??
+    board.pipelines.find((pipeline) => pipeline.isDefault) ??
+    board.pipelines[0];
 
-      if (!response.ok) {
-        throw new Error("Could not load pipelines");
-      }
+  const loading = board.isDealsLoading || board.isPipelinesLoading;
+  const error = formError ?? board.pipelinesError ?? board.dealsError;
 
-      setPipelines((await response.json()) as PipelineDto[]);
-      setError(null);
-    } catch {
-      setError("Could not load pipelines. Refresh the page to try again.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  async function handleCreate(event: FormEvent<HTMLFormElement>) {
+  function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSaving(true);
-
-    try {
-      const response = await fetch(`${API_BASE_URL}/pipelines`, {
-        body: JSON.stringify({ name: name.trim() }),
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        method: "POST",
-      });
-
-      if (!response.ok) {
-        throw new Error("Could not create pipeline");
-      }
-
-      setName("");
-      await load();
-    } catch {
-      setError("Could not create the pipeline.");
-    } finally {
-      setSaving(false);
+    const trimmed = name.trim();
+    if (!trimmed) {
+      return;
     }
+
+    setFormError(null);
+    board.createPipeline.mutate(trimmed, {
+      onError: (cause) =>
+        setFormError(cause instanceof Error ? cause.message : "Could not create the pipeline."),
+      onSuccess: (created) => {
+        setName("");
+        setSelectedPipelineId(created.id);
+      },
+    });
   }
 
   return (
     <>
       <PageHeader
-        description="Read-only view of sales processes and their ordered stages."
+        description="Drag deals between stages to update the pipeline. Moves apply instantly and roll back if the server rejects them."
         eyebrow="CRM"
-        title="Pipeline"
+        title="Deal pipeline"
       />
 
       {error ? (
         <Alert className="mt-6" role="alert" variant="danger">
           {error}
+        </Alert>
+      ) : null}
+
+      {!canDrag ? (
+        <Alert className="mt-6" variant="info">
+          You have read-only access to this pipeline. Deals can be viewed but not moved.
         </Alert>
       ) : null}
 
@@ -96,43 +81,57 @@ export function PipelinePage({ canManage }: { canManage: boolean }) {
                   value={name}
                 />
               </FormField>
-              <Button disabled={saving || name.trim().length === 0} type="submit">
-                {saving ? "Adding…" : "Add pipeline"}
+              <Button
+                disabled={board.createPipeline.isPending || name.trim().length === 0}
+                type="submit"
+              >
+                {board.createPipeline.isPending ? "Adding…" : "Add pipeline"}
               </Button>
             </form>
           </CardContent>
         </Card>
       ) : null}
 
-      <div className="mt-6 space-y-4">
+      {board.pipelines.length > 1 ? (
+        <div aria-label="Select pipeline" className="mt-6 flex flex-wrap gap-2" role="tablist">
+          {board.pipelines.map((pipeline) => {
+            const selected = pipeline.id === activePipeline?.id;
+            return (
+              <Button
+                aria-selected={selected}
+                key={pipeline.id}
+                onClick={() => setSelectedPipelineId(pipeline.id)}
+                role="tab"
+                size="sm"
+                variant={selected ? "primary" : "secondary"}
+              >
+                {pipeline.name}
+                {pipeline.isDefault ? " · Default" : ""}
+              </Button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      <div className="mt-6">
         {loading ? (
-          <Skeleton className="h-48 rounded-xl" />
-        ) : pipelines.length === 0 ? (
-          <Alert variant="info">No pipelines are configured yet.</Alert>
+          <Skeleton className="h-72 rounded-xl" />
         ) : (
-          pipelines.map((pipeline) => (
-            <Card key={pipeline.id}>
-              <CardContent className="p-5">
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-base font-semibold text-foreground">{pipeline.name}</h2>
-                  {pipeline.isDefault ? <Badge variant="success">Default</Badge> : null}
-                </div>
-                <ol className="mt-4 grid gap-2 sm:grid-cols-5">
-                  {pipeline.stages.map((stage) => (
-                    <li
-                      className="rounded-lg border border-border bg-surface-muted p-3 text-sm"
-                      key={stage.id}
-                    >
-                      <span className="text-xs text-muted-foreground">{stage.position}</span>
-                      <p className="font-medium text-foreground">{stage.name}</p>
-                    </li>
-                  ))}
-                </ol>
-              </CardContent>
-            </Card>
-          ))
+          <KanbanBoard
+            canDrag={canDrag}
+            deals={board.deals}
+            onMoveDeal={(dealId, toStageId) => board.moveDealStage.mutate({ dealId, toStageId })}
+            pipeline={activePipeline}
+          />
         )}
       </div>
+
+      {!loading && board.totalDeals > board.deals.length ? (
+        <p className="mt-4 text-xs text-muted-foreground">
+          Showing {board.deals.length} of {board.totalDeals} deals. Use the deals list for the full
+          table.
+        </p>
+      ) : null}
     </>
   );
 }

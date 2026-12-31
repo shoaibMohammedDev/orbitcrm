@@ -8,6 +8,7 @@ import {
 import { z } from "zod";
 
 import { TenantPrisma } from "../infrastructure/database/tenant-prisma.service";
+import { signAiToken } from "./ai-token";
 
 const aiQueryResponseSchema = z.object({
   answer: z.string(),
@@ -38,7 +39,8 @@ export class AiService {
   constructor(@Inject(TenantPrisma) private readonly prisma: TenantPrisma) {}
 
   async query(workspaceId: string, question: string): Promise<AiQueryResponse> {
-    const { baseUrl, token } = this.connection();
+    const { baseUrl, tokenSecret } = this.connection();
+    const token = signAiToken(tokenSecret, workspaceId, "ai:query");
 
     try {
       const crmSnapshot = await this.buildCrmSnapshot(workspaceId);
@@ -46,7 +48,6 @@ export class AiService {
       const response = await fetch(`${baseUrl}/api/v1/ai/query`, {
         body: JSON.stringify({
           question,
-          workspace_id: workspaceId,
           context: crmSnapshot.text,
         }),
         headers: {
@@ -183,11 +184,12 @@ export class AiService {
       throw new BadRequestException("Knowledge text is too large");
     }
 
-    const { baseUrl, token } = this.connection();
+    const { baseUrl, tokenSecret } = this.connection();
+    const token = signAiToken(tokenSecret, workspaceId, "ai:ingest");
 
     try {
       const response = await fetch(`${baseUrl}/api/v1/ai/ingest`, {
-        body: JSON.stringify({ source, text, workspaceId }),
+        body: JSON.stringify({ source, text }),
         headers: {
           "content-type": "application/json",
           "x-ai-internal-token": token,
@@ -219,14 +221,14 @@ export class AiService {
     }
   }
 
-  private connection(): { baseUrl: string; token: string } {
+  private connection(): { baseUrl: string; tokenSecret: string } {
     const baseUrl = process.env.AI_COPILOT_URL?.replace(/\/+$/, "");
-    const token = process.env.AI_INTERNAL_TOKEN;
+    const tokenSecret = process.env.AI_INTERNAL_TOKEN;
 
-    if (!baseUrl || !token) {
+    if (!baseUrl || !tokenSecret) {
       throw new ServiceUnavailableException("AI copilot is not configured");
     }
 
-    return { baseUrl, token };
+    return { baseUrl, tokenSecret };
   }
 }

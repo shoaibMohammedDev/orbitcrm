@@ -10,6 +10,6 @@ if [ ! -f "$BACKUP_FILE" ]; then
   exit 1
 fi
 
-openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_PASSPHRASE -in "$BACKUP_FILE" \
+node "$(dirname "$0")/backup-crypto.mjs" decrypt < "$BACKUP_FILE" \
   | gunzip \
   | psql "$DATABASE_URL" -v ON_ERROR_STOP=1
