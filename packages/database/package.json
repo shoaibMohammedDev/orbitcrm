@@ -29,7 +29,7 @@
   },
   "devDependencies": {
     "dotenv": "^18.0.10",
-    "prisma": "^7.10.1",
-    "typescript": "^5.9.3"
+    "prisma": "^8.0.1",
+    "typescript": "^7.1.2"
   }
 }
